@@ -25,9 +25,8 @@ process, no database server, tools on the user's working directory, approval
 prompts) and a hosted multi-tenant service (clustered, Postgres and S3,
 sandboxed workspaces, headless sessions with webhooks).
 
-Phase: pre-release scaffolding. The runtime is being extracted from BridgeMCP's
-agent engine and generalised from a job model to a session model; nothing is
-published to NuGet yet. `Docs/ARCHITECTURE.md` is the normative target.
+Pre-1.0 releases are published to NuGet. `Docs/ARCHITECTURE.md` is the
+normative target.
 
 ## Code Layout & Tech Stack
 
@@ -135,7 +134,6 @@ dotnet test Legate.slnx                 # plain test run
 ## Repositories
 
 - App repo: `kubebridge/legate` (this repo; org is `kubebridge`, singular).
-  Private until the first public release.
 - Deployment repo: none (library; releases are NuGet packages).
 - Issue template: `.github/ISSUE_TEMPLATE/issue.md` (sections `## Summary`,
   `## Context`, `## Expected outcome`, `## Notes`).
@@ -185,10 +183,19 @@ failure preservation, plus browser deep links, `/docs` redirect, TOC/search and
 resource loading. A manual existing-release exercise is not an actual tag run;
 never publish a package or create a tag solely for this validation.
 
-Releases: pushing a tag `vX.Y.Z[-suffix]` runs `.github/workflows/release.yml`,
-which tests, packs with that version, and publishes to nuget.org
-(`https://api.nuget.org/v3/index.json`) with the `NUGET_API_KEY` secret.
-Package publication remains independent of Pages publication.
+Releases: pushing a tag `vX.Y.Z[-suffix]` runs `.github/workflows/release.yml`.
+The test and pack job uploads packages and symbols. Only the publish job
+can request a GitHub OIDC token. NuGet Trusted Publishing matches the
+`kubebridge/legate` repository, `release.yml` and GitHub environment `nuget`
+(allowed refs: branch `main`, tags `v*.*.*`). The environment's `NUGET_USER`
+variable names the NuGet account whose policy permits pushing new packages
+and versions for `Legate` and `Legate.*`. No stored API key is required.
+
+To recover a failed release with the current workflow, dispatch `release.yml`
+on `main` with the existing `tag` and its full `commit` SHA. The commit must
+be on main's history. A retry skips versions already visible on nuget.org
+from that commit. Check the feed for every package after indexing. Package
+publication remains independent of Pages publication.
 
 ## Branch Map
 
@@ -200,7 +207,7 @@ Package publication remains independent of Pages publication.
 - `ci.yml` is the gate for pull requests and `main`: `Restore`,
   `CheckFormat`, `CheckHeaders`, `Test`, and `Pack` via `build.fsx` on Ubuntu and Windows.
 - Qualifying `main` site/build/publication changes deploy the complete static
-  site through `pages.yml`; they publish no packages. Releases are an explicit
+  site through `pages.yml`; they publish no packages. New releases require a
   tag push. Manual Pages redeploys are supported only from current `main`.
 - Never implement or commit directly on `main` or the user's active working
   branch; `dev-cycle` branches are `issue-<number>-<short-slug>` based on

@@ -1,11 +1,20 @@
 name: Release
 
-# Publishes NuGet packages to nuget.org when a version tag is pushed. Requires
-# the NUGET_API_KEY secret. pages.yml independently publishes the complete
-# showcase + released documentation site for the same version-tag pushes.
+# NuGet trusts this workflow and the protected "nuget" environment.
+# Pages publishes the site independently on version-tag pushes.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to retry from main (vX.Y.Z or vX.Y.Z-suffix)
+        required: true
+        type: string
+      commit:
+        description: Expected full commit SHA for that tag
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,34 +26,42 @@ env:
   DOTNET_INSTALL_DIR: /home/runner/.dotnet
 
 jobs:
-  publish:
-    name: Pack and publish
-    # Same org self-hosted Linux runner as ci.yml. Tags are pushable by
-    # writers only, and the fork-PR guard below keeps untrusted PRs off
-    # self-hosted infrastructure.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+  pack:
+    name: Test and pack tagged source
+    if: (github.event_name == 'push' && !github.event.deleted) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: [self-hosted, linux, x64]
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      commit: ${{ steps.source.outputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      # The tag is externally influenced: validate it before use and bind it
-      # under env rather than interpolating into the script.
-      - name: Derive package version from tag
+      - name: Pin the release tag before running any build steps
+        id: source
         env:
-          TAG_NAME: ${{ github.ref_name }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+          EXPECTED_COMMIT: ${{ inputs.commit || github.sha }}
         run: |
           set -euo pipefail
-          if ! printf '%s' "$TAG_NAME" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::Tag '$TAG_NAME' is not a semantic version tag (vX.Y.Z or vX.Y.Z-suffix)."
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected a version tag (vX.Y.Z or vX.Y.Z-suffix)."
             exit 1
           fi
-          echo "PACKAGE_VERSION=${TAG_NAME#v}" >> "$GITHUB_ENV"
+          commit=$(git rev-parse --verify "refs/tags/$TAG_NAME^{commit}")
+          if [[ "$commit" != "$EXPECTED_COMMIT" ]] || ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+            echo "::error::The tag must match the expected commit and be reachable from the triggering ref."
+            exit 1
+          fi
+          git switch --detach "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
 
       - name: Restore
         run: dotnet fsi build.fsx -- -t Restore
@@ -53,19 +70,89 @@ jobs:
         run: dotnet fsi build.fsx -- -t Test
 
       - name: Pack
+        env:
+          PACKAGE_VERSION: ${{ steps.source.outputs.version }}
         run: dotnet pack Legate.slnx --configuration Release --output artifacts -p:Version="$PACKAGE_VERSION"
 
-      - name: Publish to nuget.org
-        env:
-          NUGET_SOURCE: https://api.nuget.org/v3/index.json
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: |
-          set -euo pipefail
-          for package in artifacts/*.nupkg; do
-            dotnet nuget push "$package" --source "$NUGET_SOURCE" --api-key "$NUGET_API_KEY" --skip-duplicate
-          done
-
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nuget-packages
-          path: artifacts/*.nupkg
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+          if-no-files-found: error
+
+  publish:
+    name: Publish with NuGet Trusted Publishing
+    needs: pack
+    runs-on: [self-hosted, linux, x64]
+    environment: nuget
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: nuget-packages
+          path: ${{ runner.temp }}/nuget-packages
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Exchange GitHub OIDC token for a short-lived NuGet key
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Publish to nuget.org
+        shell: python3 {0}
+        working-directory: ${{ runner.temp }}/nuget-packages
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          PACKAGE_VERSION: ${{ needs.pack.outputs.version }}
+          RELEASE_COMMIT: ${{ needs.pack.outputs.commit }}
+        run: |
+          import os
+          import subprocess
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+
+          version = os.environ["PACKAGE_VERSION"]
+          commit = os.environ["RELEASE_COMMIT"]
+          retry = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" or os.environ["GITHUB_RUN_ATTEMPT"] != "1"
+
+          # A 409 can also mean a rejected new ID. Skip only versions already
+          # visible on NuGet with the same source commit.
+          def published(package_id):
+              url = f"https://api.nuget.org/v3-flatcontainer/{package_id}/{version.lower()}/{package_id}.nuspec"
+              try:
+                  with urlopen(url, timeout=30) as response:
+                      repo = ET.parse(response).find(".//{*}repository")
+              except HTTPError as error:
+                  if error.code == 404:
+                      return False
+                  raise
+              if repo is None or repo.get("commit") != commit:
+                  raise SystemExit(f"{package_id} {version} already exists with different source")
+              return True
+
+          suffix = f".{version}.nupkg"
+          packages = sorted(Path.cwd().glob("*.nupkg"))
+          for package in packages:
+              if not package.name.endswith(suffix) or not package.with_suffix(".snupkg").is_file():
+                  raise SystemExit(f"Unexpected version or missing symbols: {package.name}")
+          # Publish the core dependency before its consumers.
+          first = Path.cwd() / f"Legate.Abstractions{suffix}"
+          packages.remove(first)
+          for package in [first, *packages]:
+              if retry and published(package.name[:-len(suffix)].lower()):
+                  print(f"{package.name} is already published from {commit}")
+                  continue
+              result = subprocess.run(["dotnet", "nuget", "push", str(package),
+                                       "--source", "https://api.nuget.org/v3/index.json",
+                                       "--api-key", os.environ["NUGET_API_KEY"]])
+              if result.returncode:
+                  raise SystemExit(result.returncode)
