@@ -6,14 +6,11 @@ open System.IO
 open System.Text
 open System.Threading
 open System.Threading.Tasks
-open SixLabors.ImageSharp
-open SixLabors.ImageSharp.Formats.Jpeg
-open SixLabors.ImageSharp.PixelFormats
-open SixLabors.ImageSharp.Processing
+open SkiaSharp
 
 // Validated image and video artifact storage (issue 118). The internal
 // validated-put enforces ArtifactOptions caps over an IArtifactBlobStore:
-// images decode through ImageSharp with Identify-first dimension gating
+// images decode through SkiaSharp with header-first dimension gating
 // (decompression bombs never allocate) plus deterministic JPEG previews,
 // videos store as-is with hand-rolled BMFF/EBML header sniffing, and
 // anything undecodable or unrecognised fails closed with a bounded error.
@@ -120,19 +117,83 @@ module internal Artifacts =
     /// downscales the long edge to PreviewMaxDimension (never upscales)
     /// and encodes at a fixed quality, so the same input always yields
     /// byte-identical output.
-    let private buildPreview (options: ArtifactOptions) (image: Image<Rgba32>) : byte[] =
+    let private buildPreview (options: ArtifactOptions) (image: SKBitmap) : byte[] =
+        let encode (bitmap: SKBitmap) =
+            use jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, 80)
+
+            if isNull jpeg || jpeg.IsEmpty then
+                raise (InvalidDataException("Could not encode JPEG preview."))
+
+            jpeg.ToArray()
+
         let longEdge = max image.Width image.Height
 
         if longEdge > options.PreviewMaxDimension then
-            let scale = float options.PreviewMaxDimension / float longEdge
-            let width = max 1 (int (float image.Width * scale))
-            let height = max 1 (int (float image.Height * scale))
-            image.Mutate(fun context -> context.Resize(width, height) |> ignore)
+            let scale dim =
+                max 1 (int (int64 dim * int64 options.PreviewMaxDimension / int64 longEdge))
 
-        use stream = new MemoryStream()
-        let encoder = JpegEncoder(Quality = Nullable 80)
-        image.SaveAsJpeg(stream, encoder)
-        stream.ToArray()
+            let size = SKSizeI(scale image.Width, scale image.Height)
+            use resized = image.Resize(size, SKSamplingOptions(SKFilterMode.Linear))
+
+            if isNull resized then
+                raise (InvalidDataException("Could not resize image for preview."))
+
+            encode resized
+        else
+            encode image
+
+    /// Read dimensions before allocating pixels. Require a complete decode:
+    /// SKBitmap.Decode alone also accepts partially decoded, truncated images.
+    let private decodeImage (options: ArtifactOptions) (payload: byte[]) =
+        let invalid = Error(ArtifactValidationError.Undecodable "undecodableImage")
+
+        try
+            use data = SKData.CreateCopy(payload)
+            use codec = SKCodec.Create(data)
+
+            if isNull codec || codec.Info.Width <= 0 || codec.Info.Height <= 0 then
+                invalid
+            else
+                let width, height = codec.Info.Width, codec.Info.Height
+
+                match checkImageBounds options width height with
+                | Some violation -> Error violation
+                | None ->
+                    let info = SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul)
+                    use image = new SKBitmap(info)
+                    let pixels = image.GetPixels()
+
+                    if codec.GetPixels(info, pixels) <> SKCodecResult.Success then
+                        invalid
+                    else
+                        let preview =
+                            if int64 payload.Length > options.PreviewThresholdBytes then
+                                Some(buildPreview options image)
+                            else
+                                None
+
+                        // Preview the first frame, then reuse its buffer to check
+                        // the rest of an animated GIF or WebP before any write.
+                        let frames = codec.FrameInfo
+                        let mutable index = 1
+                        let mutable complete = true
+
+                        while complete && index < frames.Length do
+                            let prior =
+                                if
+                                    frames[index - 1].DisposalMethod = SKCodecAnimationDisposalMethod.RestorePrevious
+                                then
+                                    -1
+                                else
+                                    index - 1
+
+                            let frame = SKCodecOptions(index, prior)
+                            complete <- codec.GetPixels(info, pixels, frame) = SKCodecResult.Success
+                            index <- index + 1
+
+                        if complete then Ok(width, height, preview) else invalid
+        with _ ->
+            invalid
 
     // ──────────────────────────────────────────────────────────────────
     // BMFF (mp4/mov) header sniffing
@@ -596,10 +657,7 @@ module internal Artifacts =
     // ──────────────────────────────────────────────────────────────────
     // Validated put
 
-    /// Validates and stores an image: Identify-first dimension gating,
-    /// full decode with a second gate, the original put, and a
-    /// deterministic JPEG preview when the encoded size exceeds the
-    /// threshold.
+    /// Finish validation and release native resources before the first write.
     let private putImageAsync
         (options: ArtifactOptions)
         (store: IArtifactBlobStore)
@@ -609,56 +667,29 @@ module internal Artifacts =
         (cancellationToken: CancellationToken)
         : Task<Result<StoredArtifact, ArtifactValidationError>> =
         task {
-            try
-                let info = Image.Identify(payload)
+            match decodeImage options payload with
+            | Error violation -> return Error violation
+            | Ok(width, height, preview) ->
+                let! _ = store.Put(name, BlobContent(payload, mediaType), cancellationToken)
+                let previewName = name + PreviewSuffix
 
-                if isNull (box info) || info.Width <= 0 || info.Height <= 0 then
-                    return Error(ArtifactValidationError.Undecodable "undecodableImage")
-                else
-                    match checkImageBounds options info.Width info.Height with
-                    | Some violation -> return Error violation
-                    | None ->
-                        try
-                            use image = Image.Load<Rgba32>(payload)
+                match preview with
+                | Some bytes ->
+                    let! _ = store.Put(previewName, BlobContent(bytes, PreviewContentType), cancellationToken)
+                    ()
+                | None -> ()
 
-                            match checkImageBounds options image.Width image.Height with
-                            | Some violation -> return Error violation
-                            | None ->
-                                let! _ = store.Put(name, BlobContent(payload, mediaType), cancellationToken)
-
-                                let stored =
-                                    {
-                                        Name = name
-                                        MediaType = mediaType
-                                        SizeBytes = int64 payload.Length
-                                        Width = image.Width
-                                        Height = image.Height
-                                        Duration = None
-                                        PreviewName = None
-                                    }
-
-                                if int64 payload.Length > options.PreviewThresholdBytes then
-                                    let previewBytes = buildPreview options image
-                                    let previewName = name + PreviewSuffix
-
-                                    let! _ =
-                                        store.Put(
-                                            previewName,
-                                            BlobContent(previewBytes, PreviewContentType),
-                                            cancellationToken
-                                        )
-
-                                    return
-                                        Ok
-                                            { stored with
-                                                PreviewName = Some previewName
-                                            }
-                                else
-                                    return Ok stored
-                        with _ ->
-                            return Error(ArtifactValidationError.Undecodable "undecodableImage")
-            with _ ->
-                return Error(ArtifactValidationError.Undecodable "undecodableImage")
+                return
+                    Ok
+                        {
+                            Name = name
+                            MediaType = mediaType
+                            SizeBytes = int64 payload.Length
+                            Width = width
+                            Height = height
+                            Duration = None
+                            PreviewName = preview |> Option.map (fun _ -> previewName)
+                        }
         }
 
     /// Validates and stores a video as-is: header sniffing for metadata,

@@ -33,8 +33,8 @@ type ArtifactOptions() =
 
     /// The maximum decoded image size in bytes (width times height times 4
     /// RGBA bytes, computed in int64) an image may decode to. Default
-    /// 128 MiB. The validator gates this from the Identify header before
-    /// full decode, so decompression bombs never allocate.
+    /// 128 MiB. The validator checks the image header before allocating
+    /// the pixel buffer.
     member val MaxDecodedBytes: int64 = 134217728L with get, set
 
     /// The maximum image width in pixels. Default 8192.
