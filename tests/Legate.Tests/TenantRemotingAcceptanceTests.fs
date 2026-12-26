@@ -26,6 +26,7 @@ open Microsoft.Extensions.AI
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Options
+open Microsoft.Extensions.Time.Testing
 open Xunit
 
 // The acceptance rig deliberately does not use UseSqlite: that registration
@@ -94,11 +95,15 @@ type private OnDemandStoreProxy() =
         ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase)
 
     let mutable path = ""
+    let mutable clock = TimeProvider.System
     let mutable kind = Session
     let mutable counters = Unchecked.defaultof<StoreProxyCounters>
 
-    member this.Configure(databasePath: string, proxyKind: StoreProxyKind, observed: StoreProxyCounters) =
+    member this.Configure
+        (databasePath: string, proxyKind: StoreProxyKind, observed: StoreProxyCounters, timeProvider: TimeProvider)
+        =
         path <- Path.GetFullPath databasePath
+        clock <- timeProvider
         kind <- proxyKind
         counters <- observed
 
@@ -158,7 +163,7 @@ type private OnDemandStoreProxy() =
                 gate.Release() |> ignore
 
             try
-                let database = SqliteDatabase.Open(path, TimeProvider.System)
+                let database = SqliteDatabase.Open(path, clock)
                 databaseOpt <- Some database
                 let inner = this.OpenInner database
                 let result = methodInfo.Invoke(inner, args)
@@ -220,20 +225,20 @@ type private OnDemandStoreProxy() =
                         Unchecked.defaultof<obj>
                 | _ -> reraise ()
 
-let private createSessionProxy (databasePath: string) =
+let private createSessionProxy (databasePath: string) (clock: TimeProvider) =
     let counters = StoreProxyCounters()
     let proxy = DispatchProxy.Create<CombinedSessionStore, OnDemandStoreProxy>()
     let implementation = proxy :?> OnDemandStoreProxy
-    implementation.Configure(databasePath, Session, counters)
+    implementation.Configure(databasePath, Session, counters, clock)
     let store: ISessionStore = proxy
     let abort: ISessionAbortControlStore = proxy
     store, abort, counters
 
-let private createEventProxy (databasePath: string) =
+let private createEventProxy (databasePath: string) (clock: TimeProvider) =
     let counters = StoreProxyCounters()
     let proxy = DispatchProxy.Create<ISessionEventStore, OnDemandStoreProxy>()
     let implementation = proxy :?> OnDemandStoreProxy
-    implementation.Configure(databasePath, Event, counters)
+    implementation.Configure(databasePath, Event, counters, clock)
     proxy, counters
 
 type private LabeledScriptedChatClient(label: string, steps: IReadOnlyList<ScriptStep>) =
@@ -345,27 +350,26 @@ let private configureCluster (port: int) (seeds: string list) (roles: string lis
     options.Cluster.ShutdownGraceSeconds <- TimeSpan.FromSeconds 2.0
     options.Cluster.HostExitDeadline <- TimeSpan.FromSeconds 10.0
 
-let private buildExecutionProviderWith
+let private buildExecutionProviderAt
+    (clock: TimeProvider)
+    (leaseDuration: TimeSpan)
     (tenant: TenantId)
     (databasePath: string)
     (label: string)
     (script: ExecutionScript)
     : ExecutionRig =
-    let sessionStore, abort, storeCounters = createSessionProxy databasePath
-    let eventStore, eventCounters = createEventProxy databasePath
+    let sessionStore, abort, storeCounters = createSessionProxy databasePath clock
+    let eventStore, eventCounters = createEventProxy databasePath clock
 
     let chat = new LabeledScriptedChatClient(label, script.Steps)
 
     let clientOptions = SessionClientOptions()
     clientOptions.Tenant <- tenant
 
-    if label.Contains("restart", StringComparison.OrdinalIgnoreCase) then
-        // The crash/rebind acceptance uses a deliberately short durable
-        // claim so the fresh owner can take over after the old node is
-        // terminated without a wall-clock sleep in the test.
-        clientOptions.LeaseDuration <- TimeSpan.FromSeconds 1.0
+    clientOptions.LeaseDuration <- leaseDuration
 
     let services = ServiceCollection()
+    services.AddSingleton<TimeProvider>(clock) |> ignore
     LegateServiceCollectionExtensions.AddLegate(services) |> ignore
 
     services.Configure<LegateOptions>(
@@ -400,6 +404,9 @@ let private buildExecutionProviderWith
         EventCounters = eventCounters
         Chat = chat
     }
+
+let private buildExecutionProviderWith =
+    buildExecutionProviderAt TimeProvider.System (SessionClientOptions().LeaseDuration)
 
 let private buildExecutionProvider
     (tenant: TenantId)
@@ -2206,6 +2213,12 @@ let issue395FreshRoleswapRepliesToPersistedSuspendedOriginalRequest () : Task =
         seedSession pathA tenantA sessionId (AgentId.New()) "restart-destination-A"
         seedSession pathB tenantB sessionId (AgentId.New()) "restart-destination-B"
 
+        // Keep execution and SQLite on the same clock. Neither the original
+        // prompt nor the recovered reply should race a one-second wall clock
+        // lease while the proxies reopen the database for each operation.
+        let clock = FakeTimeProvider(DateTimeOffset.UtcNow)
+        let lease = TimeSpan.FromSeconds 1.0
+        let buildRestartProvider = buildExecutionProviderAt clock lease
         let effectBefore = RecordingEffectTool("before-restart")
 
         let effectTools =
@@ -2224,16 +2237,16 @@ let issue395FreshRoleswapRepliesToPersistedSuspendedOriginalRequest () : Task =
             }
 
         let node1A =
-            buildExecutionProviderWith tenantA pathA "restart-node1-A" (script [||] emptyTools None)
+            buildRestartProvider tenantA pathA "restart-node1-A" (script [||] emptyTools None)
 
         let node1B =
-            buildExecutionProviderWith tenantB pathB "restart-node1-B" (script [||] emptyTools None)
+            buildRestartProvider tenantB pathB "restart-node1-B" (script [||] emptyTools None)
 
         let node2A =
-            buildExecutionProviderWith tenantA pathA "restart-node2-A" (script [||] emptyTools None)
+            buildRestartProvider tenantA pathA "restart-node2-A" (script [||] emptyTools None)
 
         let node2B =
-            buildExecutionProviderWith
+            buildRestartProvider
                 tenantB
                 pathB
                 "restart-node2-B"
@@ -2296,8 +2309,11 @@ let issue395FreshRoleswapRepliesToPersistedSuspendedOriginalRequest () : Task =
             stopCluster node1
             disposeExecution [ node2B; node2A; node1B; node1A ]
 
+            // Only the stopped owner's lease expires, before either fresh node starts.
+            clock.Advance(lease + TimeSpan.FromMilliseconds 1.0)
+
             let persistedDestination =
-                let database = SqliteDatabase.Open(pathB, TimeProvider.System)
+                let database = SqliteDatabase.Open(pathB, clock)
 
                 try
                     let store = SqliteStoreFactory.sessionStore database
@@ -2312,13 +2328,13 @@ let issue395FreshRoleswapRepliesToPersistedSuspendedOriginalRequest () : Task =
             let effectAfter = RecordingEffectTool("rehydrated-" + persistedDestination)
 
             let fresh1A =
-                buildExecutionProviderWith tenantA pathA "fresh-restart-node1-A" (script [||] emptyTools None)
+                buildRestartProvider tenantA pathA "fresh-restart-node1-A" (script [||] emptyTools None)
 
             let fresh1BTools =
                 ResizeArray<AITool>([| effectAfter.Tool |]) :> IReadOnlyList<AITool>
 
             let fresh1B =
-                buildExecutionProviderWith
+                buildRestartProvider
                     tenantB
                     pathB
                     "fresh-restart-node1-B"
@@ -2331,10 +2347,10 @@ let issue395FreshRoleswapRepliesToPersistedSuspendedOriginalRequest () : Task =
                         (Some(RecordingPermissionPolicy("record_effect", PermissionVerdict.Allow) :> IPermissionPolicy)))
 
             let fresh2A =
-                buildExecutionProviderWith tenantA pathA "fresh-restart-node2-A" (script [||] emptyTools None)
+                buildRestartProvider tenantA pathA "fresh-restart-node2-A" (script [||] emptyTools None)
 
             let fresh2B =
-                buildExecutionProviderWith tenantB pathB "fresh-restart-node2-B" (script [||] emptyTools None)
+                buildRestartProvider tenantB pathB "fresh-restart-node2-B" (script [||] emptyTools None)
 
             let freshNode1 =
                 buildNode portA [ $"127.0.0.1:%d{portB}" ] [ "session" ] tenantA tenantB fresh1A fresh1B

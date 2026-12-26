@@ -22,7 +22,7 @@
     <Company>KubeBridge</Company>
     <Copyright>Copyright (c) KubeBridge contributors</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/kubebridge/legate</PackageProjectUrl>
+    <PackageProjectUrl>https://legate.kubebridge.com/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/kubebridge/legate</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>ai;agents;akka;akka.net;mcp;llm;fsharp;dotnet</PackageTags>

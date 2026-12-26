@@ -635,7 +635,7 @@ let ``Media types match case-insensitively with parameters stripped`` () =
     | Error other -> failwith $"Expected success, got %A{other}"
 
 [<Fact>]
-let ``Decompression bomb headers are rejected from Identify without allocating`` () =
+let ``Oversized image headers are rejected before allocating pixels`` () =
     let options = ArtifactOptions()
     options.MaxWidth <- 40000
     options.MaxHeight <- 40000
@@ -656,6 +656,48 @@ let ``Decompression bomb headers are rejected from Identify without allocating``
 
 // ──────────────────────────────────────────────────────────────────────────
 // Previews
+
+[<Theory>]
+[<InlineData(48, 24, 16, 8)>]
+[<InlineData(9, 36, 4, 16)>]
+[<InlineData(7, 5, 7, 5)>]
+let ``JPEG previews preserve aspect ratio without upscaling`` (width, height, expectedWidth: int, expectedHeight: int) =
+    let options = tightOptions ()
+    options.PreviewThresholdBytes <- 1L
+    options.PreviewMaxDimension <- 16
+    let store = scopedStore ()
+
+    match put options store "image.png" (noisyPng width height) "image/png" with
+    | Error error -> failwith $"Expected a preview, got %A{error}"
+    | Ok _ ->
+        let jpeg = get store "image.png.preview.jpg" |> requireBytes "JPEG preview"
+
+        match put (tightOptions ()) store "check.jpg" jpeg "image/jpeg" with
+        | Error error -> failwith $"Expected a decodable JPEG, got %A{error}"
+        | Ok stored ->
+            stored.Width |> should equal expectedWidth
+            stored.Height |> should equal expectedHeight
+
+[<Theory>]
+[<InlineData("image/gif",
+             "R0lGODlhAwACAIEAAB54yAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQABQAAACwAAAAAAwACAAAIBgABCBwYEAAh+QQBBQABACwAAAAAAwACAIEZZBQAAAAAAAAAAAAIBgABCBwYEAA7")>]
+[<InlineData("image/webp",
+             "UklGRogAAABXRUJQVlA4WAoAAAACAAAAAgAAAQAAQU5JTQYAAAAAAAAAAABBTk1GKgAAAAAAAAAAAAIAAAEAADIAAAJWUDhMEQAAAC8CQAAAB1C8ehS5/4GI6H8AAEFOTUYqAAAAAAAAAAAAAgAAAQAAMgAAAFZQOEwRAAAALwJAAAAHULJmlKL/gYjofwAA")>]
+let ``Animated images retain both frames and gain a JPEG preview`` (mediaType: string, encoded: string) =
+    // Two 3x2 solid-colour frames, encoded independently of the runtime codec.
+    let bytes = Convert.FromBase64String encoded
+    let options = tightOptions ()
+    options.PreviewThresholdBytes <- 1L
+    let store = scopedStore ()
+
+    match put options store "animated" bytes mediaType with
+    | Error error -> failwith $"Expected a valid animation, got %A{error}"
+    | Ok stored ->
+        stored.Width |> should equal 3
+        stored.Height |> should equal 2
+        get store "animated" |> should equal bytes
+        let preview = get store "animated.preview.jpg" |> requireBytes "JPEG preview"
+        preview[0..1] |> should equal [| 0xFFuy; 0xD8uy |]
 
 [<Fact>]
 let ``Images above the threshold gain a deterministic repeat-run identical preview`` () =
