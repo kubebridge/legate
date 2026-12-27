@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The landing page's two WebGL 2 drawings.
-// LegateScenes.box: one agent that grows into one closed box, which opens where you point. It draws 100,000
-// cells and counts to 1,000,000: a million would each be too small to see as a block.
+// LegateScenes.box: one agent that grows into one closed box of 1,000,000, which opens where you point.
 // LegateScenes.flag: one large Legate standard.
 (function () {
   'use strict';
@@ -134,8 +133,7 @@
   }
 
   /* The box */
-  const SIDE = 50, SLABS = 40, OPEN = 37, SPREAD = 1.25, YAW = Math.PI / 4, TILT = 0.5, THICK = 0.86, GAP = (1 - THICK) / 2;
-  const COUNT = Math.log(1e6) / Math.log(SIDE * SIDE * SLABS);   // the counter climbs from 1 to a million while the cells grow
+  const SIDE = 100, OPEN = 74, SPREAD = 1.25, YAW = Math.PI / 4, TILT = 0.5, THICK = 0.86, GAP = (1 - THICK) / 2;
   const NAME = 0.3, GROW = 2.5, END = GROW + 3.3;   // seconds: a part is named every NAME, then the agent holds until GROW
 
   // The same integer hash in GLSL and JavaScript, so a label reads the state that is drawn.
@@ -183,7 +181,6 @@
   uint scramble(uint h) { h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16; return h; }
   float chance(int a, int b) { return float(scramble(uint(a) * 0x9e3779b1u ^ scramble(uint(b) + 0x632be5abu)) >> 8) / 16777216.0; }
   float heat(vec3 c) {
-    c *= 2.0;                            // status() doubles its coordinates to match
     float drift = sin(c.x * 0.083 + u_time * 0.06 + 1.7 * sin(c.y * 0.11)) * sin(c.z * 0.071 - u_time * 0.05 + 1.3 * sin(c.x * 0.05 + c.y * 0.06));
     return 0.018 + 0.34 * pow(max(drift, 0.0), 1.6);
   }
@@ -238,11 +235,11 @@
     const gl = paint.gl, cosT = Math.cos(TILT), sinT = Math.sin(TILT);
     let width = 1, height = 1, area = null, view = null, pointer = null, picked = -1, now = 0, last = 0, focus = 0, lift = 0, drawing = false;
 
-    // One agent, then a row, a sheet and the whole box. Room is the height kept free for opening it, so
-    // the box never changes size under the pointer.
+    // One agent, then a row of 100, a sheet of 10,000 and the whole box. Room is the height kept
+    // free for opening it, so the box never changes size under the pointer.
     function sizes(time) {
-      const grow = function (start, length, cells) { return Math.pow(cells, ease((time - start) / length)); };
-      return { x: grow(GROW, 0.9, SIDE), z: grow(GROW + 1.1, 0.9, SIDE), y: grow(GROW + 2.2, 1.1, SLABS), room: OPEN * ease((time - GROW - 2.2) / 1.1) };
+      const grow = function (start, length) { return Math.pow(SIDE, ease((time - start) / length)); };
+      return { x: grow(GROW, 0.9), z: grow(GROW + 1.1, 0.9), y: grow(GROW + 2.2, 1.1), room: OPEN * ease((time - GROW - 2.2) / 1.1) };
     }
     function drop(i) { return i + view.open / (1 + Math.exp(-(i - 0.5 - focus) / SPREAD)); }
 
@@ -256,7 +253,7 @@
       const cx = area.x + area.width / 2, cy = area.y + area.height / 2;
       // It opens at the pointer at once, then follows it. While the clock stands still, it jumps instead.
       if (pointer) {
-        const target = clamp(SLABS / 2 + (pointer.y - cy) / unit * (SLABS + OPEN) / tall, SLABS * 0.03, SLABS * 0.97);
+        const target = clamp(SIDE / 2 + (pointer.y - cy) / unit * (SIDE + OPEN) / tall, 3, 97);
         focus = lift && elapsed ? focus + (target - focus) * (1 - Math.exp(-elapsed * 4.5)) : target;
       }
       lift = elapsed ? clamp(lift + (pointer ? elapsed : -elapsed) / 0.6, 0, 1) : pointer ? 1 : 0;
@@ -276,7 +273,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, Math.ceil(size.y - 0.001));
       options.onFrame({
-        count: Math.round(Math.pow(size.x * size.y * size.z, COUNT)),
+        count: Math.round(size.x * size.y * size.z),
         beat: options.still || time > GROW - 0.3 ? 0 : Math.min(3, Math.floor(time / NAME))
       });
       drawing = false;
@@ -300,7 +297,7 @@
     function status(cell) {
       if (cell === 0) return 'working';
       const turn = now / (5 + 9 * chance(cell, 1)) + chance(cell, 2), roll = chance(cell, Math.floor(turn) + 10);
-      const x = cell % SIDE * 2, z = Math.floor(cell / SIDE) % SIDE * 2, y = Math.floor(cell / SIDE / SIDE) * 2;
+      const x = cell % SIDE, z = Math.floor(cell / SIDE) % SIDE, y = Math.floor(cell / SIDE / SIDE);
       const drift = Math.sin(x * 0.083 + now * 0.06 + 1.7 * Math.sin(y * 0.11)) * Math.sin(z * 0.071 - now * 0.05 + 1.3 * Math.sin(x * 0.05 + y * 0.06));
       const limit = 0.018 + 0.34 * Math.pow(Math.max(drift, 0), 1.6);
       return roll < limit * 0.11 ? 'waiting' : roll < limit ? 'working' : 'idle';
@@ -319,8 +316,8 @@
         best = near;
         cell = Math.max(0, Math.floor(bx)) + Math.max(0, Math.floor(bz)) * SIDE + slab * SIDE * SIDE;
       };
-      for (let i = 0; i < SLABS; i++) {
-        const top = (SLABS + view.open) / 2 - drop(i), toward = (top * cosT - sy) / sinT;
+      for (let i = 0; i < SIDE; i++) {
+        const top = (SIDE + view.open) / 2 - drop(i), toward = (top * cosT - sy) / sinT;
         consider(sx * c + toward * s, top, toward * c - sx * s, i);
         const zx = (half * c - sx) / s, yx = (sy + (half * s + zx * c) * sinT) / cosT;
         if (yx <= top && yx >= top - THICK) consider(half, yx, zx, i);
