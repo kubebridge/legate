@@ -8,19 +8,18 @@
 
 /* Contents of the docs. The current page flies the flag. */
 .side, .toc { position: sticky; top: 68px; align-self: start; max-height: calc(100dvh - 68px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.side { display: block; inset: 68px auto auto; width: auto; height: auto; margin: 0; padding: 40px 0 56px; border: 0; background: none; color: inherit; }
+.side { display: block; inset: 68px auto auto; width: auto; height: auto; margin: 0 0 0 -12px; padding: 40px 0 56px 12px; border: 0; background: none; color: inherit; }
 .side p, .toc p { font-size: 1rem; font-weight: 640; color: var(--ink); }
 .side p { padding-bottom: 8px; }
 .side ul + p { margin-top: 30px; }
-.side a { --notch: 8px; display: block; padding: 6px 20px 7px 0; color: var(--ink-2); font-size: 1rem; line-height: 1.3; text-decoration: none; clip-path: var(--tail); }
+.side a { --notch: 8px; display: block; margin-left: -12px; padding: 6px 20px 7px 12px; color: var(--ink-2); font-size: 1rem; line-height: 1.3; text-decoration: none; clip-path: var(--tail); }
 .side a:hover { color: var(--ink); }
-.side [aria-current] { background: var(--cobalt); color: #fff; padding-left: 12px; font-weight: 600; }
+.side [aria-current] { background: var(--cobalt); color: #fff; }
 .side [aria-current]:hover { color: #fff; }
 .toc { padding: 40px 0 56px; }
 .toc ul { margin-top: 8px; }
 .toc a, .toc-small a { display: block; padding: 5px 0; color: var(--ink-3); font-size: .9375rem; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
 .toc a:hover, .toc .here a, .toc-small a:hover { color: var(--ink); }
-.toc .here a { font-weight: 600; }
 .toc .l3 a, .toc-small .l3 a { padding-left: 14px; }
 .toc-small { display: none; }
 
@@ -168,7 +167,7 @@ figure.code figcaption + pre { padding-top: 12px; }
   .docs { grid-template-columns: minmax(0, 1fr); }
   .doc { padding: 28px 0 72px; margin: 0; max-width: none; }
   .doc [id] { scroll-margin-top: 76px; }
-  .side { display: none; position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(20rem, 86vw); height: 100dvh; max-height: none; padding: 28px 24px 48px var(--pad); background: var(--bg); }
+  .side { display: none; position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(20rem, 86vw); height: 100dvh; max-height: none; margin: 0; padding: 28px 24px 48px var(--pad); background: var(--bg); }
   .side:popover-open { display: block; }
   .side::backdrop { background: rgb(0 0 0 / .55); }
   .side a { padding-top: 10px; padding-bottom: 11px; font-size: 1.0625rem; }
