@@ -83,21 +83,19 @@
     });
   }, eventRows.length - 1);
 
-  // Restore the original Sessions flow: moving connection highlights, a
-  // filling journal strip, and a six-step panel that advances every third tick.
+  // The session flow: moving connection highlights, a filling journal strip,
+  // and a six-step panel that advances every third tick.
   function createSessionDemo(root) {
     const steps = root.querySelectorAll('[data-step]');
     const panels = root.querySelectorAll('[data-step-panel]');
     const toggles = root.querySelectorAll('.demo-toggle');
     const statuses = root.querySelectorAll('.demo-status');
-    const edges = root.querySelectorAll('.session-edge');
+    const edges = root.querySelectorAll('.edge');
     const band = root.querySelector('#journal-band');
     const sequence = root.querySelector('#band-sequence');
-    const stepNumber = root.querySelector('#session-step-number');
-    const palette = ['var(--v)', 'var(--c)', 'var(--c)', 'var(--a)', 'var(--a)', 'var(--c)', 'var(--c)', 'var(--g)'];
+    const palette = ['var(--ink)', 'var(--field-work)', 'var(--cyan)', 'var(--cyan)', 'var(--field-wait)', 'var(--cyan)', 'var(--field-work)', 'var(--green)'];
     const cells = Array.from({ length: 32 }, function () {
       const cell = document.createElement('span');
-      cell.className = 'journal-cell';
       band.appendChild(cell);
       return cell;
     });
@@ -122,7 +120,7 @@
       toggles.forEach(function (button) { button.textContent = playing ? 'Pause' : 'Play'; });
       statuses.forEach(function (status) {
         status.textContent = 'Step ' + (step + 1) + ' of ' + steps.length +
-          (active ? ' · Playing' : ' · Paused');
+          (active ? ', playing' : ', paused');
       });
 
       if (active) {
@@ -141,18 +139,17 @@
         button.setAttribute('aria-pressed', String(index === step));
       });
       panels.forEach(function (panel, index) { panel.hidden = index !== step; });
-      stepNumber.textContent = String(step + 1).padStart(2, '0');
       edges.forEach(function (edge, index) {
         edge.dataset.active = String(index === tick % edges.length);
       });
 
       const filled = tick % (cells.length + 1);
-      sequence.textContent = 'seq ' + filled;
+      sequence.textContent = 'event ' + filled;
       cells.forEach(function (cell, index) {
         cell.dataset.filled = String(index < filled);
         cell.style.backgroundColor = index < filled
-          ? (index === filled - 1 ? 'var(--ink)' : palette[index % palette.length])
-          : 'var(--empty)';
+          ? palette[index % palette.length]
+          : 'var(--line)';
       });
       updatePlayback();
     }
@@ -203,10 +200,9 @@
   const survivor = recovery.querySelector('[data-node="survivor"]');
   const terminal = recovery.querySelector('[data-terminal]');
   const caption = recovery.querySelector('.recovery-caption');
-  const progress = recovery.querySelector('.recovery-progress');
+  const progress = recovery.querySelector('.ticks');
   const ticks = Array.from({ length: 12 }, function () {
     const tick = document.createElement('span');
-    tick.className = 'recovery-tick';
     progress.appendChild(tick);
     return tick;
   });

@@ -5,47 +5,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Working with sessions | Legate</title>
 <meta name="description" content="Open and prompt Legate sessions, handle tool approvals, steer running turns, and reconnect to the event stream from C# or F#.">
+<meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" sizes="any" href="logo/favicon.svg">
-<link rel="stylesheet" href="styles.css">
+<link rel="preload" href="fonts/exo2-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="pages.css">
 </head>
 <body>
-<header class="nav">
-<div class="wrap">
-  <a class="brand" href="index.html" aria-label="Legate home">
-    <svg width="30" height="30" viewBox="0 0 32 32" style="display:block;flex:none" aria-hidden="true"><path d="M9 6h3v21H9Z" fill="var(--ink)"/><path d="M12 7H25L23.4 9.4H12Z" fill="var(--logo-b)"/><path d="M12 10.2H22.87L21.27 12.6H12Z" fill="var(--logo-b)"/><path d="M12 13.4H21.27L22.87 15.8H12Z" fill="var(--logo-b)"/><path d="M12 16.6H23.4L25 19H12Z" fill="var(--logo-b)"/></svg>
-    <span style="font-weight:700;letter-spacing:0.12em;font-size:14px">LEGATE</span>
-  </a>
-  <nav class="nav-links" aria-label="Main navigation">
-    <a href="index.html">Home</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="standard" viewBox="8 5 18 23"><path class="mast" d="M9 6h3v21H9Z"/><path class="cloth" d="M12 7H25L23.4 9.4H12ZM12 10.2H22.87L21.27 12.6H12ZM12 13.4H21.27L22.87 15.8H12ZM12 16.6H23.4L25 19H12Z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="index.html" aria-label="Legate home"><svg width="26" height="33" aria-hidden="true"><use href="#standard"/></svg>Legate</a>
+  <nav class="top-links" aria-label="Main navigation">
     <a href="overview.html">Overview</a>
-    <a class="active" href="sessions.html" aria-current="page">Sessions</a>
+    <a href="sessions.html" aria-current="page">Sessions</a>
     <a href="durability.html">Durability</a>
     <a href="build.html">Build</a>
+    <a href="https://legate.kubebridge.com/docs/">Docs</a>
   </nav>
-  <span class="ver-pill">v0.1.0</span>
-  <button class="theme-btn" type="button" aria-label="Switch color theme" title="Switch color theme"></button>
-  <a class="github-btn" href="https://github.com/kubebridge/legate">GitHub</a>
-</div>
+  <button class="theme-btn" type="button" aria-label="Switch color theme"></button>
+  <a class="top-github" href="https://github.com/kubebridge/legate">GitHub</a>
+  <details class="menu">
+    <summary>Menu</summary>
+    <nav aria-label="Mobile navigation">
+      <a href="overview.html">Overview</a>
+      <a href="sessions.html" aria-current="page">Sessions</a>
+      <a href="durability.html">Durability</a>
+      <a href="build.html">Build</a>
+      <a href="https://legate.kubebridge.com/docs/">Docs</a>
+      <a href="https://github.com/kubebridge/legate">GitHub</a>
+    </nav>
+  </details>
 </header>
 
-<main>
-<div class="wrap hero">
-  <span class="kicker">01 / Sessions</span>
-  <h1 class="hero-title">Working with sessions</h1>
-  <p class="lede">A session holds a conversation with an agent across multiple turns. Your application sends messages, receives events, and handles requests for approval. It can also add instructions while the agent is working or stop the current turn.</p>
-  <p class="lede">The session stays open between turns, keeping its history and workspace binding for the next message.</p>
+<main id="main">
+<header class="lead">
+  <h1>Working with&nbsp;sessions</h1>
+  <div class="lead-copy">
+    <p>A session holds a conversation with an agent across multiple turns. Your application sends messages, receives events, and handles requests for approval. It can also add instructions while the agent is working or stop the current turn.</p>
+    <p>The session stays open between turns, keeping its history and workspace binding for the next message.</p>
+  </div>
+</header>
+<div class="strip" role="img" aria-label="One session over time: idle, running, waiting for approval, running again, then idle.">
+  <div style="--w:2"><i></i><i></i><span>Idle</span></div>
+  <div class="work" style="--w:4"><i></i><i></i><i></i><i></i><span>Running</span></div>
+  <div class="wait" style="--w:4"><i></i><span>Waiting for approval</span></div>
+  <div class="work ends" style="--w:3"><i></i><i></i><i></i><span>Running</span></div>
+  <div style="--w:3"><i></i><i></i><i></i><span>Idle, still open</span></div>
 </div>
 
-<section class="block" aria-labelledby="send-message"><div class="wrap">
-  <div class="sec-head">
-    <div><span class="sec-no">Client API</span>
-      <h2 class="sec-title" id="send-message">Send a message</h2></div>
-    <p class="sec-sub">Use <code>SessionClient</code> to open a session and prompt it. A turn may include several model calls and tool executions before it returns a result.</p>
+<section class="part tinted" aria-labelledby="send-message">
+  <div class="part-head">
+    <h2 id="send-message">Send a message</h2>
+    <p>Use <code>SessionClient</code> to open a session and prompt it. A turn may include several model calls and tool executions before it returns a result.</p>
   </div>
-  <div class="content-stack">
-    <p class="body-copy">For a configured host with a resolved client and an agent that does not require interactive approval:</p>
-<pre class="code"><code><span class="k">var</span> ct = CancellationToken.None;
+  <div class="split">
+    <div class="prose">
+      <p>For a configured host with a resolved client and an agent that does not require interactive approval, open a session and wait for the answer.</p>
+      <p><code>PromptAndWaitAsync</code> sends a message and waits for the result. For an interactive application, use <code>PromptAsync</code>, <code>Subscribe</code>, and <code>ReplyAsync</code> so your interface can handle approval requests as they arrive.</p>
+    </div>
+<pre class="code" tabindex="0" aria-labelledby="send-message"><code><span class="k">var</span> ct = CancellationToken.None;
 
 <span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(
     agentId,
@@ -54,113 +78,138 @@
 
 TurnResult result = <span class="k">await</span> client.<span class="f">PromptAndWaitAsync</span>(
     session.Id,
-    UserMessage.Text(<span class="s">"Summarise this project's structure."</span>),
+    UserMessage.<span class="f">Text</span>(<span class="s">"Summarise this project's structure."</span>),
     ct);</code></pre>
-    <p class="body-copy"><code>PromptAndWaitAsync</code> sends a message and waits for the result. For an interactive application, use <code>PromptAsync</code>, <code>Subscribe</code>, and <code>ReplyAsync</code> so your interface can handle approval requests as they arrive.</p>
   </div>
-</div></section>
+</section>
 
-<section class="block alt" aria-labelledby="delivery"><div class="wrap">
-  <div class="sec-head">
-    <div><span class="sec-no">Delivery modes</span>
-      <h2 class="sec-title" id="delivery">Choose how a message reaches the agent</h2></div>
-    <p class="sec-sub">When the session is idle, all three modes start a turn. When it is waiting for input, new messages join the inbox; <code>ReplyAsync</code> answers the pending request.</p>
+<section class="part" aria-labelledby="delivery">
+  <div class="part-head">
+    <h2 id="delivery">Choose how a message reaches the&nbsp;agent</h2>
+    <p>When the session is idle, all three modes start a turn. When it is waiting for input, new messages join the inbox; <code>ReplyAsync</code> answers the pending request.</p>
   </div>
-  <div class="grid c3">
-    <div class="card"><h3><span class="dsq" style="background:var(--vb)" aria-hidden="true"></span>Queue</h3><p>Wait for the current turn to finish, then process the message as a new turn. Use this for follow-up work.</p></div>
-    <div class="card"><h3><span class="dsq" style="background:var(--c)" aria-hidden="true"></span>Inject</h3><p>Add the message to the current turn at the next model-loop boundary. Use this to clarify a request or add information while the agent is working.</p></div>
-    <div class="card"><h3><span class="dsq" style="background:var(--a)" aria-hidden="true"></span>Interrupt</h3><p>Abort the running turn and start a new one with this message. Use this when the current request is no longer useful.</p></div>
+  <div class="lanes">
+    <div class="lane queue">
+      <div class="lane-name"><h3>Queue</h3><p>Wait for the current turn to finish, then process the message as a new turn. Use this for follow-up work.</p></div>
+      <div class="track" role="img" aria-label="The message waits until the current turn finishes, then starts a second turn.">
+        <span class="sent">Then update the changelog.</span>
+        <span class="route" style="--from:36%;--to:66%"></span>
+        <span class="run" style="--from:0%;--to:64%"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="run yours" style="--from:66%;--to:100%"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    <div class="lane inject">
+      <div class="lane-name"><h3>Inject</h3><p>Add the message to the current turn at the next model-loop boundary. Use this to clarify a request or add information while the agent is working.</p></div>
+      <div class="track" role="img" aria-label="The message joins the current turn at the next step, and the turn continues with it.">
+        <span class="sent">Use banker's rounding.</span>
+        <span class="route" style="--from:36%;--to:44%"></span>
+        <span class="run open" style="--from:0%;--to:43.4%"><i></i><i></i><i></i></span>
+        <span class="run yours" style="--from:44%;--to:86%"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    <div class="lane interrupt">
+      <div class="lane-name"><h3>Interrupt</h3><p>Abort the running turn and start a new one with this message. Use this when the current request is no longer useful.</p></div>
+      <div class="track" role="img" aria-label="The current turn stops when the message arrives, and a new turn starts.">
+        <span class="sent">Stop, wrong branch.</span>
+        <span class="run cut" style="--from:0%;--to:36%"><i></i><i></i><i></i></span>
+        <span class="run yours" style="--from:38%;--to:80%"><i></i><i></i><i></i></span>
+      </div>
+    </div>
   </div>
-</div></section>
+</section>
 
-<section class="block" aria-labelledby="approvals"><div class="wrap">
-  <div class="sec-head">
-    <div><span class="sec-no">Session lifecycle</span>
-      <h2 class="sec-title" id="approvals">Handle approvals and questions</h2></div>
-    <p class="sec-sub">A turn can pause while it waits for permission to call a tool or for an answer from the host. The event stream identifies the request. Send a matching <code>PermissionDecision</code> or <code>QuestionAnswer</code> through <code>ReplyAsync</code> to continue the same turn.</p>
+<section class="part tinted" aria-labelledby="approvals">
+  <div class="part-head">
+    <h2 id="approvals">Handle approvals and&nbsp;questions</h2>
+    <p>A turn can pause while it waits for permission to call a tool or for an answer from the host. The event stream identifies the request. Send a matching <code>PermissionDecision</code> or <code>QuestionAnswer</code> through <code>ReplyAsync</code> to continue the same turn.</p>
   </div>
-  <div class="diagram" tabindex="0" role="region" aria-label="Session lifecycle diagram">
-    <svg viewBox="0 0 980 400" role="img" aria-labelledby="states-title states-desc">
+  <div class="diagram">
+    <svg class="flat" viewBox="0 0 1200 350" role="img" aria-labelledby="states-title states-desc">
       <title id="states-title">Session state transitions</title>
       <desc id="states-desc">PromptAsync moves Idle to Running. Completion or abort returns Running to Idle. An approval request or question pauses Running in WaitingForInput; ReplyAsync returns it to Running. Explicit closure or expiry closes a session from any open state. AutoClose closes it when its run finishes.</desc>
-      <defs>
-        <marker id="sarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--v)"/></marker>
-      </defs>
-      <rect x="30" y="70" width="170" height="80" rx="40" fill="var(--panel)" stroke="var(--v)" stroke-width="1.5"/>
-      <text x="115" y="116" text-anchor="middle" fill="var(--ink)" font-size="17" font-weight="bold">Idle</text>
-      <rect x="405" y="70" width="170" height="80" rx="40" fill="var(--panel2)" stroke="var(--v)" stroke-width="1.5"/>
-      <text x="490" y="116" text-anchor="middle" fill="var(--ink)" font-size="17" font-weight="bold">Running</text>
-      <rect x="780" y="70" width="170" height="80" rx="40" fill="var(--panel)" stroke="var(--a)" stroke-width="1.5"/>
-      <text x="865" y="116" text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="bold">WaitingForInput</text>
-      <path d="M200 96 H400" fill="none" stroke="var(--c)" stroke-width="2" class="flow" marker-end="url(#sarr)"/>
-      <text x="302" y="80" text-anchor="middle" fill="var(--c)" font-size="13" font-family="monospace">PromptAsync</text>
-      <path d="M405 130 H205" fill="none" stroke="var(--g)" stroke-width="2" marker-end="url(#sarr)"/>
-      <text x="302" y="157" text-anchor="middle" fill="var(--g)" font-size="13">complete / abort</text>
-      <path d="M575 96 H775" fill="none" stroke="var(--a)" stroke-width="2" class="flow" marker-end="url(#sarr)"/>
-      <text x="677" y="80" text-anchor="middle" fill="var(--a)" font-size="13">approval / question</text>
-      <path d="M780 130 H580" fill="none" stroke="var(--g)" stroke-width="2" marker-end="url(#sarr)"/>
-      <text x="677" y="157" text-anchor="middle" fill="var(--g)" font-size="13" font-family="monospace">ReplyAsync</text>
-      <path d="M115 150 V245 H865 V150 M490 150 V305" fill="none" stroke="var(--line-soft)" stroke-width="1.5" marker-end="url(#sarr)"/>
-      <text x="520" y="225" fill="var(--f3)" font-size="13">Close or expiry from any open state</text>
-      <text x="520" y="280" fill="var(--f3)" font-size="13">AutoClose when the run finishes</text>
-      <rect x="405" y="310" width="170" height="70" rx="35" fill="var(--panel)" stroke="var(--line-soft)" stroke-width="1.5"/>
-      <text x="490" y="353" text-anchor="middle" fill="var(--ink)" font-size="17" font-weight="bold">Closed</text>
+      <defs><marker id="sarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" style="fill:var(--ink-2);stroke:none"/></marker></defs>
+      <rect y="36" width="240" height="92" fill="var(--field-idle)"/><text class="name" x="120" y="89" text-anchor="middle">Idle</text>
+      <rect x="480" y="36" width="240" height="92" fill="var(--field-work)"/><text class="name" x="600" y="89" text-anchor="middle" style="fill:var(--on-work)">Running</text>
+      <rect x="960" y="36" width="240" height="92" fill="var(--field-wait)"/><text class="name" x="1080" y="89" text-anchor="middle" style="fill:#10131a">WaitingForInput</text>
+      <g stroke="var(--ink-2)">
+        <path d="M250 62H468" marker-end="url(#sarr)"/><path d="M470 102H252" marker-end="url(#sarr)"/>
+        <path d="M730 62H948" marker-end="url(#sarr)"/><path d="M950 102H732" marker-end="url(#sarr)"/>
+        <path d="M600 138V246" marker-end="url(#sarr)"/><path d="M120 138V192H1080V138"/>
+      </g>
+      <g text-anchor="middle"><text x="360" y="44" class="mono">PromptAsync</text><text x="360" y="130">completes or is aborted</text><text x="840" y="44">approval or question</text><text x="840" y="130" class="mono">ReplyAsync</text></g>
+      <text x="620" y="222">Closed or expired from any open state, or AutoClose when the run finishes</text>
+      <rect x="480" y="258" width="240" height="92" fill="var(--ink)"/><text class="name" x="600" y="311" text-anchor="middle" style="fill:var(--bg)">Closed</text>
     </svg>
-    <div class="caption">A completed or aborted turn normally returns the session to Idle. Closing the session is a separate operation. Sessions opened with AutoClose close when their run finishes.</div>
+    <svg class="tall" viewBox="0 0 340 550" role="img" aria-label="PromptAsync moves Idle to Running. Completion or abort returns Running to Idle. An approval request or question pauses Running in WaitingForInput; ReplyAsync returns it to Running. Closure, expiry or AutoClose ends the session.">
+      <defs><marker id="sarr-tall" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" style="fill:var(--ink-2);stroke:none"/></marker></defs>
+      <rect width="300" height="70" fill="var(--field-idle)"/><text class="name" x="24" y="42">Idle</text>
+      <rect y="162" width="300" height="70" fill="var(--field-work)"/><text class="name" x="24" y="204" style="fill:var(--on-work)">Running</text>
+      <rect y="324" width="300" height="70" fill="var(--field-wait)"/><text class="name" x="24" y="366" style="fill:#10131a">WaitingForInput</text>
+      <rect y="480" width="300" height="70" fill="var(--ink)"/><text class="name" x="24" y="522" style="fill:var(--bg)">Closed</text>
+      <g stroke="var(--ink-2)">
+        <path d="M24 78V152" marker-end="url(#sarr-tall)"/><path d="M164 154V80" marker-end="url(#sarr-tall)"/>
+        <path d="M24 240V314" marker-end="url(#sarr-tall)"/><path d="M164 316V242" marker-end="url(#sarr-tall)"/>
+        <path d="M306 35H328V515H310" marker-end="url(#sarr-tall)"/><path d="M306 197H328M306 359H328"/>
+      </g>
+      <text class="mono" x="38" y="120">PromptAsync</text><text x="178" y="111">completes<tspan x="178" dy="20">or is aborted</tspan></text>
+      <text x="38" y="273">approval<tspan x="38" dy="20">or question</tspan></text><text class="mono" x="178" y="283">ReplyAsync</text>
+      <text x="0" y="428">Closed or expired from any open state,<tspan x="0" dy="20">or AutoClose when the run finishes</tspan></text>
+    </svg>
   </div>
-  <div class="card table-card" tabindex="0" role="region" aria-label="Session states">
-    <table class="spec">
-      <thead><tr><th scope="col">State</th><th scope="col">What it means</th></tr></thead>
-      <tbody>
-        <tr><td><code>Idle</code></td><td>The session is open and ready for work.</td></tr>
-        <tr><td><code>Running</code></td><td>The agent is processing a turn.</td></tr>
-        <tr><td><code>WaitingForInput</code></td><td>The turn is paused for a host reply.</td></tr>
-        <tr><td><code>Closed</code></td><td>The session no longer accepts messages or replies.</td></tr>
-      </tbody>
-    </table>
-  </div>
-</div></section>
+  <p class="diagram-note">A completed or aborted turn normally returns the session to Idle. Closing the session is a separate operation. Sessions opened with AutoClose close when their run finishes.</p>
+  <table class="spec after">
+    <thead><tr><th scope="col">State</th><th scope="col">What it means</th></tr></thead>
+    <tbody>
+      <tr><td><code>Idle</code></td><td>The session is open and ready for work.</td></tr>
+      <tr><td><code>Running</code></td><td>The agent is processing a turn.</td></tr>
+      <tr><td><code>WaitingForInput</code></td><td>The turn is paused for a host reply.</td></tr>
+      <tr><td><code>Closed</code></td><td>The session no longer accepts messages or replies.</td></tr>
+    </tbody>
+  </table>
+</section>
 
-<section class="block alt" aria-labelledby="read-events"><div class="wrap">
-  <div class="sec-head">
-    <div><span class="sec-no">Events and history</span>
-      <h2 class="sec-title" id="read-events">Read events and conversation history</h2></div>
-    <p class="sec-sub"><code>Subscribe</code> returns an <code>IAsyncEnumerable&lt;SessionEvent&gt;</code>. It reads stored events after the supplied sequence number, then continues with live events. Save the last processed sequence to reconnect from that point.</p>
+<section class="part" aria-labelledby="read-events">
+  <div class="part-head">
+    <h2 id="read-events">Read events and conversation history</h2>
+    <p><code>Subscribe</code> returns an <code>IAsyncEnumerable&lt;SessionEvent&gt;</code>. It reads stored events after the supplied sequence number, then continues with live events. Save the last processed sequence to reconnect from that point.</p>
   </div>
-  <div class="grid c2">
-    <div class="card"><h3>Read a page of events</h3><p>Use <code>ReadEventsAsync</code> for a bounded page of journal events, ordered by sequence number.</p></div>
-    <div class="card"><h3>Read the transcript</h3><p>Use <code>ReadTranscriptAsync</code> for the conversation cells derived from journaled events.</p></div>
+  <div class="blocks" style="--across:2">
+    <div class="block"><h3>Read a page of events</h3><p>Use <code>ReadEventsAsync</code> for a bounded page of journal events, ordered by sequence number.</p></div>
+    <div class="block"><h3>Read the transcript</h3><p>Use <code>ReadTranscriptAsync</code> for the conversation cells derived from journaled events.</p></div>
   </div>
-  <p class="body-copy">Cluster subscriptions use at-least-once delivery. Use sequence numbers to ignore events you have already processed. See <a href="durability.html#journal">reconnecting to the event stream</a> for replay and retention behaviour.</p>
-</div></section>
+  <div class="prose after"><p>Cluster subscriptions use at-least-once delivery. Use sequence numbers to ignore events you have already processed. See <a href="durability.html#journal">reconnecting to the event stream</a> for replay and retention behaviour.</p></div>
+</section>
 
-<section class="block" aria-labelledby="continue-session"><div class="wrap">
-  <div class="sec-head">
-    <div><span class="sec-no">Patterns</span>
-      <h2 class="sec-title" id="continue-session">Continue, branch, or finish the conversation</h2></div>
-    <p class="sec-sub">Wait for a result in an unattended workflow, fork the history to try another approach, or change the agent that handles future work.</p>
+<section class="part tinted" aria-labelledby="continue-session">
+  <div class="part-head">
+    <h2 id="continue-session">Continue, branch, or finish the&nbsp;conversation</h2>
+    <p>Wait for a result in an unattended workflow, fork the history to try another approach, or change the agent that handles future work.</p>
   </div>
-  <div class="grid c2">
-    <div class="card"><h3>Wait for a result</h3><p><code>PromptAndWaitAsync</code> reports an approval suspension rather than waiting for someone to answer it. Interactive hosts can register <code>WaitForSettleAsync</code> before prompting and handle replies alongside the event stream.</p><p>Cancelling either wait leaves the turn running. Use <code>AbortAsync</code> to stop the turn itself.</p></div>
-    <div class="card"><h3>Fork a session</h3><p><code>ForkAsync</code> creates a new session with the source history up to a chosen event sequence. Continue from that point to try another approach. The source session is unaffected.</p><pre class="code"><code><span class="k">var</span> fork = <span class="k">await</span> client.<span class="f">ForkAsync</span>(
+  <div class="blocks" style="--across:2">
+    <div class="block"><h3>Wait for a result</h3><p><code>PromptAndWaitAsync</code> reports an approval suspension rather than waiting for someone to answer it. Interactive hosts can register <code>WaitForSettleAsync</code> before prompting and handle replies alongside the event stream.</p><p>Cancelling either wait leaves the turn running. Use <code>AbortAsync</code> to stop the turn itself.</p></div>
+    <div class="block"><h3>Fork a session</h3><p><code>ForkAsync</code> creates a new session with the source history up to a chosen event sequence. Continue from that point to try another approach. The source session is unaffected.</p><pre class="code" tabindex="0" aria-label="Fork a session"><code><span class="k">var</span> fork = <span class="k">await</span> client.<span class="f">ForkAsync</span>(
     session.Id,
     upToSequence,
     cancellationToken);</code></pre></div>
-    <div class="card"><h3>Change agents</h3><p><code>SetAgentAsync</code> changes which agent handles future work. The change applies immediately when there is no active turn or pending inbox work; otherwise, it waits until that work has cleared. The session keeps its history.</p></div>
-    <div class="card"><h3>Run unattended</h3><p>Open a session with <code>AutoClose</code> and policies that resolve tool permissions and questions without user interaction. Add a completion sink if another service needs the result. Structured outcome mode gives the agent <code>finish</code> and <code>fail</code> tools.</p><p>Completion notifications use at-least-once delivery and include an idempotency key for deduplication.</p></div>
+    <div class="block"><h3>Change agents</h3><p><code>SetAgentAsync</code> changes which agent handles future work. The change applies immediately when there is no active turn or pending inbox work; otherwise, it waits until that work has cleared. The session keeps its history.</p></div>
+    <div class="block"><h3>Run unattended</h3><p>Open a session with <code>AutoClose</code> and policies that resolve tool permissions and questions without user interaction. Add a completion sink if another service needs the result. Structured outcome mode gives the agent <code>finish</code> and <code>fail</code> tools.</p><p>Completion notifications use at-least-once delivery and include an idempotency key for deduplication.</p></div>
   </div>
-  <div class="pager">
-    <a class="btn" href="overview.html">Overview</a>
-    <a class="btn primary" href="durability.html">02 / Durability</a>
-  </div>
-</div></section>
+</section>
+
+<nav class="onward" aria-label="More pages">
+  <a class="pennant" href="durability.html">Next: Durability</a>
+  <a class="plain" href="overview.html">Back to Overview</a>
+</nav>
 </main>
 
-<footer><div class="wrap">
-  <a class="brand" href="index.html" style="font-size:12px"><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6h3v21H9Z" fill="var(--ink)"/><path d="M12 7H25L23.4 9.4H12Z" fill="var(--logo-b)"/><path d="M12 10.2H22.87L21.27 12.6H12Z" fill="var(--logo-b)"/><path d="M12 13.4H21.27L22.87 15.8H12Z" fill="var(--logo-b)"/><path d="M12 16.6H23.4L25 19H12Z" fill="var(--logo-b)"/></svg>LEGATE</a>
-  <span class="spacer">A <a href="https://kubebridge.com">Kubebridge</a> project · Apache 2.0</span>
-  <nav><a href="https://github.com/kubebridge/legate">GitHub</a><a href="https://www.nuget.org/packages/Legate">NuGet</a></nav>
-</div></footer>
+<footer>
+  <span>A <a href="https://kubebridge.com">Kubebridge</a> project</span>
+  <nav aria-label="Footer">
+    <a href="https://legate.kubebridge.com/docs/">Docs</a>
+    <a href="https://github.com/kubebridge/legate">GitHub</a>
+    <a href="https://www.nuget.org/packages/Legate">NuGet</a>
+  </nav>
+</footer>
 <script src="theme.js"></script>
 </body>
 </html>
