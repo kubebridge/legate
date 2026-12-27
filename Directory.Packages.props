@@ -3,60 +3,53 @@
   <!-- Central package versions. Projects reference packages without a Version
        attribute; bump versions here only. -->
   <ItemGroup>
-    <PackageVersion Include="AWSSDK.S3" Version="4.0.103.3" />
-    <PackageVersion Include="Akka" Version="1.5.71" />
-    <PackageVersion Include="Akka.Cluster" Version="1.5.71" />
-    <PackageVersion Include="Akka.Cluster.Sharding" Version="1.5.71" />
-    <PackageVersion Include="Akka.Discovery.KubernetesApi" Version="1.5.70" />
-    <PackageVersion Include="Akka.FSharp" Version="1.5.71" />
-    <PackageVersion Include="Akka.Management" Version="1.5.70" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.0.104.12" />
+    <PackageVersion Include="Akka" Version="1.5.76" />
+    <PackageVersion Include="Akka.Cluster" Version="1.5.76" />
+    <PackageVersion Include="Akka.Cluster.Sharding" Version="1.5.76" />
+    <PackageVersion Include="Akka.Discovery.KubernetesApi" Version="1.5.76" />
+    <PackageVersion Include="Akka.FSharp" Version="1.5.76" />
+    <PackageVersion Include="Akka.Management" Version="1.5.76" />
     <PackageVersion Include="Anthropic" Version="12.50.0" />
     <PackageVersion Include="Cronos" Version="0.13.0" />
     <PackageVersion Include="FluentMigrator" Version="8.0.1" />
-    <PackageVersion Include="FluentMigrator.Runner" Version="8.0.1" />
+    <!-- The aggregate runner also installs unrelated database drivers.
+         The shared migrations need Core; each store supplies its own runner. -->
+    <PackageVersion Include="FluentMigrator.Runner.Core" Version="8.0.1" />
     <PackageVersion Include="FluentMigrator.Runner.Postgres" Version="8.0.1" />
     <PackageVersion Include="FluentMigrator.Runner.SQLite" Version="8.0.1" />
-    <PackageVersion Include="FSharp.Core" Version="10.0.111" />
+    <PackageVersion Include="FSharp.Core" Version="10.0.115" />
     <PackageVersion Include="Giraffe" Version="8.3.0" />
-    <PackageVersion Include="Google.GenAI" Version="1.21.0" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageVersion Include="Google.GenAI" Version="1.21.1" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.8.3" />
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.6.0" />
     <PackageVersion Include="ModelContextProtocol.Core" Version="2.2.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.3" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.10" />
-    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.3" />
-    <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
+    <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="OpenAI" Version="2.10.0" />
-    <!-- Direct pin: Akka.Management resolves OpenTelemetry.Api 1.10.0
-         transitively, which NuGet audit flags (NU1902, warnings as errors).
-         The new Legate.Cluster.Kubernetes package references the patched
-         version directly; no source file touches OpenTelemetry types. -->
     <PackageVersion Include="OpenTelemetry.Api" Version="1.19.1" />
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
-    <PackageVersion Include="StackExchange.Redis" Version="2.12.8" />
-    <!-- Direct pin: FluentMigrator resolves System.Security.Cryptography.Pkcs
-         9.0.0 transitively, which NuGet audit flags (GHSA-2fmv-rv2c-59x7,
-         GHSA-846f-f764-76mx, published 2026-10-13). The patched 9.0.21 is a
-         same-major servicing bump; the storage packages reference it
-         directly and no source file touches Pkcs types. -->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
+    <!-- 2.13.26 fixes GHSA-xwcw-j975-4rq6 and GHSA-jjm8-4h9p-fx33 on the 2.x line. -->
+    <PackageVersion Include="StackExchange.Redis" Version="2.13.26" />
     <PackageVersion Include="Ulid" Version="1.4.1" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <!-- Test-only packages. -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.3" />
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
     <PackageVersion Include="FsCheck.Xunit" Version="2.16.6" />
     <PackageVersion Include="FsUnit.xUnit" Version="6.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.10.0" />
