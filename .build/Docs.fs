@@ -1357,11 +1357,17 @@ let private frame (version: string) (nav: NavGroup list) (page: Page) =
 </html>
 """
 
-let private redirect (target: string) =
+let private redirect (path: string) (target: string) =
+    let link =
+        if path.StartsWith("api/", StringComparison.Ordinal) then
+            "../" + target
+        else
+            target
+
     $"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Moved | Legate docs</title>
-<link rel="canonical" href="{siteUrl}docs/{target}"><meta http-equiv="refresh" content="0; url={target}"></head>
-<body><p>This page moved to <a href="{target}">{target}</a>.</p></body></html>
+<link rel="canonical" href="{siteUrl}docs/{target}"><meta http-equiv="refresh" content="0; url={link}"></head>
+<body><p>This page moved to <a href="{link}">{target}</a>.</p></body></html>
 """
 
 // ---------------------------------------------------------------------------
@@ -1537,8 +1543,31 @@ let build (root: string) =
             if File.Exists(Path.Combine(docs, item.Name)) then
                 failwith $"Docs/nav.json moves a page that still exists: {item.Name}"
 
-            write item.Name (redirect (item.Value.GetString()))
+            write item.Name (redirect item.Name (item.Value.GetString()))
     | _ -> ()
+
+    // The earlier docs had a page for each namespace, such as api/Legate.Storage.html.
+    let packages =
+        (pages |> List.find (fun page -> page.Path = "api/index.html")).Headings
+        |> List.map (fun heading -> heading.Title, "#" + heading.Id)
+        |> Map.ofList
+
+    let namespaces =
+        packages.Keys
+        |> Seq.collect (fun name ->
+            let parts = name.Split '.'
+
+            [
+                for length in 1 .. parts.Length -> String.Join(".", Array.take length parts)
+            ])
+        |> Seq.distinct
+
+    for name in namespaces do
+        let path = $"api/{name}.html"
+        let anchor = packages.TryFind name |> Option.defaultValue ""
+
+        if not (File.Exists(Path.Combine(docs, path))) then
+            write path (redirect path ("api/index.html" + anchor))
 
     write "search.json" search
     let links = checkLinks output
