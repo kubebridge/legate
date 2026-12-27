@@ -4,124 +4,264 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Run Millions of Agents on a single box | Legate</title>
-<meta name="description" content="Build durable, tool-using agents on a lightweight Akka.NET runtime. Start inside your .NET application and distribute sessions across a cluster as you grow.">
+<meta name="description" content="Legate is a durable agent runtime for .NET. Give every customer, project and workflow its own agent, with sessions that survive crashes and restarts.">
+<meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" sizes="any" href="logo/favicon.svg">
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="scale.css">
+<link rel="preload" href="fonts/exo2-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
-<header class="nav">
-<div class="wrap">
-  <a class="brand" href="index.html" aria-label="Legate home">
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6h3v21H9Z" fill="var(--ink)"/><path d="M12 7H25L23.4 9.4H12Z" fill="var(--logo-b)"/><path d="M12 10.2H22.87L21.27 12.6H12Z" fill="var(--logo-b)"/><path d="M12 13.4H21.27L22.87 15.8H12Z" fill="var(--logo-b)"/><path d="M12 16.6H23.4L25 19H12Z" fill="var(--logo-b)"/></svg>
-    <span>LEGATE</span>
-  </a>
-  <nav class="nav-links" aria-label="Main navigation">
-    <a class="active" href="index.html" aria-current="page">Home</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="standard" viewBox="8 5 18 23"><path class="mast" d="M9 6h3v21H9Z"/><path class="cloth" d="M12 7H25L23.4 9.4H12ZM12 10.2H22.87L21.27 12.6H12ZM12 13.4H21.27L22.87 15.8H12ZM12 16.6H23.4L25 19H12Z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="index.html" aria-label="Legate home"><svg width="26" height="33" aria-hidden="true"><use href="#standard"/></svg>Legate</a>
+  <nav class="top-links" aria-label="Main navigation">
     <a href="overview.html">Overview</a>
     <a href="sessions.html">Sessions</a>
     <a href="durability.html">Durability</a>
     <a href="build.html">Build</a>
+    <a href="https://legate.kubebridge.com/docs/">Docs</a>
   </nav>
-  <span class="ver-pill">v0.1.0</span>
-  <button class="theme-btn" type="button" aria-label="Switch color theme" title="Switch color theme"></button>
-  <a class="github-btn" href="https://github.com/kubebridge/legate">GitHub</a>
-</div>
+  <button class="theme-btn" type="button" aria-label="Switch color theme"></button>
+  <a class="top-github" href="https://github.com/kubebridge/legate">GitHub</a>
+  <details class="menu">
+    <summary>Menu</summary>
+    <nav aria-label="Mobile navigation">
+      <a href="overview.html">Overview</a>
+      <a href="sessions.html">Sessions</a>
+      <a href="durability.html">Durability</a>
+      <a href="build.html">Build</a>
+      <a href="https://legate.kubebridge.com/docs/">Docs</a>
+      <a href="https://github.com/kubebridge/legate">GitHub</a>
+    </nav>
+  </details>
 </header>
 
-<main>
-<section class="scale-hero" aria-labelledby="scale-title">
-  <canvas class="agent-field" id="agent-field" aria-hidden="true"></canvas>
-  <div class="wrap hero-content">
-    <div class="hero-eyebrow"><span class="signal-dot" aria-hidden="true"></span> THE AGENT RUNTIME FOR .NET</div>
-    <h1 class="scale-title" id="scale-title">
-      <span class="headline-lead">Run <span class="word-millions">Millions</span></span>
-      <span class="headline-agents">of Agents</span>
-      <span class="machine-line">on a <span class="machine-emphasis">single box</span></span>
-    </h1>
-    <p class="hero-description">An agent for every customer. Every project. Every workflow.<br>Durable sessions on a lightweight, message-driven runtime.</p>
-    <div class="resource-links hero-actions">
-      <a class="btn primary" href="build.html">Start building <span aria-hidden="true">↗</span></a>
-      <a class="btn" href="overview.html">Inside the runtime <span aria-hidden="true">→</span></a>
+<main id="main">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <h1 id="hero-title">Run millions of&nbsp;agents <span>on a single box.</span></h1>
+    <div class="hero-row">
+      <p>Legate is a durable agent runtime for .NET. Give every customer, project and workflow its own agent, with a session that survives crashes and restarts.</p>
+      <div class="actions">
+        <a class="pennant" href="build.html">Start building</a>
+        <button class="command" type="button" data-copy="dotnet add package Legate"><code>dotnet add package Legate</code><span class="copy-label">Copy</span></button>
+      </div>
     </div>
-    <div class="hero-bottom"><a class="scroll-cue" href="#scale-story"><span aria-hidden="true">↓</span> ONE SESSION IS JUST THE START</a><button class="motion-toggle" type="button" aria-pressed="false" hidden>Pause motion</button></div>
   </div>
+  <div class="stage" aria-hidden="true">
+    <canvas id="box"></canvas>
+    <div class="faces" id="faces"><span>Inbox</span><span>History</span><span>Workspace</span></div>
+    <p class="count" id="count"><strong></strong><span></span></p>
+  </div>
+  <div class="tag" id="tag" hidden><strong></strong><span></span></div>
 </section>
 
-<div class="foundation-strip"><div class="wrap"><span>SMALL FOOTPRINT. BIG AMBITION.</span><ul aria-label="Built with"><li>.NET 10</li><li>Akka.NET</li><li>Apache 2.0</li></ul></div></div>
+<div class="caption">
+  <p><strong>1,000,000 cells, one per agent. <span class="with-mouse">Point at</span><span class="with-touch">Tap</span> the box to look inside.</strong> Most agents sit idle, and limits keep the busy ones within your model provider's capacity.</p>
+  <ul class="legend" aria-label="What the colours mean">
+    <li class="is-working"><svg width="15" height="19" aria-hidden="true"><use href="#standard"/></svg>Working</li>
+    <li class="is-waiting"><svg width="15" height="19" aria-hidden="true"><use href="#standard"/></svg>Waiting for approval</li>
+    <li class="is-idle"><svg width="15" height="19" aria-hidden="true"><use href="#standard"/></svg>Idle</li>
+  </ul>
+  <button class="quiet" id="replay" type="button">Replay</button>
+  <button class="quiet" id="motion" type="button" aria-pressed="false">Pause motion</button>
+</div>
 
-<section class="scale-story wrap" id="scale-story" aria-labelledby="story-title">
-  <div class="story-copy">
-    <article class="story-step" data-stage="0">
-      <span class="sec-no">01 / START WITH ONE</span>
-      <h2 id="story-title">One agent.<br>A place to begin.</h2>
-      <p>Embed Legate in your .NET application. Give a session a model, tools, and a workspace. Send a prompt and follow the work.</p>
-      <code class="story-code">services.AddLegate(...);</code>
-      <a class="story-link" href="build.html">Build your first agent <span aria-hidden="true">↗</span></a>
-    </article>
-    <article class="story-step" data-stage="1">
-      <span class="sec-no">02 / GIVE EVERYONE THEIR OWN</span>
-      <h2>A thousand stories.<br>Each with its<br>own session.</h2>
-      <p>Keep customer conversations and project work separate. Each session has its own identity, inbox, and workspace binding, without a dedicated operating-system thread.</p>
-      <a class="story-link" href="sessions.html">Explore the session model <span aria-hidden="true">↗</span></a>
-    </article>
-    <article class="story-step" data-stage="2">
-      <span class="sec-no">03 / MAKE ROOM FOR MILLIONS</span>
-      <h2>More agents.<br>Same building<br>blocks.</h2>
-      <p>Move from one process to a cluster. Akka.NET sharding distributes session entities across nodes. Your application keeps the same session-facing API.</p>
-      <p class="story-aside">Agent population and active model calls are different scales. Admission limits keep running work within provider capacity.</p>
-      <a class="story-link" href="build.html">Choose your deployment <span aria-hidden="true">↗</span></a>
-    </article>
+<section class="part" aria-labelledby="kill-title">
+  <div class="part-head">
+    <h2 id="kill-title">Go on, kill&nbsp;it.</h2>
+    <p>This agent is partway through fixing a bug. Kill its process whenever you like. With SQLite or Postgres underneath, the session comes back and finishes.</p>
   </div>
-  <div class="population-sticky">
-    <div class="population-panel" role="img" aria-label="Conceptual illustration: one session grows into a population distributed across three cluster nodes. Not a live benchmark.">
-      <div class="population-top"><span><i class="signal-dot" aria-hidden="true"></i> SESSION POPULATION</span><span>ILLUSTRATION</span></div>
-      <div class="population-count" aria-hidden="true">1<span class="count-unit">session</span></div>
-      <div class="population-visual"><canvas id="population-field" aria-hidden="true"></canvas><div class="node-dividers" aria-hidden="true"><span>NODE 01</span><span>NODE 02</span><span>NODE 03</span></div></div>
-      <div class="population-bottom"><span id="population-label">One identity. One inbox.</span><span class="population-phase" aria-hidden="true">01 / 03</span></div>
+  <div class="lab" id="lab" data-process="running">
+    <div class="process">
+      <div class="pane-head">
+        <h3>Process <span id="pid">4182</span></h3>
+        <span class="process-state" id="process-state" role="status">Running</span>
+        <button class="kill" id="kill" type="button">Kill the process</button>
+      </div>
+      <div class="talk" id="talk" tabindex="0" role="region" aria-label="Conversation"></div>
     </div>
-    <p class="population-caption">Lightweight actors. Independently addressed sessions.</p>
+    <div class="journal">
+      <div class="pane-head">
+        <h3>Event journal</h3>
+        <span id="journal-state">On disk</span>
+      </div>
+      <ol id="events" tabindex="0" aria-label="Journaled events"></ol>
+    </div>
+  </div>
+  <p class="fine">Scripted in your browser with Legate's real event names. Recovery is sped up here. A live system waits for the old lease to expire first.</p>
+  <div class="facts">
+    <div><h3>Your prompt is stored first</h3><p>A message goes into the session's inbox before the agent starts on it, so a crash doesn't lose it.</p></div>
+    <div><h3>One owner per turn</h3><p>A worker claims each turn under a lease. If a stale worker wakes up later, the store refuses its writes.</p></div>
+    <div><h3>Rejoin where you left off</h3><p>Pass the last event number you saw and the stream carries on from there.</p><code>client.Subscribe(session.Id, <span id="cursor">9</span>)</code></div>
+    <div><h3>What it can't undo</h3><p>An action that already reached another system stays done. Tools that change the outside world should handle retries.</p><a href="durability.html">How recovery works</a></div>
   </div>
 </section>
 
-<section class="block alt durable-section" aria-labelledby="durable"><div class="wrap">
-  <div class="sec-head" data-reveal>
-    <div><span class="sec-no cy">BUILT TO KEEP GOING</span><h2 class="sec-title" id="durable">The process can stop.<br><span>The session stays.</span></h2></div>
-    <p class="sec-sub">With SQLite or Postgres storage, sessions and their event journals survive process restarts. Recovery policies determine how interrupted turns resume or fail. Your application reconnects to the session and its history.</p>
+<section class="part tinted" aria-labelledby="steer-title">
+  <div class="part-head">
+    <h2 id="steer-title">Change its mind <span class="whole">mid-turn.</span></h2>
+    <p>Send a message while the agent is still working, and choose when it lands.</p>
   </div>
-  <div class="continuity-track" data-reveal aria-label="A session continues across a process restart">
-    <div><span class="continuity-icon" aria-hidden="true">01</span><strong>Prompt</strong><code>message accepted</code></div><span class="continuity-connector" aria-hidden="true"></span>
-    <div><span class="continuity-icon" aria-hidden="true">02</span><strong>Persist</strong><code>progress journaled</code></div><span class="continuity-connector restart-connector" aria-hidden="true"><span>process restarts</span></span>
-    <div><span class="continuity-icon" aria-hidden="true">03</span><strong>Reconnect</strong><code>resume from cursor</code></div>
+  <div class="lanes" id="lanes">
+    <div class="lane queue">
+      <div class="lane-name"><h3>Queue</h3><p>Runs next, as its own turn.</p></div>
+      <div class="track" role="img" aria-label="The message waits until the current turn finishes, then starts a second turn.">
+        <span class="sent">Then update the changelog.</span>
+        <span class="route" style="--from:36%;--to:66%"></span>
+        <span class="run" style="--from:0%;--to:64%"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="run yours" style="--from:66%;--to:100%"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    <div class="lane inject">
+      <div class="lane-name"><h3>Inject</h3><p>Joins this turn at the agent's next step.</p></div>
+      <div class="track" role="img" aria-label="The message joins the current turn at the next step, and the turn continues with it.">
+        <span class="sent">Use banker's rounding.</span>
+        <span class="route" style="--from:36%;--to:44%"></span>
+        <span class="run open" style="--from:0%;--to:43.4%"><i></i><i></i><i></i></span>
+        <span class="run yours" style="--from:44%;--to:86%"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    <div class="lane interrupt">
+      <div class="lane-name"><h3>Interrupt</h3><p>Stops this turn and starts a new one.</p></div>
+      <div class="track" role="img" aria-label="The current turn stops when the message arrives, and a new turn starts.">
+        <span class="sent">Stop, wrong branch.</span>
+        <span class="run cut" style="--from:0%;--to:36%"><i></i><i></i><i></i></span>
+        <span class="run yours" style="--from:38%;--to:80%"><i></i><i></i><i></i></span>
+      </div>
+    </div>
   </div>
-  <div class="capability-grid">
-    <article data-reveal><span class="capability-number">01</span><h3>Continue the conversation</h3><p>Queue follow-up work, add instructions during a turn, or interrupt it when priorities change.</p></article>
-    <article data-reveal><span class="capability-number">02</span><h3>Keep a record of the work</h3><p>Stored inbox messages, turn claims, and journaled events record work accepted and progress made.</p></article>
-    <article data-reveal><span class="capability-number">03</span><h3>Pick up the event stream</h3><p>Read stored events from your last sequence number, then continue receiving live updates.</p></article>
+  <div class="lanes-foot">
+    <pre><code><b>await</b> client.PromptAsync(session.Id, <q>"Use banker's rounding."</q>, DeliveryMode.Inject, ct);</code></pre>
+    <a href="sessions.html">Work with sessions</a>
   </div>
-  <div class="resource-links"><a href="sessions.html">Work with sessions ↗</a><a href="durability.html">See how recovery works ↗</a></div>
-</div></section>
-
-<section class="build-invitation wrap" aria-labelledby="build-title">
-  <div data-reveal><span class="sec-no">YOUR APPLICATION. YOUR AGENTS.</span><h2 id="build-title">Think in millions.<br><span>Start with one.</span></h2><p>Bring your model. Connect your tools. Open a session.</p><a class="btn primary" href="build.html">Build your first agent <span aria-hidden="true">↗</span></a></div>
-  <div class="invitation-code" data-reveal><div class="code-heading"><span>YOUR NEXT COMMIT</span><span>C#</span></div><pre class="code"><code><span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(
-    agentId, <span class="k">null</span>, ct);
-
-<span class="k">await</span> client.<span class="f">PromptAsync</span>(
-    session.Id,
-    UserMessage.Text(<span class="s">"Let's get to work."</span>),
-    DeliveryMode.Queue, ct);</code></pre><a href="build.html">Configure your host and get started <span aria-hidden="true">→</span></a></div>
 </section>
 
+<section class="part" aria-labelledby="scale-title">
+  <div class="part-head">
+    <h2 id="scale-title">From your laptop to a&nbsp;cluster.</h2>
+    <p>Your session code stays the same. You swap the packages underneath it.</p>
+  </div>
+  <div class="setups" id="setups" data-setup="service">
+    <div class="picker" role="radiogroup" aria-label="Where you run Legate">
+      <label><input type="radio" name="setup" value="cli"><span>A command-line tool</span></label>
+      <label><input type="radio" name="setup" value="service" checked><span>A web service</span></label>
+      <label><input type="radio" name="setup" value="cluster"><span>A cluster</span></label>
+    </div>
+    <div class="setup-view">
+      <div class="machines" id="machines" aria-hidden="true"></div>
+      <p id="setup-text" aria-live="polite"></p>
+    </div>
+    <div class="parts">
+      <div><h3>Host</h3><ul>
+        <li data-for="cli service cluster">Legate</li>
+        <li data-for="service cluster">Legate.AspNetCore</li>
+        <li data-for="cluster">Legate.Cluster.Kubernetes</li>
+        <li data-for="cluster">Legate.Coordination.Redis</li>
+      </ul></div>
+      <div><h3>Models</h3><ul>
+        <li data-for="cli service cluster">Legate.Llm.OpenAI</li>
+        <li data-for="cli service cluster">Legate.Llm.Anthropic</li>
+        <li data-for="cli service cluster">Legate.Llm.Google</li>
+      </ul></div>
+      <div><h3>Sessions</h3><ul>
+        <li data-for="">Legate.Storage.InMemory</li>
+        <li data-for="cli">Legate.Storage.Sqlite</li>
+        <li data-for="service cluster">Legate.Storage.Postgres</li>
+      </ul></div>
+      <div><h3>Files</h3><ul>
+        <li data-for="cli">Legate.Storage.FileSystem</li>
+        <li data-for="service cluster">Legate.Storage.S3</li>
+      </ul>
+      <h3>Tools</h3><ul>
+        <li data-for="cli service cluster">Legate.Mcp</li>
+      </ul></div>
+      <div><h3>Workspaces</h3><ul>
+        <li data-for="cli">Legate.Workspace.HostDirectory</li>
+        <li data-for="">Legate.Workspace.Process</li>
+        <li data-for="service cluster">Legate.Workspace.Docker</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="part tinted code-part" aria-labelledby="code-title">
+  <div class="code-copy">
+    <h2 id="code-title">One file, one&nbsp;agent.</h2>
+    <p>This is a complete <code>Program.cs</code>. Set your OpenAI key, run it, and post to <code>/ask</code>.</p>
+    <pre class="shell"><code>dotnet new web -n FirstAgent
+cd FirstAgent
+dotnet add package Legate.AspNetCore
+dotnet add package Legate.Llm.OpenAI</code></pre>
+    <p class="fine">Out of the box, sessions live in memory and tools run in your own process without a sandbox. Choose storage and a workspace before you go to production.</p>
+    <a href="build.html">Read the full setup</a>
+  </div>
+  <figure class="program">
+    <figcaption>Program.cs<button class="quiet" type="button" data-copy-from="program">Copy</button></figcaption>
+    <pre tabindex="0" aria-label="Program.cs"><code id="program"><b>using</b> Legate;
+<b>using</b> Legate.AspNetCore;
+<b>using</b> Legate.Llm.OpenAI;
+
+<b>var</b> builder = WebApplication.CreateBuilder(args);
+<b>var</b> agentId = AgentId.Parse(<q>"01ARZ3NDEKTSV4RRFFQ69G5FAV"</q>);
+
+builder.Services.<em>AddLegate</em>(builder.Configuration, legate =&gt;
+{
+    legate.Llm.AddOpenAI(builder.Configuration);
+    legate.Agents.Add(<q>"assistant"</q>, agent =&gt;
+    {
+        agent.Id = agentId;
+        agent.Model = ModelReference.Parse(<q>"openai/gpt-4o-mini"</q>);
+        agent.SystemPrompt = <q>"Answer briefly."</q>;
+        <b>return</b> agent;
+    });
+});
+
+<b>var</b> app = builder.Build();
+app.<em>UseLegate</em>();
+
+app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
+{
+    <b>var</b> session = <b>await</b> client.<em>OpenSessionAsync</em>(agentId);
+    <b>var</b> result = <b>await</b> client.<em>PromptAndWaitAsync</em>(
+        session.Id, <q>"Hello, Legate!"</q>);
+    <b>return</b> Results.Ok(result.AssistantText);
+});
+
+<b>await</b> app.RunAsync();</code></pre>
+  </figure>
+</section>
+
+<section class="last" aria-labelledby="last-title">
+  <div class="last-copy">
+    <h2 id="last-title">Start with&nbsp;one.</h2>
+    <p>Legate is open source under Apache 2.0. It's on the 0.x line, so expect some API changes between releases.</p>
+    <div class="actions">
+      <a class="pennant" href="build.html">Start building</a>
+      <a class="plain" href="https://github.com/kubebridge/legate">View on GitHub</a>
+    </div>
+  </div>
+  <canvas id="flag" aria-hidden="true"></canvas>
+</section>
 </main>
 
-<footer><div class="wrap">
-  <a class="brand" href="index.html"><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 6h3v21H9Z" fill="var(--ink)"/><path d="M12 7H25L23.4 9.4H12Z" fill="var(--logo-b)"/><path d="M12 10.2H22.87L21.27 12.6H12Z" fill="var(--logo-b)"/><path d="M12 13.4H21.27L22.87 15.8H12Z" fill="var(--logo-b)"/><path d="M12 16.6H23.4L25 19H12Z" fill="var(--logo-b)"/></svg>LEGATE</a>
-  <span class="spacer">A <a href="https://kubebridge.com">Kubebridge</a> project · Apache 2.0</span>
-  <nav><a href="https://github.com/kubebridge/legate">GitHub</a><a href="https://www.nuget.org/packages/Legate">NuGet</a></nav>
-</div></footer>
+<footer>
+  <span>A <a href="https://kubebridge.com">Kubebridge</a> project</span>
+  <nav aria-label="Footer">
+    <a href="https://legate.kubebridge.com/docs/">Docs</a>
+    <a href="https://github.com/kubebridge/legate">GitHub</a>
+    <a href="https://www.nuget.org/packages/Legate">NuGet</a>
+  </nav>
+</footer>
 <script src="theme.js"></script>
-<script src="scale.js"></script>
+<script src="home-scenes.js"></script>
+<script src="home.js"></script>
 </body>
 </html>
