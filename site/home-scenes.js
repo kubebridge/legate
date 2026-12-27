@@ -11,7 +11,7 @@
 
   // Compiles a program and keeps it alive across a lost context, which phones cause when switching apps.
   function painter(canvas, vertex, fragment, setup) {
-    const gl = canvas.getContext('webgl2', { alpha: true, antialias: (window.devicePixelRatio || 1) < 2 });
+    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
     if (!gl) return null;
     const self = { gl: gl, at: null, build: null, restored: null };
     self.build = function () {
@@ -133,7 +133,7 @@
   }
 
   /* The box */
-  const SIDE = 100, OPEN = 74, SPREAD = 1.25, YAW = Math.PI / 4, TILT = 0.5, THICK = 0.86;
+  const SIDE = 100, OPEN = 74, SPREAD = 1.25, YAW = Math.PI / 4, TILT = 0.5, THICK = 0.86, GAP = (1 - THICK) / 2;
   const GROW = 3.7, END = 8.3;           // seconds: the first agent holds until GROW
 
   // The same integer hash in GLSL and JavaScript, so a label reads the state that is drawn.
@@ -162,7 +162,7 @@
     v_at = vec3(a_corner.x * u_extent.x, a_corner.y * u_extent.z, a_corner.z);
     v_face = int(a_corner.w);
     v_slab = gl_InstanceID;
-    vec3 p = vec3(u_extent.x * 0.5 - v_at.x, (u_extent.y + u_open) * 0.5 - top - a_corner.z * ${THICK}, u_extent.z * 0.5 - v_at.y);
+    vec3 p = vec3(u_extent.x * 0.5 - v_at.x, (u_extent.y + u_open) * 0.5 - top - a_corner.z * mix(1.0, ${THICK}, clamp(u_extent.y - 1.0, 0.0, 1.0)), u_extent.z * 0.5 - v_at.y);
     float across = p.x * cos(u_yaw) - p.z * sin(u_yaw), toward = p.x * sin(u_yaw) + p.z * cos(u_yaw);
     vec2 screen = vec2(across, p.y * ${Math.cos(TILT)} - toward * ${Math.sin(TILT)});
     gl_Position = vec4(screen * u_place.xy + u_place.zw, -(toward * ${Math.cos(TILT)} + p.y * ${Math.sin(TILT)}) / 400.0, 1.0);
@@ -175,7 +175,7 @@
   flat in int v_face, v_slab;
   flat in float v_gap;
   uniform vec3 u_extent, u_idle, u_work, u_wait, u_pick, u_ground;
-  uniform float u_time;
+  uniform float u_time, u_solo;          // solo: 1 for a single agent, 0 once it has neighbours
   uniform int u_picked;
   out vec4 color;
   uint scramble(uint h) { h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16; return h; }
@@ -198,9 +198,15 @@
     float waiting = step(roll, limit * 0.11);
     if (cell == 0) { level = 1.0; waiting = 0.0; }
 
-    vec2 width = fwidth(at), inside = min(fract(at), 1.0 - fract(at));
-    vec2 cover = smoothstep(0.1 - width * 0.6, 0.1 + width * 0.6, inside);
-    cover = mix(cover, vec2(0.8), smoothstep(0.45, 1.0, width));
+    // Gaps fall only between neighbours, as wide as the gap between slabs, so outer edges stay flush.
+    vec2 span = v_face == 0 ? u_extent.xz : v_face == 1 ? u_extent.zy : u_extent.xy;
+    vec2 width = fwidth(at);
+    at = clamp(at, vec2(0.0), span);     // edge smoothing can sample just outside a face
+    vec2 before = fract(at), after = 1.0 - before;
+    before = mix(before, vec2(1.0), lessThan(at, vec2(1.0)));
+    after = mix(after, vec2(1.0), greaterThanEqual(floor(at), ceil(span) - 1.0));
+    vec2 cover = smoothstep(${GAP} - width * 0.6, ${GAP} + width * 0.6, min(before, after));
+    cover = mix(cover, vec2(${THICK}), smoothstep(0.45, 1.0, width));
     float mask = cover.x * (v_face == 0 ? cover.y : 1.0);
 
     float light = v_face == 0 ? 1.0 : v_face == 1 ? 0.28 : 0.66;
@@ -208,7 +214,7 @@
     if (v_face == 0 && v_slab > 0) shade = mix(0.12, 1.0, exp(-min(v_at.x, v_at.y) / (max(v_gap, 0.0) * 1.9 + 0.4)));
     vec3 body = mix(u_ground, u_idle, 0.12 + 0.3 * light);
     vec3 idle = mix(u_ground, u_idle, 0.32 + 0.68 * light);
-    vec3 busy = mix(u_work, u_wait, waiting) * (0.78 + 0.22 * light);
+    vec3 busy = mix(u_work, u_wait, waiting) * mix(0.78 + 0.22 * light, 0.56 + 0.44 * light, u_solo);
     vec3 tone = cell == u_picked ? u_pick : mix(idle, busy, level);
     color = vec4(mix(mix(u_ground, u_idle, 0.16), mix(body, tone, mask), mix(shade, 1.0, level * 0.6)), 1.0);
   }`;
@@ -254,6 +260,7 @@
       gl.uniform3f(paint.at.extent, size.x, size.y, size.z);
       gl.uniform4f(paint.at.place, 2 * unit / width, 2 * unit / height, 2 * cx / width - 1, 1 - 2 * cy / height);
       gl.uniform1f(paint.at.open, open);
+      gl.uniform1f(paint.at.solo, 1 - ease((size.x - 1) / 3));
       gl.uniform1f(paint.at.focus, focus);
       gl.uniform1f(paint.at.yaw, yaw);
       gl.uniform1f(paint.at.time, now);
@@ -273,13 +280,13 @@
       const u = Math.min(area.width / 1.4566, area.height / (cosT + Math.SQRT2 * sinT), area.first), h = Math.SQRT1_2;
       const cx = area.x + area.width / 2, cy = area.y + area.height / 2;
       const point = function (x, y, z) { return [cx + u * h * (x - z), cy - u * (y * cosT - h * (x + z) * sinT)]; };
-      const lay = function (from, right, down, height) {
-        return { size: u, height: u * height, matrix: [right[0] - from[0], right[1] - from[1], down[0] - from[0], down[1] - from[1]].map(function (v) { return v / u; }).concat(from) };
+      const lay = function (from, right, down) {
+        return { size: u, matrix: [right[0] - from[0], right[1] - from[1], down[0] - from[0], down[1] - from[1]].map(function (v) { return v / u; }).concat(from) };
       };
       return [
-        lay(point(-0.5, 0.5, -0.5), point(0.5, 0.5, -0.5), point(-0.5, 0.5, 0.5), 1),
-        lay(point(-0.5, 0.5, 0.5), point(0.5, 0.5, 0.5), point(-0.5, -0.5, 0.5), THICK),
-        lay(point(0.5, 0.5, 0.5), point(0.5, 0.5, -0.5), point(0.5, -0.5, 0.5), THICK)
+        lay(point(-0.5, 0.5, -0.5), point(0.5, 0.5, -0.5), point(-0.5, 0.5, 0.5)),
+        lay(point(-0.5, 0.5, 0.5), point(0.5, 0.5, 0.5), point(-0.5, -0.5, 0.5)),
+        lay(point(0.5, 0.5, 0.5), point(0.5, 0.5, -0.5), point(0.5, -0.5, 0.5))
       ];
     }
 

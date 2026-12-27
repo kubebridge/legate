@@ -152,8 +152,7 @@ h1 { font-size: min(8.3vw, 20svh); line-height: .9; letter-spacing: -.042em; mar
 .stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
 .stage canvas, .last canvas { transform-origin: 0 100%; }
 .faces { position: absolute; inset: 0; pointer-events: none; color: var(--on-work); }
-.faces span { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; align-items: flex-end; padding: 1.25em 1.3em; line-height: 1; font-weight: 660; letter-spacing: -.02em; opacity: 0; transition: opacity .35s ease-out; }
-.faces span + span { padding-bottom: .85em; }
+.faces span { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; align-items: flex-end; padding: .7em .75em; line-height: 1; font-weight: 660; letter-spacing: -.02em; opacity: 0; transition: opacity .35s ease-out; }
 [data-beat="1"] span:nth-child(-n+1), [data-beat="2"] span:nth-child(-n+2), [data-beat="3"] span { opacity: 1; }
 .count { position: absolute; right: var(--pad); bottom: 24px; display: grid; justify-items: end; line-height: 1.15; pointer-events: none; text-align: right; }
 .count strong { font-size: clamp(1.75rem, 2.6vw, 2.875rem); font-weight: 660; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }

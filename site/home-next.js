@@ -21,7 +21,7 @@
     },
     onFaces: function (list) {
       list.forEach(function (face, i) {
-        faces.children[i].style.cssText = 'width:' + face.size + 'px;height:' + face.height + 'px;font-size:' + face.size * 0.13 + 'px;transform:matrix(' + face.matrix.join(',') + ')';
+        faces.children[i].style.cssText = 'width:' + face.size + 'px;height:' + face.size + 'px;font-size:' + face.size * 0.15 + 'px;transform:matrix(' + face.matrix.join(',') + ')';
       });
     },
     onFrame: function (state) {
