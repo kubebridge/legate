@@ -70,6 +70,10 @@ module private Code =
         words
             "abstract and as assert begin class default do done downcast elif else end exception extern false finally for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not null of open or override private public rec return static struct task then to true try type upcast use val void when while with yield async"
 
+    let private javascript =
+        words
+            "async await break case catch class const continue default else export false finally for function if import in let new null of return switch this throw true try typeof undefined var while"
+
     let private sql =
         words
             "select from where insert into values update set delete create table schema index drop alter grant revoke on to and or not null primary key references order by limit join left as in is unique default begin commit database user role with password all privileges usage"
@@ -89,6 +93,8 @@ module private Code =
         | "powershell"
         | "dockerfile" ->
             $@"(?<c>(?<![^\s])#[^\n]*)|(?<s>{quoted}|'[^'\n]*')|(?<k>\$(?:env:)?\w+|\$\{{[^}}\n]*\}}|(?<=\s)--?[A-Za-z][\w-]*)|(?<f>(?m:^[ \t]*)[A-Za-z][\w.-]*(?=\s|$))"
+        | "javascript" ->
+            $@"(?<c>//[^\n]*|/\*[\s\S]*?\*/)|(?<s>`[^`]*`|{quoted}|'(?:\\.|[^'\\\n])*')|(?<w>[A-Za-z_$][\w$]*)(?<call>\()?"
         | "sql" -> $@"(?<c>--[^\n]*)|(?<s>'[^'\n]*')|(?<w>[A-Za-z_]\w*)"
         | _ -> "(?!)"
 
@@ -116,6 +122,7 @@ module private Code =
                     match language with
                     | "csharp" -> csharp.Contains word
                     | "fsharp" -> fsharp.Contains word
+                    | "javascript" -> javascript.Contains word
                     | _ -> sql.Contains(word.ToLowerInvariant())
 
                 if keyword then span "k" word

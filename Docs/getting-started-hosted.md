@@ -37,7 +37,6 @@ builder.Services.AddLegate(builder.Configuration, legate =>
     {
         agent.Id = agentId;
         agent.Model = ModelReference.Parse("openai/gpt-4o-mini");
-        agent.SystemPrompt = "Answer briefly.";
         return agent;
     });
 });
@@ -83,7 +82,7 @@ With one provider, its own default model is used if you set none. With several, 
 `UseLegate` binds a `SessionClient` to each request. It adds no endpoints and no authentication: anyone who can reach `/ask` can use your model account until you protect the route.
 
 > [!NOTE]
-> `Agent.SystemPrompt` and `Agent.Model` are stored in the example above, but version 0.1.3 does not send the prompt to the model in an ordinary session. [Agents](agents.md#give-an-agent-instructions) shows what works today.
+> To give the agent instructions, use `SessionOptions.HostInstructionFiles`. Version 0.1.3 stores `Agent.SystemPrompt` but does not send it to the model in an ordinary session. [Agents](agents.md#give-an-agent-instructions) shows how.
 
 ## Keep sessions after a restart
 

@@ -108,7 +108,7 @@ TurnResult result = <span class="k">await</span> client.<span class="f">PromptAn
       </div>
     </div>
     <div class="lane interrupt">
-      <div class="lane-name"><h3>Interrupt</h3><p>Abort the running turn and start a new one with this message. Use this when the current request is no longer useful.</p></div>
+      <div class="lane-name"><h3>Interrupt</h3><p>Stop the running turn once its current model or tool call returns, then start a new one with this message. Use this when the current request is no longer useful.</p></div>
       <div class="track" role="img" aria-label="The current turn stops when the message arrives, and a new turn starts.">
         <span class="sent">Stop, wrong branch.</span>
         <span class="run cut" style="--from:0%;--to:36%"><i></i><i></i><i></i></span>
@@ -120,13 +120,13 @@ TurnResult result = <span class="k">await</span> client.<span class="f">PromptAn
 
 <section class="part tinted" aria-labelledby="approvals">
   <div class="part-head">
-    <h2 id="approvals">Handle approvals and&nbsp;questions</h2>
-    <p>A turn can pause while it waits for permission to call a tool or for an answer from the host. The event stream identifies the request. Send a matching <code>PermissionDecision</code> or <code>QuestionAnswer</code> through <code>ReplyAsync</code> to continue the same turn.</p>
+    <h2 id="approvals">Handle&nbsp;approvals</h2>
+    <p>A turn can pause while it waits for permission to call a tool. The event stream identifies the request. Send a matching <code>PermissionDecision</code> through <code>ReplyAsync</code> to continue the same turn.</p>
   </div>
   <div class="diagram">
     <svg class="flat" viewBox="0 0 1200 350" role="img" aria-labelledby="states-title states-desc">
       <title id="states-title">Session state transitions</title>
-      <desc id="states-desc">PromptAsync moves Idle to Running. Completion or abort returns Running to Idle. An approval request or question pauses Running in WaitingForInput; ReplyAsync returns it to Running. Explicit closure or expiry closes a session from any open state. AutoClose closes it when its run finishes.</desc>
+      <desc id="states-desc">PromptAsync moves Idle to Running. Completion or abort returns Running to Idle. An approval request pauses Running in WaitingForInput; ReplyAsync returns it to Running. Explicit closure or expiry closes a session from any open state. AutoClose closes it when its run finishes.</desc>
       <defs><marker id="sarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" style="fill:var(--ink-2);stroke:none"/></marker></defs>
       <rect y="36" width="240" height="92" fill="var(--field-idle)"/><text class="name" x="120" y="89" text-anchor="middle">Idle</text>
       <rect x="480" y="36" width="240" height="92" fill="var(--field-work)"/><text class="name" x="600" y="89" text-anchor="middle" style="fill:var(--on-work)">Running</text>
@@ -136,11 +136,11 @@ TurnResult result = <span class="k">await</span> client.<span class="f">PromptAn
         <path d="M730 62H948" marker-end="url(#sarr)"/><path d="M950 102H732" marker-end="url(#sarr)"/>
         <path d="M600 138V246" marker-end="url(#sarr)"/><path d="M120 138V192H1080V138"/>
       </g>
-      <g text-anchor="middle"><text x="360" y="44" class="mono">PromptAsync</text><text x="360" y="130">completes or is aborted</text><text x="840" y="44">approval or question</text><text x="840" y="130" class="mono">ReplyAsync</text></g>
+      <g text-anchor="middle"><text x="360" y="44" class="mono">PromptAsync</text><text x="360" y="130">completes or is aborted</text><text x="840" y="44">needs approval</text><text x="840" y="130" class="mono">ReplyAsync</text></g>
       <text x="620" y="222">Closed or expired from any open state, or AutoClose when the run finishes</text>
       <rect x="480" y="258" width="240" height="92" fill="var(--ink)"/><text class="name" x="600" y="311" text-anchor="middle" style="fill:var(--bg)">Closed</text>
     </svg>
-    <svg class="tall" viewBox="0 0 340 550" role="img" aria-label="PromptAsync moves Idle to Running. Completion or abort returns Running to Idle. An approval request or question pauses Running in WaitingForInput; ReplyAsync returns it to Running. Closure, expiry or AutoClose ends the session.">
+    <svg class="tall" viewBox="0 0 340 550" role="img" aria-label="PromptAsync moves Idle to Running. Completion or abort returns Running to Idle. An approval request pauses Running in WaitingForInput; ReplyAsync returns it to Running. Closure, expiry or AutoClose ends the session.">
       <defs><marker id="sarr-tall" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" style="fill:var(--ink-2);stroke:none"/></marker></defs>
       <rect width="300" height="70" fill="var(--field-idle)"/><text class="name" x="24" y="42">Idle</text>
       <rect y="162" width="300" height="70" fill="var(--field-work)"/><text class="name" x="24" y="204" style="fill:var(--on-work)">Running</text>
@@ -152,7 +152,7 @@ TurnResult result = <span class="k">await</span> client.<span class="f">PromptAn
         <path d="M306 35H328V515H310" marker-end="url(#sarr-tall)"/><path d="M306 197H328M306 359H328"/>
       </g>
       <text class="mono" x="38" y="120">PromptAsync</text><text x="178" y="111">completes<tspan x="178" dy="20">or is aborted</tspan></text>
-      <text x="38" y="273">approval<tspan x="38" dy="20">or question</tspan></text><text class="mono" x="178" y="283">ReplyAsync</text>
+      <text x="38" y="273">needs<tspan x="38" dy="20">approval</tspan></text><text class="mono" x="178" y="283">ReplyAsync</text>
       <text x="0" y="428">Closed or expired from any open state,<tspan x="0" dy="20">or AutoClose when the run finishes</tspan></text>
     </svg>
   </div>

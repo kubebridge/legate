@@ -262,8 +262,8 @@
       machines: [['Your server', 84]], shared: ['Postgres', 'S3']
     },
     cluster: {
-      text: 'Sessions spread across nodes by ID, and Redis shares your model limits between them. If a node dies, another takes over its turns once the lease expires.',
-      machines: [['Node 1', 48], ['Node 2', 48], ['Node 3', 48]], shared: ['Postgres', 'S3', 'Redis']
+      text: 'Sessions spread across nodes by ID. If a node dies, another takes over its turns once the lease expires.',
+      machines: [['Node 1', 48], ['Node 2', 48], ['Node 3', 48]], shared: ['Postgres', 'S3']
     }
   };
   function standards(count, offset) {

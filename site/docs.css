@@ -104,6 +104,9 @@ figure.code figcaption + pre { padding-top: 12px; }
 .diagram text { fill: var(--ink-2); font-family: inherit; }
 .diagram .name { font-size: 20px; font-weight: 640; fill: var(--ink); }
 .diagram .on { fill: var(--on-work); }
+.diagram .ink { fill: var(--ink); }
+.diagram .flag { font-weight: 600; }
+.diagram .tall .name { font-size: 18px; }
 .diagram .tall { display: none; max-width: 420px; }
 
 /* API reference */
@@ -174,6 +177,7 @@ figure.code figcaption + pre { padding-top: 12px; }
 @media (max-width: 700px) {
   figure.code pre, pre.sig, .member pre.sig { padding: 16px 18px; font-size: .8125rem; }
   figure.code figcaption { padding: 12px 64px 0 18px; }
+  figure.code > pre:first-child ~ .copy, figure.code > .copy:has(+ pre):not(figcaption ~ .copy) { display: none; }
   .doc .cards { grid-template-columns: minmax(0, 1fr); }
   .tab-row { padding: 6px 18px 0; }
   .tab-name { padding: 14px 18px 0; }

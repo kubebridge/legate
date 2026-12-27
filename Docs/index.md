@@ -6,7 +6,8 @@ Use it when an agent's work takes longer than one HTTP request, needs a person's
 
 ```csharp
 var session = await client.OpenSessionAsync(agentId);
-var result = await client.PromptAndWaitAsync(session.Id, "Summarise this week's incidents.");
+var result = await client.PromptAndWaitAsync(
+    session.Id, "Summarise this week's incidents.");
 Console.WriteLine(result.AssistantText);
 ```
 

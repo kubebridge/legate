@@ -146,11 +146,10 @@
     <h2 id="cluster">Running across multiple&nbsp;nodes</h2>
     <p>Local mode runs an in-process actor system. Cluster mode distributes session actors by session ID. The session behaviour is shared between both modes.</p>
   </div>
-  <div class="blocks even" style="--across:4">
+  <div class="blocks">
     <div class="block"><h3>Cluster startup</h3><p>Use <code>StaticSeeds</code> for explicitly configured nodes or the Kubernetes package for discovery. Readiness checks determine when a node can serve traffic.</p></div>
     <div class="block"><h3>Graceful shutdown</h3><p>Shutdown marks the node unready and allows running work time to finish within a configured grace period before leaving the cluster.</p></div>
     <div class="block"><h3>Message compatibility</h3><p>Messages sent between nodes use versioned formats and payload-size limits. Unsupported or invalid messages are rejected. Golden-file tests check the encoded formats.</p></div>
-    <div class="block"><h3>Shared model-call limits</h3><p>The optional Redis coordination package applies LLM admission limits across processes, allowing multiple nodes to share the configured capacity.</p></div>
   </div>
 </section>
 

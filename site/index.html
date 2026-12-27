@@ -164,7 +164,6 @@
         <li data-for="cli service cluster">Legate</li>
         <li data-for="service cluster">Legate.AspNetCore</li>
         <li data-for="cluster">Legate.Cluster.Kubernetes</li>
-        <li data-for="cluster">Legate.Coordination.Redis</li>
       </ul></div>
       <div><h3>Models</h3><ul>
         <li data-for="cli service cluster">Legate.Llm.OpenAI</li>
@@ -219,7 +218,6 @@ builder.Services.<em>AddLegate</em>(builder.Configuration, legate =&gt;
     {
         agent.Id = agentId;
         agent.Model = ModelReference.Parse(<q>"openai/gpt-4o-mini"</q>);
-        agent.SystemPrompt = <q>"Answer briefly."</q>;
         <b>return</b> agent;
     });
 });

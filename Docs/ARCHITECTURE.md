@@ -3,8 +3,9 @@
 Legate is an agent harness: a durable Akka.NET runtime for tool-using AI
 agents, packaged as a set of .NET libraries a host registers with
 `AddLegate(...)`. This document is the normative description of the model,
-the package boundaries, and the rules that keep them apart. Implementation
-conventions live in `Docs/agents/code-rules.md`.
+the package boundaries, and the rules that keep them apart. It describes the
+target: `Docs/known-limitations.md` lists what the current version does not do
+yet. Implementation conventions live in `Docs/agents/code-rules.md`.
 
 ## Core model
 
@@ -252,8 +253,7 @@ prompting; prefer receipt-bound waits everywhere else.
 ### Turn lifecycle
 
 Targeted host abort is a durable control-intent API, not terminal settlement.
-See [Targeted host abort](host-abort.md) for exact-target retries, provider arbitration,
-pending recovery barriers and breaking 0.1.0/current-format requirements.
+See [Stop a turn](aborting.md) for how a host uses it.
 
 1. The host prompts. The message is appended to the session inbox in
    `ISessionStore` and the dispatcher wakes the session entity (a sharded
@@ -443,7 +443,8 @@ Legate                      runtime: actors, sharding, dispatcher, ReAct loop, b
                              local LLM coordinator, hosted services, AddLegate()
 Legate.AspNetCore           configuration-aware registration, local profile, tenant request binding
                             deps: Legate, Storage.InMemory, Workspace.Process, ASP.NET Core
-Legate.Llm.OpenAI           OpenAI, Anthropic (OpenAI-compatible), Ollama Cloud, any compatible base URL
+Legate.Llm.OpenAI           OpenAI, Ollama Cloud, any compatible base URL
+Legate.Llm.Anthropic        Anthropic via the native Messages API
 Legate.Llm.Google           Gemini via Google.GenAI
 Legate.Storage.Postgres     ISessionStore, ISessionEventStore, IAgentStore (migrations shared, see below)
 Legate.Storage.Sqlite       same stores on one SQLite file (CLI harness)

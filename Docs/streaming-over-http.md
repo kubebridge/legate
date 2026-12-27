@@ -54,7 +54,7 @@ Serialise as `SessionEvent`, not as the concrete type. That adds the `$type` pro
 
 ## Follow it from a browser
 
-```text title="events.js"
+```javascript title="events.js"
 const source = new EventSource(`/sessions/${sessionId}/events`);
 
 source.onmessage = message => {

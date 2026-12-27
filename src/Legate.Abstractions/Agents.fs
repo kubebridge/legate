@@ -395,7 +395,9 @@ type Agent =
         /// The model the agent runs on; the registry resolves the
         /// reference's provider segment before a turn runs.
         Model: ModelReference
-        /// The system prompt prepended to every turn.
+        /// The agent's instructions. They reach the model only when the agent
+        /// runs as a sub-agent; for a session of its own, supply
+        /// <see cref="P:Legate.SessionOptions.HostInstructionFiles" />.
         SystemPrompt: string
         /// The environment variable names the agent's workspace sets, or
         /// null when the agent sets none. Keys are validated through
@@ -412,8 +414,8 @@ type Agent =
         /// contents, or null when the agent has none. The runtime never
         /// interprets it.
         PackageReference: string | null
-        /// Whether the runtime accepts new sessions for the agent. Disabled
-        /// agents keep existing sessions runnable.
+        /// Whether the runtime starts turns for the agent. A prompt to a
+        /// disabled agent is accepted but starts nothing.
         Enabled: bool
         /// The agent's schedule, or null when the agent runs on demand
         /// only. The store persists it with the agent; the dispatcher epic

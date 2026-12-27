@@ -30,10 +30,11 @@ permissions) sits behind an interface with a default implementation.
 
 ## Status
 
-First public release: `Legate` `0.1.0` is published to
-[nuget.org](https://www.nuget.org/packages/Legate). The API described in
-`Docs/ARCHITECTURE.md` is still being built out; expect breaking changes
-between `0.x` releases.
+Legate is on the `0.x` line and published to
+[nuget.org](https://www.nuget.org/packages/Legate). Expect breaking changes
+between releases. `Docs/ARCHITECTURE.md` describes the target design, and
+[Known limitations](https://legate.kubebridge.com/docs/known-limitations.html)
+lists what the current version does not do yet.
 
 ## Building
 

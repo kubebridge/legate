@@ -61,7 +61,7 @@ type SessionCompletion =
 /// different sessions carry no ordering guarantee.</description></item>
 /// </list>
 /// There is no default sink: when a session's
-/// <see cref="P:Legate.SessionOptions.CompletionSink" /> is null, the
+/// <see cref="P:Legate.SessionOptions.CompletionDestinationId" /> is null, the
 /// runtime notifies nothing. The signed-webhook implementation belongs to
 /// the headless-sessions epic.
 type ISessionCompletionSink =
