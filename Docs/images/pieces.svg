@@ -1,0 +1,35 @@
+<svg viewBox="0 0 784 494" xmlns="http://www.w3.org/2000/svg" font-family="Exo 2, Segoe UI, sans-serif" font-size="17">
+<rect width="784" height="304" rx="4" style="fill:var(--tint, #eef1f6)"/>
+<text x="24" y="36" fill="#6b7689">Your process</text>
+<rect x="24" y="56" width="356" height="72" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="202" y="99" class="name" text-anchor="middle" fill="#10131a">Your application</text>
+<rect x="404" y="56" width="356" height="72" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="582" y="99" class="name" text-anchor="middle" fill="#10131a">Your tools</text>
+<path d="M189 136L189 192" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M189 200L183 189L195 189z" style="fill:var(--ink-3, #6b7689)"/>
+<path d="M215 200L215 144" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M215 136L221 147L209 147z" style="fill:var(--ink-3, #6b7689)"/>
+<text x="174" y="174" text-anchor="end" fill="#6b7689">open, prompt</text>
+<text x="230" y="174" fill="#6b7689">events, results</text>
+<path d="M569 136L569 192" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M569 200L563 189L575 189z" style="fill:var(--ink-3, #6b7689)"/>
+<path d="M595 200L595 144" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M595 136L601 147L589 147z" style="fill:var(--ink-3, #6b7689)"/>
+<text x="554" y="174" text-anchor="end" fill="#6b7689">result</text>
+<text x="610" y="174" fill="#6b7689">arguments</text>
+<rect x="24" y="208" width="736" height="72" rx="4" style="fill:var(--field-work, #5c9dff)"/>
+<text x="392" y="252.4" class="name on" text-anchor="middle" fill="#10131a">Legate</text>
+<path d="M189 288L189 406" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M189 414L183 403L195 403z" style="fill:var(--ink-3, #6b7689)"/>
+<path d="M215 414L215 296" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M215 288L221 299L209 299z" style="fill:var(--ink-3, #6b7689)"/>
+<text x="174" y="357" text-anchor="end" fill="#6b7689">conversation</text>
+<text x="230" y="357" fill="#6b7689">text, tool calls</text>
+<path d="M582 288L582 406" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M582 414L576 403L588 403z" style="fill:var(--ink-3, #6b7689)"/>
+<text x="597" y="357" fill="#6b7689">every step</text>
+<rect x="24" y="422" width="356" height="72" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="202" y="465" class="name" text-anchor="middle" fill="#10131a">Model provider</text>
+<rect x="404" y="422" width="356" height="72" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="582" y="465" class="name" text-anchor="middle" fill="#10131a">Session store</text>
+</svg>

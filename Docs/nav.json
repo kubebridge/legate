@@ -1,0 +1,64 @@
+{
+  "groups": [
+    {
+      "title": "Start",
+      "pages": [
+        { "file": "index.md", "label": "Introduction" },
+        "quickstart.md",
+        { "file": "getting-started-cli.md", "label": "Terminal host" },
+        { "file": "getting-started-hosted.md", "label": "Hosted service" }
+      ]
+    },
+    {
+      "title": "Concepts",
+      "pages": [
+        "sessions-and-turns.md",
+        "events-and-journal.md",
+        { "file": "durability.md", "label": "Durability and recovery" },
+        "agents.md"
+      ]
+    },
+    {
+      "title": "Guides",
+      "pages": [
+        { "file": "tools.md", "label": "Tools" },
+        { "file": "mcp.md", "label": "MCP servers" },
+        { "file": "approvals.md", "label": "Permissions and approvals" },
+        "workspaces.md",
+        { "file": "storage.md", "label": "Storage" },
+        "model-providers.md",
+        { "file": "streaming-over-http.md", "label": "Streaming over HTTP" },
+        { "file": "headless-sessions.md", "label": "Headless and webhooks" },
+        { "file": "schedules.md", "label": "Schedules" },
+        { "file": "tenants.md", "label": "Tenants" },
+        { "file": "aborting.md", "label": "Stopping a turn" },
+        { "file": "testing.md", "label": "Testing your host" }
+      ]
+    },
+    {
+      "title": "Operate",
+      "pages": [
+        { "file": "clustering.md", "label": "Clustering" },
+        "kubernetes.md",
+        "limits-and-tuning.md",
+        "observability.md",
+        { "file": "upgrading.md", "label": "Upgrades and migrations" }
+      ]
+    },
+    {
+      "title": "Reference",
+      "pages": [
+        { "file": "configuration.md", "label": "Configuration" },
+        { "file": "event-types.md", "label": "Event types" },
+        "built-in-tools.md",
+        "packages.md",
+        { "file": "known-limitations.md", "label": "Known limitations" },
+        "troubleshooting.md"
+      ]
+    }
+  ],
+  "moved": {
+    "architecture-overview.html": "index.html#how-the-pieces-fit-together",
+    "host-abort.html": "aborting.html"
+  }
+}

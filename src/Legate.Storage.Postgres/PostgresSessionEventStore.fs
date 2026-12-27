@@ -11,21 +11,21 @@ open Legate
 open Npgsql
 open PostgresSql
 
-// The PostgreSQL ISessionEventStore: the ordered per-session journal with
-// claim-fenced appends, cursor replay, and the leased cleanup that archives
-// a journal away. Appends fence on the session store's live claim token in
-// the turns table, so the loser of a takeover writes nothing. Sequences are
-// per-session, 1-based, and gap-free: the session row locks first, so
-// concurrent appends serialise. A limit breach throws before any part of
-// the batch lands. Every query carries the tenant predicate: isolation is
-// enforced here, not only in the host.
-//
-// Journal expiry rides a marker row in cleanup_claims (owner and token
-// "__archived__"): completing cleanup deletes the live rows and leaves the
-// marker, so replay reports the expired journal while unknown sessions and
-// live-but-empty journals keep their own outcomes. Appending after a
-// completion clears the marker and reopens the journal, matching the
-// in-memory reference.
+/// The PostgreSQL ISessionEventStore: the ordered per-session journal with
+/// claim-fenced appends, cursor replay, and the leased cleanup that archives
+/// a journal away. Appends fence on the session store's live claim token in
+/// the turns table, so the loser of a takeover writes nothing. Sequences are
+/// per-session, 1-based, and gap-free: the session row locks first, so
+/// concurrent appends serialise. A limit breach throws before any part of
+/// the batch lands. Every query carries the tenant predicate: isolation is
+/// enforced here, not only in the host.
+///
+/// Journal expiry rides a marker row in cleanup_claims (owner and token
+/// "__archived__"): completing cleanup deletes the live rows and leaves the
+/// marker, so replay reports the expired journal while unknown sessions and
+/// live-but-empty journals keep their own outcomes. Appending after a
+/// completion clears the marker and reopens the journal, matching the
+/// in-memory reference.
 type PostgresSessionEventStore(options: PostgresOptions, timeProvider: TimeProvider) =
 
     do

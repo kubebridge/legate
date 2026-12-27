@@ -1,0 +1,39 @@
+<svg viewBox="0 0 784 288" xmlns="http://www.w3.org/2000/svg" font-family="Exo 2, Segoe UI, sans-serif" font-size="17">
+<rect x="144" width="496" height="288" rx="4" style="fill:var(--tint, #eef1f6)"/>
+<text x="168" y="36" fill="#6b7689">One turn</text>
+<rect x="0" y="60" width="104" height="80" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="52" y="94.6" class="name" text-anchor="middle" fill="#10131a">Prompt</text>
+<text x="52" y="119.4" class="name" text-anchor="middle" fill="#10131a">stored</text>
+<rect x="168" y="60" width="104" height="80" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="220" y="94.6" class="name" text-anchor="middle" fill="#10131a">Turn</text>
+<text x="220" y="119.4" class="name" text-anchor="middle" fill="#10131a">starts</text>
+<rect x="312" y="60" width="104" height="80" rx="4" style="fill:var(--field-work, #5c9dff)"/>
+<text x="364" y="94.6" class="name on" text-anchor="middle" fill="#10131a">Model</text>
+<text x="364" y="119.4" class="name on" text-anchor="middle" fill="#10131a">call</text>
+<rect x="512" y="60" width="104" height="80" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="564" y="94.6" class="name" text-anchor="middle" fill="#10131a">Turn</text>
+<text x="564" y="119.4" class="name" text-anchor="middle" fill="#10131a">settles</text>
+<path d="M112 100L152 100" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M160 100L149 106L149 94z" style="fill:var(--ink-3, #6b7689)"/>
+<path d="M280 100L296 100" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M304 100L293 106L293 94z" style="fill:var(--ink-3, #6b7689)"/>
+<path d="M424 100L496 100" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M504 100L493 106L493 94z" style="fill:var(--ink-3, #6b7689)"/>
+<text x="464" y="66" text-anchor="middle" fill="#6b7689">no more</text>
+<text x="464" y="87.1" text-anchor="middle" fill="#6b7689">tool calls</text>
+<path d="M350 148L350 184" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M350 192L344 181L356 181z" style="fill:var(--ink-3, #6b7689)"/>
+<path d="M378 192L378 156" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M378 148L384 159L372 159z" style="fill:var(--ink-3, #6b7689)"/>
+<text x="336" y="172" text-anchor="end" fill="#6b7689">asks for a tool</text>
+<text x="392" y="172" fill="#6b7689">result</text>
+<rect x="312" y="200" width="104" height="64" rx="4" style="fill:var(--panel, #d5dbe6)"/>
+<text x="364" y="238.7" class="name" text-anchor="middle" fill="#10131a">Tool call</text>
+<path d="M616 100H650V43H660M650 100H660M650 100V157H660" style="fill:none;stroke:var(--ink-3, #6b7689)" stroke-width="2"/>
+<path d="M660 26h124l-11.333333333333334 17l11.333333333333334 17h-124z" style="fill:var(--green, #7fcf8a)"/>
+<text x="674" y="49" class="on flag" fill="#10131a">Completed</text>
+<path d="M660 83h124l-11.333333333333334 17l11.333333333333334 17h-124z" style="fill:var(--red, #ff8573)"/>
+<text x="674" y="106" class="on flag" fill="#10131a">Failed</text>
+<path d="M660 140h124l-11.333333333333334 17l11.333333333333334 17h-124z" style="fill:var(--field-idle, #a9b7cd)"/>
+<text x="674" y="163" class="ink flag" fill="#10131a">Aborted</text>
+</svg>

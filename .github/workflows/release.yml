@@ -1,7 +1,7 @@
 name: Release
 
 # NuGet trusts this workflow and the protected "nuget" environment.
-# Pages publishes the site independently on version-tag pushes.
+# Pages publishes the site from main, independently of releases.
 on:
   push:
     tags: ["v*"]

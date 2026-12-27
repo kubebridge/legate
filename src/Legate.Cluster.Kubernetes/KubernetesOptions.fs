@@ -11,12 +11,12 @@ open System
 // UseKubernetes registration and at cluster start, so missing or invalid
 // options fail before the cluster forms, never mid-bootstrap.
 
-// Kubernetes bootstrap settings: the management endpoint the pod exposes
-// and the discovery knobs locating peer pods. Bound by the host (code or
-// configuration); mutable so hosts can set properties before registering.
-// Defaults expose management on 8558, select pods labelled app=legate in
-// the ambient namespace, and wait for 2 contact points before bootstrap
-// decides.
+/// Kubernetes bootstrap settings: the management endpoint the pod exposes
+/// and the discovery knobs locating peer pods. Bound by the host (code or
+/// configuration); mutable so hosts can set properties before registering.
+/// Defaults expose management on 8558, select pods labelled app=legate in
+/// the ambient namespace, and wait for 2 contact points before bootstrap
+/// decides.
 type KubernetesOptions() =
 
     /// The port the Akka.Management endpoint binds inside the pod (bound

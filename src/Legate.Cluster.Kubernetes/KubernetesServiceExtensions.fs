@@ -15,8 +15,8 @@ open Microsoft.Extensions.Options
 // and fail-fast validation only. Starting cluster formation stays with
 // the cluster hosted service, which consults the registered hook.
 
-// Extension methods registering the Kubernetes cluster bootstrap on the
-// Legate Cluster builder: <c>builder.Cluster.UseKubernetes(...)</c>.
+/// Extension methods registering the Kubernetes cluster bootstrap on the
+/// Legate Cluster builder: <c>builder.Cluster.UseKubernetes(...)</c>.
 [<Sealed; AbstractClass; Extension>]
 type ClusterBuilderExtensions =
 

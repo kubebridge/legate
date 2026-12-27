@@ -5,16 +5,16 @@ open System
 open Legate
 open Microsoft.Extensions.AI
 
-// Settings for the native Anthropic provider, bound from the
-// Legate:Llm:Providers:anthropic configuration section. Extends the shared
-// LlmProviderOptions (which carries the API key) with the model the provider
-// serves by default, the per-call timeout the SDK enforces, the thinking
-// mode the SDK adapter sends, and the default cap on output tokens. A plain
-// class with mutable properties and defaults, so hosts can set properties
-// before registering and the configuration binder only overrides the keys
-// the host sets. Prompt-cache breakpoints are caller-applied through the
-// SDK's own cache-control extensions and pass through the adapter untouched;
-// there is no provider-level auto-stamping.
+/// Settings for the native Anthropic provider, bound from the
+/// Legate:Llm:Providers:anthropic configuration section. Extends the shared
+/// LlmProviderOptions (which carries the API key) with the model the provider
+/// serves by default, the per-call timeout the SDK enforces, the thinking
+/// mode the SDK adapter sends, and the default cap on output tokens. A plain
+/// class with mutable properties and defaults, so hosts can set properties
+/// before registering and the configuration binder only overrides the keys
+/// the host sets. Prompt-cache breakpoints are caller-applied through the
+/// SDK's own cache-control extensions and pass through the adapter untouched;
+/// there is no provider-level auto-stamping.
 type AnthropicLlmOptions() =
     inherit LlmProviderOptions()
 

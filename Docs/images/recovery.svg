@@ -1,0 +1,26 @@
+<svg viewBox="0 0 784 302" xmlns="http://www.w3.org/2000/svg" font-family="Exo 2, Segoe UI, sans-serif" font-size="17">
+<path d="M372 26V282M548 26V282" style="fill:none;stroke:var(--field-idle, #a9b7cd)" stroke-width="2" stroke-dasharray="2 6"/>
+<text x="372" y="16" text-anchor="middle" fill="#6b7689">crash</text>
+<text x="548" y="16" text-anchor="middle" fill="#6b7689">claim expires</text>
+<text x="0" y="66" class="name" fill="#6b7689">Process A</text>
+<rect x="124" y="38" width="230" height="44" rx="4" style="fill:var(--field-work, #5c9dff)"/>
+
+<text x="138" y="66" class="on flag" fill="#10131a">runs the turn</text>
+<path d="M363 51L381 69M381 51L363 69" style="fill:none;stroke:var(--red, #ff8573)" stroke-width="5"/>
+<text x="0" y="150" class="name" fill="#6b7689">Claim</text>
+<rect x="124" y="122" width="424" height="44" rx="4" style="fill:var(--field-idle, #a9b7cd)"/>
+
+<circle cx="142" cy="144" r="4.5" style="fill:var(--field-work, #5c9dff)"/>
+<circle cx="176.7" cy="144" r="4.5" style="fill:var(--field-work, #5c9dff)"/>
+<circle cx="211.3" cy="144" r="4.5" style="fill:var(--field-work, #5c9dff)"/>
+<circle cx="246" cy="144" r="4.5" style="fill:var(--field-work, #5c9dff)"/>
+<circle cx="280.7" cy="144" r="4.5" style="fill:var(--field-work, #5c9dff)"/>
+<circle cx="315.3" cy="144" r="4.5" style="fill:var(--field-work, #5c9dff)"/>
+<circle cx="350" cy="144" r="4.5" style="fill:var(--field-work, #5c9dff)"/>
+<text x="124" y="190" fill="#6b7689">renewed every 15 seconds</text>
+<text x="386" y="190" fill="#6b7689">nobody renews it</text>
+<text x="0" y="262" class="name" fill="#6b7689">Process B</text>
+<path d="M124 256H548" style="fill:none;stroke:var(--field-idle, #a9b7cd)" stroke-width="2"/>
+<path d="M548 234h236l-14.666666666666666 22l14.666666666666666 22h-236z" style="fill:var(--field-work, #5c9dff)"/>
+<text x="562" y="262" class="on flag" fill="#10131a">runs the turn again</text>
+</svg>

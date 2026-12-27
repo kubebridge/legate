@@ -101,7 +101,7 @@
         <div class="edge"><code>claim</code><div class="edge-line"></div></div>
         <div class="flow-node core"><strong>Turn</strong><span>The model and tool loop</span><code>IChatClient</code></div>
         <div class="edge"><code>call, result</code><div class="edge-line"></div></div>
-        <div class="flow-node"><strong>Tools</strong><span>MCP and built-ins</span><code>ask_user, exec</code></div>
+        <div class="flow-node"><strong>Tools</strong><span>MCP and built-ins</span><code>grep, edit_file</code></div>
       </div>
       <div class="edge back"><code>SessionEvent stream back to the host</code><div class="edge-line"></div></div>
       <div class="band-head"><h4>Journaled events</h4><code id="band-sequence">event 0</code></div>
@@ -118,7 +118,7 @@
         <div class="block" style="--kind:var(--ink)"><h3>Agent</h3><p>The model configuration, system prompt, tools, skills, sub-agents, and permission defaults.</p></div>
         <div class="block" style="--kind:var(--field-work)"><h3>Session</h3><p>A conversation with an agent. Keeps its state, transcript, inbox, and workspace binding until closed or expired.</p></div>
         <div class="block" style="--kind:var(--ink)"><h3>UserMessage</h3><p>Text, files, or images sent by the user. A message can start a turn, join the queue, or steer running work.</p></div>
-        <div class="block" style="--kind:var(--field-wait)"><h3>Reply</h3><p>The host's answer to a permission request or question. Resumes the suspended turn.</p></div>
+        <div class="block" style="--kind:var(--field-wait)"><h3>Reply</h3><p>The host's answer to a permission request. Resumes the suspended turn.</p></div>
         <div class="block" style="--kind:var(--field-work)"><h3>Turn</h3><p>One run of the model and tool loop. Ends on completion, abort, or a limit; can pause for input. Runs under a claim.</p></div>
         <div class="block" style="--kind:var(--cyan)"><h3>SessionEvent</h3><p>An event in the ordered journal, such as a turn starting, a tool being called, or a turn completing.</p></div>
         <div class="block" style="--kind:var(--cyan)"><h3>SessionCell</h3><p>A transcript entry derived from journaled events for conversation history and display.</p></div>

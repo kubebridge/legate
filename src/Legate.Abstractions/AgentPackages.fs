@@ -194,6 +194,7 @@ type AgentPackageEntry(path: string, content: Stream) =
         // so no consumer can hold a non-canonical entry.
         AgentPackagePaths.Normalise path |> ignore
 
+    /// The entry's relative path in canonical form.
     // The canonical form is validated once here; members re-normalise so
     // the helper stays the single source of the rules.
     member _.Path: string = AgentPackagePaths.Normalise path

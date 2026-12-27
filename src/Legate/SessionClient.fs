@@ -78,7 +78,9 @@ type internal LocalSubscribeRouter(eventBus: SessionEventBus) =
         member _.Subscribe(tenant, sessionId, fromSequence, cancellationToken) =
             eventBus.Subscribe(tenant, sessionId, fromSequence, cancellationToken)
 
-/// <summary>The session client PromptAndWaitAsync extends.</summary>
+/// <summary>Opens sessions and works with them: prompt, reply, steer, abort,
+/// subscribe, and read. Resolve it from dependency injection after
+/// AddLegate. Its operations are extension methods.</summary>
 [<Sealed>]
 type SessionClient
     internal

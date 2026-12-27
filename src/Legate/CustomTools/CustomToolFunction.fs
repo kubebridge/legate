@@ -57,7 +57,7 @@ module internal CustomToolEnvelope =
 // distinct pinned endpoints would defeat per-call pinning.
 module internal CustomToolTransport =
 
-    /// The signature header carrying the HMAC hex: sha256=&lt;hex&gt;.
+    /// The signature header carrying the HMAC hex: sha256:&lt;hex&gt;.
     [<Literal>]
     let SignatureHeader = "X-Legate-Signature"
 

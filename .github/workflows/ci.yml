@@ -69,13 +69,8 @@ jobs:
       - name: Pack
         run: dotnet fsi build.fsx -- -t Pack
 
-      - name: Build docs
+      - name: Build the site and check its links (no deployment)
         run: dotnet fsi build.fsx -- -t Docs
-
-      - name: Check complete Pages composition and regressions (no deployment)
-        run: |
-          dotnet fsi build.fsx -- -t CheckPages
-          dotnet fsi build.fsx -- -t ComposePages
 
       - name: Upload checked site for inspection
         uses: actions/upload-artifact@v4

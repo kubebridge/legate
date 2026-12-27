@@ -12,21 +12,21 @@ open Legate.Storage
 open Npgsql
 open PostgresSql
 
-// The PostgreSQL ISessionStore: session CRUD, the inbox, turn claims under
-// a lease with the fencing semantics the contract pins, dispatch
-// candidates, and the capacity counts. One live claim per session and one
-// open turn per session, exactly like the in-memory reference: ClaimNextTurn
-// consumes the head pending user message into a new turn, or the head
-// pending reply into a resume of the open turn with the attempt incremented;
-// a live unexpired claim makes every further claim the missing branch. Every
-// call runs in one transaction with the session row locked first, so claims
-// and settlements are atomic under concurrent callers and a takeover race
-// leaves the loser with zero effects. Lease expiry reads the injected clock,
-// passed as a statement parameter, so deterministic test clocks drive lease
-// states. The stored row's current_turn_id is stamped on claim and cleared
-// on settlement, the basis of the CurrentTurnId-based state rules. Every
-// query carries the tenant predicate: isolation is enforced here, not only
-// in the host.
+/// The PostgreSQL ISessionStore: session CRUD, the inbox, turn claims under
+/// a lease with the fencing semantics the contract pins, dispatch
+/// candidates, and the capacity counts. One live claim per session and one
+/// open turn per session, exactly like the in-memory reference: ClaimNextTurn
+/// consumes the head pending user message into a new turn, or the head
+/// pending reply into a resume of the open turn with the attempt incremented;
+/// a live unexpired claim makes every further claim the missing branch. Every
+/// call runs in one transaction with the session row locked first, so claims
+/// and settlements are atomic under concurrent callers and a takeover race
+/// leaves the loser with zero effects. Lease expiry reads the injected clock,
+/// passed as a statement parameter, so deterministic test clocks drive lease
+/// states. The stored row's current_turn_id is stamped on claim and cleared
+/// on settlement, the basis of the CurrentTurnId-based state rules. Every
+/// query carries the tenant predicate: isolation is enforced here, not only
+/// in the host.
 type PostgresSessionStore(options: PostgresOptions, timeProvider: TimeProvider) =
 
     do

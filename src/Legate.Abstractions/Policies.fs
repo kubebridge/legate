@@ -89,9 +89,9 @@ and [<Sealed>] AdmissionRejected(reason: string) =
     /// rules, so there is no fixed reason taxonomy. Never contains secrets.
     member _.Reason = reason
 
-/// How the runtime gates session opens and prompts: hosts implement
-/// Authorize and the runtime calls it inline, before the session opens or
-/// the prompt is accepted. The contract pins two rules:
+/// Decides whether a session may open or a prompt is accepted. The runtime
+/// does not call this interface yet, so do not rely on it to refuse work.
+/// The contract pins two rules:
 /// <list type="bullet">
 /// <item><description><b>Synchronous.</b> Authorize returns the decision as
 /// a plain value, never a task: policies are in-memory host rules the
@@ -179,9 +179,9 @@ type UsageSettlement =
         IdempotencyKey: string
     }
 
-/// How a host receives usage from the runtime: the runtime calls OnCheckpoint
-/// while a turn runs and OnSettled when the turn attempt settles. The
-/// contract pins four rules:
+/// Receives token usage from the runtime. It is called only for the model
+/// calls that summarise a conversation; read the usage of a turn from
+/// <see cref="P:Legate.TurnResult.Usage" />. The contract pins four rules:
 /// <list type="bullet">
 /// <item><description><b>Synchronous and non-blocking.</b> Both methods
 /// return unit and are called inline on the turn path, like
@@ -250,9 +250,9 @@ and [<Sealed>] ModelDenied(message: string) =
     /// topology.
     member _.Message = message
 
-/// How the runtime authorises a model before every provider call: hosts
-/// implement Authorize and the runtime calls it inline, before the call is
-/// built. Provider and model are the same values a
+/// Decides whether a tenant may call a model. The runtime asks only before
+/// the model calls that summarise a conversation, not before those of a turn,
+/// so do not rely on it to restrict models. Provider and model are the same values a
 /// <see cref="T:Legate.ModelReference" /> carries. The contract pins two
 /// rules:
 /// <list type="bullet">

@@ -212,7 +212,7 @@ type PoliciesBuilder internal (services: IServiceCollection) as this =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// Registers the session admission policy, replacing the allow-all
-    /// default.
+    /// default. The runtime does not call it yet.
     /// <param name="policy">The policy gating session opens and prompts.</param>
     /// <returns>This builder, for chaining.</returns>
     member _.UseAdmissionPolicy(policy: ISessionAdmissionPolicy) : PoliciesBuilder =
@@ -224,7 +224,8 @@ type PoliciesBuilder internal (services: IServiceCollection) as this =
         this
 
     /// Registers a session admission policy type for container
-    /// construction, replacing the allow-all default.
+    /// construction, replacing the allow-all default. The runtime does not
+    /// call it yet.
     /// <typeparam name="T">The policy type to construct per container.</typeparam>
     /// <returns>This builder, for chaining.</returns>
     member _.UseAdmissionPolicy<'T when 'T :> ISessionAdmissionPolicy>() : PoliciesBuilder =
@@ -420,8 +421,8 @@ type AgentsBuilder internal (services: IServiceCollection) as this =
 // ──────────────────────────────────────────────────────────────────────────
 // Permissions
 
-/// Configures the permission policy gating tool calls. Optional: without a
-/// host policy the runtime falls back to its configured permission defaults.
+/// Configures the permission policy gating tool calls. Without a policy every
+/// tool call runs, whatever the permission settings say.
 [<Sealed>]
 type PermissionsBuilder internal (services: IServiceCollection) as this =
     do ArgumentNullException.ThrowIfNull(services)
@@ -521,7 +522,6 @@ type LegateBuilder internal (services: IServiceCollection) as this =
         services.AddSingleton(ExecutionValidation(validate)) |> ignore
         this
 
-    /// Configures the LLM providers the coordinator resolves models through.
     /// Registers one exact tenant/destination singleton with DI-owned lifetime.
     /// Participating hosts must preserve the ID's logical receiver; there is no fallback.
     /// <param name="tenant">The authorized tenant.</param>

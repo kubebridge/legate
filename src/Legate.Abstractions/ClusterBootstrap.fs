@@ -16,11 +16,11 @@ open System.Threading.Tasks
 // Kubernetes start branch keeps today's singleton behavior, which the
 // hermetic cluster tests cover.
 
-// How a clustered Legate host joins its Akka cluster through discovery.
-// Implemented by the Kubernetes bootstrap package
-// (Legate.Cluster.Kubernetes); hosts with their own discovery mechanism
-// may implement it directly. Small on purpose: hosts never implement
-// cluster internals through it.
+/// How a clustered Legate host joins its Akka cluster through discovery.
+/// Implemented by the Kubernetes bootstrap package
+/// (Legate.Cluster.Kubernetes); hosts with their own discovery mechanism
+/// may implement it directly. Small on purpose: hosts never implement
+/// cluster internals through it.
 type IClusterBootstrap =
 
     /// Builds the management plus discovery HOCON fragment the cluster

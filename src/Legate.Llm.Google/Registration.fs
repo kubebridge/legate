@@ -7,13 +7,13 @@ open Legate
 open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 
-// Host registration for the Google Gemini provider. The host binds the
-// Legate:Llm:Providers:Google section onto GoogleLlmOptions (API key,
-// model override, timeout) and registers the provider as an ILlmProvider
-// singleton for the coordinator's registry; the coordinator still resolves
-// the per-call API key through its own LlmOptions binding and passes it to
-// CreateChatClient. Overloads live on a sealed static class because F# let
-// bindings cannot overload.
+/// Host registration for the Google Gemini provider. The host binds the
+/// Legate:Llm:Providers:Google section onto GoogleLlmOptions (API key,
+/// model override, timeout) and registers the provider as an ILlmProvider
+/// singleton for the coordinator's registry; the coordinator still resolves
+/// the per-call API key through its own LlmOptions binding and passes it to
+/// CreateChatClient. Overloads live on a sealed static class because F# let
+/// bindings cannot overload.
 type GoogleServiceCollectionExtensions =
 
     /// Registers the Google Gemini provider from a configuration section:
