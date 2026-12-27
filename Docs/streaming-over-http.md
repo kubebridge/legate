@@ -1,6 +1,6 @@
 # Stream events over HTTP
 
-This page builds a server-sent events endpoint that a browser can follow, reconnect to, and answer approvals through. It continues the application from [Hosted service](getting-started-hosted.md).
+This page builds a server-sent events (SSE) endpoint that a browser can follow, reconnect to, and answer approvals through. It continues the application from [Hosted service](getting-started-hosted.md).
 
 ## Add the endpoint
 

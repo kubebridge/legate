@@ -1,6 +1,6 @@
 # Stop a turn
 
-This page shows how to ask a running turn to stop, how to tell whether it did, and what to do about a turn that is waiting for approval.
+This page shows how to abort a running turn, how to tell whether it stopped, and what to do about a turn that is waiting for approval.
 
 ## Ask the current turn to stop
 

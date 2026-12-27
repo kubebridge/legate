@@ -108,18 +108,26 @@
   const root = document.body.dataset.docs;
   let entries = null, dialog = null, input = null, list = null, note = null;
 
-  const score = function (entry, words) {
-    let total = 0;
-    for (const word of words) {
-      const title = entry.title.indexOf(word), heading = entry.heading.indexOf(word), text = entry.text.indexOf(word);
-      if (title < 0 && heading < 0 && text < 0) return 0;
-      if (title >= 0) total += entry.title === word ? 60 : title === 0 ? 24 : 14;
-      if (heading >= 0) total += heading === 0 ? 20 : 12;
-      if (text >= 0) total += 3;
-    }
-    // A guide answers a question better than a type does, unless the type was asked for by name.
-    if (entry.api && entry.title !== words.join('')) total *= 0.4;
-    return entry.heading ? total : total + 2;
+  // Rare words count for more, and a word in the text counts only where a word begins.
+  const rank = function (query) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean), byName = /[a-z][A-Z]/.test(query);
+    const starts = words.map(function (word) { return new RegExp('(?<![a-z0-9])' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'); });
+    const place = function (name, i) { return words[i].length < 4 ? name.search(starts[i]) : name.indexOf(words[i]); };
+    const hits = entries.map(function (entry) {
+      return words.map(function (word, i) {
+        const title = place(entry.title, i), heading = place(entry.heading, i), text = (entry.text.match(starts[i]) || []).length;
+        return (title < 0 ? 0 : entry.title === word ? 60 : title === 0 ? 24 : 14) + (heading < 0 ? 0 : heading === 0 ? 20 : 12) + 3 * Math.min(text, 5);
+      });
+    });
+    const weights = words.map(function (word, i) { return Math.log(1 + entries.length / (1 + hits.filter(function (hit) { return hit[i]; }).length)); });
+    return entries.map(function (entry, n) {
+      if (hits[n].includes(0)) return { entry: entry, score: 0 };
+      let score = hits[n].reduce(function (sum, points, i) { return sum + points * weights[i]; }, 0);
+      if (!entry.heading && words.some(function (word, i) { return place(entry.title, i) >= 0; })) score *= 1.5;
+      // A guide answers a question better than a type does, unless a type was asked for by name.
+      if (entry.api && !byName && entry.title !== words.join('')) score *= 0.2;
+      return { entry: entry, score: score };
+    }).filter(function (hit) { return hit.score > 0; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 20);
   };
 
   const marked = function (text, words) {
@@ -139,8 +147,7 @@
     list.replaceChildren();
     note.hidden = !words.length || !entries;
     if (!words.length || !entries) return;
-    const found = entries.map(function (entry) { return { entry: entry, score: score(entry, words) }; })
-      .filter(function (hit) { return hit.score > 0; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 20);
+    const found = rank(input.value.trim());
     note.hidden = found.length > 0;
     note.textContent = 'Nothing found for “' + input.value.trim() + '”.';
     found.forEach(function (hit) {
