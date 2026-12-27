@@ -11,13 +11,13 @@ open Legate
 open Npgsql
 open PostgresSql
 
-// The PostgreSQL IAgentStore and IAgentCustomToolStore: agent definitions
-// with the checked upsert, the schedule query, and the name-keyed custom
-// HTTP tools with the plain upsert, all tenant-scoped. The full record
-// rides definition_json; the queried dimensions (name, schedule, enabled)
-// ride columns kept in agreement at write time and authoritative at read
-// time. Every query carries the tenant predicate: isolation is enforced
-// here, not only in the host.
+/// The PostgreSQL IAgentStore and IAgentCustomToolStore: agent definitions
+/// with the checked upsert, the schedule query, and the name-keyed custom
+/// HTTP tools with the plain upsert, all tenant-scoped. The full record
+/// rides definition_json; the queried dimensions (name, schedule, enabled)
+/// ride columns kept in agreement at write time and authoritative at read
+/// time. Every query carries the tenant predicate: isolation is enforced
+/// here, not only in the host.
 type PostgresAgentStore(options: PostgresOptions, timeProvider: TimeProvider) =
 
     do

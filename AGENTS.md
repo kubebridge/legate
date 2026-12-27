@@ -83,9 +83,7 @@ dotnet fsi build.fsx -- -t Test         # Build -> dotnet test Legate.slnx (all 
 dotnet fsi build.fsx -- -t Format       # Fantomas 7.0.0 over src, tests, samples, build.fsx (writes)
 dotnet fsi build.fsx -- -t CheckFormat  # same scope, non-mutating; exit 99 on drift (CI gate)
 dotnet fsi build.fsx -- -t Pack         # Release NuGet packages into ./artifacts
-dotnet fsi build.fsx -- -t Docs         # Release build + pinned DocFX -> Docs/_site
-dotnet fsi build.fsx -- -t CheckPages   # composition/source-policy regressions; requires Docs output
-dotnet fsi build.fsx -- -t ComposePages # site/ + Docs/_site -> clean artifacts/pages
+dotnet fsi build.fsx -- -t Docs         # Release build -> complete public site in artifacts/pages, links checked
 dotnet build Legate.slnx                # plain build without the FAKE chain
 dotnet test Legate.slnx                 # plain test run
 ```
@@ -147,41 +145,35 @@ dotnet test Legate.slnx                 # plain test run
 they exist, the `samples/` hosts run locally (`dotnet run --project samples/<Name>`).
 Default QA target: the test suite.
 
-Public static site: `https://legate.kubebridge.com/` is the showcase;
-`/docs/` is generated DocFX. `.github/workflows/pages.yml` is the sole
-publisher for qualifying main changes, manual dispatch on main, and version
-tag pushes. Its non-cancelling `pages` lock covers source resolution through
-deployment. Every publication rebuilds both sections from pinned current
-remote main (showcase/orchestration) and the highest qualifying release tag
-(docs, DLL/XML metadata, SDK and tools), selected by descending Git version
-order with `versionsort.suffix=-`, stable above its suffixed variants.
-Backfilled tags and delayed requests do not downgrade documentation. No eligible
-tag or incomplete output fails before upload; the last successful site remains.
-`PAGES_DOCS` selects prebuilt tagged DocFX output for CheckPages/ComposePages;
-CI defaults to its own `Docs/_site`. ResolvePages fetches current remote sources
-and emits pinned SHAs for the publisher, not an offline validation target.
-Composition also reads generated `Docs/api/*.yml` alongside the selected
-`_site` to identify declared namespaces. Only confirmed absent, undeclared
-intermediate API Namespace breadcrumb anchors become text in the publication
-copy. The classic root `toc.html` publication copy also promotes the three
-Getting started links to top level, removing only their non-link group and
-expand stub; unexpected nested shapes fail closed. One deterministic block
-is appended to the copied, already-loaded `styles/main.css`, using existing
-navbar/TOC collapse controls and normal-flow layout at 768 <= width < 1200px.
-At >=1200px, ID-bearing content headings use the template's 120px clearance
-as native scroll margin; existing JS coordinate scrolling remains unchanged.
-Existing CSS bytes are preserved; identical reapplication is a no-op and
-duplicate/conflicting markers fail closed. Valid links, labels and attributes
-are preserved, the separate API TOC and all other files are byte-identical,
-and the original generated output is untouched. Strict final-copy link/resource
-and `/docs/` confinement checks still fail on any other missing target.
-Do not rerun historical pre-fix publishers; dispatch current main. Before the
-first corrected deployment, finish/verify old Pages and release-docs runs.
-Post-merge rollout must verify complete artifacts, sequential main/manual and
-tag-equivalent requests in both orders, real overlapping lock behavior and
-failure preservation, plus browser deep links, `/docs` redirect, TOC/search and
-resource loading. A manual existing-release exercise is not an actual tag run;
-never publish a package or create a tag solely for this validation.
+Public static site: `https://legate.kubebridge.com/`. `site/` is the showcase
+at `/`; `/docs/` is built by `.build/Docs.fs` from two sources:
+
+- **Guides**: the Markdown files listed in `Docs/nav.json`, in reading order. A
+  file that is not listed is not published. Renamed pages go in its `moved` map.
+- **API reference**: the public types of every packable project, from the
+  Release assemblies and their XML comments.
+
+`dotnet fsi build.fsx -- -t Docs` writes the whole site to `artifacts/pages` and
+fails on a broken link, a missing anchor or a missing page. Add `-s` to skip the
+Release build while editing pages. `.github/workflows/pages.yml` is the sole
+publisher: it builds current `main` after a change to the site, docs, source or
+build, or on manual dispatch. Docs therefore describe `main`; update the guides
+in the PR that changes the behaviour.
+
+Page format, beyond standard GitHub Markdown:
+
+- One `# Title`, then a plain opening paragraph. It is shown as the introduction
+  and used as the search description.
+- Fence options: `title="Program.cs"` names the file, and consecutive fences that
+  each have a `tab="C#"` merge into one tabbed block.
+- Inline code that exactly names a public type or `Type.Member` links to its API
+  page. Extension methods go under the type they extend.
+- `> [!NOTE]`, `> [!TIP]` and `> [!WARNING]` are callouts. A list after
+  `<!-- cards -->` becomes link cards.
+- An `.svg` image is drawn inline and follows the theme; `<name>.tall.svg` beside
+  it is the version for phones.
+- `getting-started-hosted.md` holds fragments that `tests/Legate.AspNetCore.Tests`
+  compiles (see `.build/ExtractBuildPage.fsx`).
 
 Releases: pushing a tag `vX.Y.Z[-suffix]` runs `.github/workflows/release.yml`.
 The test and pack job uploads packages and symbols. Only the publish job
@@ -202,7 +194,7 @@ publication remains independent of Pages publication.
 | Branch | Role | CI workflow |
 |--------|------|-------------|
 | `main` | working branch; PR base; protected by CI | `.github/workflows/ci.yml` (push to `main`, pull requests, manual) |
-| `v*` tags | releases + complete static site | `.github/workflows/release.yml`, `.github/workflows/pages.yml` |
+| `v*` tags | releases | `.github/workflows/release.yml` |
 
 - `ci.yml` is the gate for pull requests and `main`: `Restore`,
   `CheckFormat`, `CheckHeaders`, `Test`, and `Pack` via `build.fsx` on Ubuntu and Windows.

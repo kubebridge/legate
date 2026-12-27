@@ -4,13 +4,13 @@ namespace Legate.Llm
 open System
 open Legate
 
-// Settings for the Google Gemini provider, bound from the
-// Legate:Llm:Providers:Google configuration section. Extends the shared
-// LlmProviderOptions (which carries the API key) with the model the provider
-// serves by default and the per-call timeout the SDK's HTTP client enforces.
-// A plain class with mutable properties and defaults, so hosts can set
-// properties before registering and the configuration binder only overrides
-// the keys the host sets.
+/// Settings for the Google Gemini provider, bound from the
+/// Legate:Llm:Providers:Google configuration section. Extends the shared
+/// LlmProviderOptions (which carries the API key) with the model the provider
+/// serves by default and the per-call timeout the SDK's HTTP client enforces.
+/// A plain class with mutable properties and defaults, so hosts can set
+/// properties before registering and the configuration binder only overrides
+/// the keys the host sets.
 type GoogleLlmOptions() =
     inherit LlmProviderOptions()
 

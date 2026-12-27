@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 #r "nuget:Fake.Core.Target, 5.23"
 #r "nuget:Fake.IO.FileSystem, 5.23"
+#r "nuget:Markdig, 0.38.0"
+#r "nuget:System.Reflection.MetadataLoadContext, 9.0.0"
 
 open Fake.Core
 open Fake.IO
 
 #load ".build/Helpers.fs"
-#load ".build/Pages.fs"
+#load ".build/Docs.fs"
 
 open Helpers
 
@@ -35,7 +37,7 @@ let fantomasPaths =
         "tests"
         "samples"
         "build.fsx"
-        ".build/Pages.fs"
+        ".build/Docs.fs"
     ]
 
 let existingFantomasPaths () =
@@ -441,13 +443,8 @@ Target.create "Pack" (fun _ ->
         ]
         rootPath)
 
-// Builds the DocFX documentation site from Docs/docfx.json into Docs/_site.
-// Builds the solution in Release first so the DLL+XML metadata sources
-// exist, then runs docfx (both through the pinned local tools, so this
-// target starts with a tool restore like Restore does).
-Target.create "Docs" (fun _ ->
-    run dotnet [ "tool"; "restore" ] rootPath
-
+// The API reference reads these assemblies and their XML comments.
+Target.create "Release" (fun _ ->
     run
         dotnet
         [
@@ -456,26 +453,14 @@ Target.create "Docs" (fun _ ->
             "--configuration"
             "Release"
         ]
-        rootPath
+        rootPath)
 
-    run dotnet [ "docfx"; "Docs/docfx.json" ] rootPath)
+// Builds the whole public site, showcase and documentation, into artifacts/pages.
+// Fails on a broken link, a missing anchor or a page missing from Docs/nav.json.
+// Add -s to skip the Release build while editing pages.
+Target.create "Docs" (fun _ -> Docs.build rootPath)
 
 open Fake.Core.TargetOperators
-
-// Publication inputs are explicit; CI can reuse its own Docs output without
-// fetching tags. Production resolves released sources separately under the lock.
-let pagesDocs () =
-    match System.Environment.GetEnvironmentVariable "PAGES_DOCS" with
-    | null
-    | "" -> Path.combine rootPath "Docs/_site"
-    | path -> System.IO.Path.GetFullPath path
-
-Target.create "ResolvePages" (fun _ -> Pages.resolve rootPath)
-
-Target.create "ComposePages" (fun _ ->
-    Pages.compose (Path.combine rootPath "site") (pagesDocs ()) (Path.combine rootPath "artifacts/pages"))
-
-Target.create "CheckPages" (fun _ -> Pages.regress rootPath (pagesDocs ()))
 
 "Clean" ==> "Restore" ==> "Build" ==> "Test"
 
@@ -484,5 +469,7 @@ Target.create "CheckPages" (fun _ -> Pages.regress rootPath (pagesDocs ()))
 "Build" ==> "SmokeWebHost"
 
 "Restore" ==> "Pack"
+
+"Release" ==> "Docs"
 
 Target.runOrDefaultWithArguments "Build"

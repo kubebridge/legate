@@ -22,6 +22,7 @@ type TenantId private (value: string) =
 
         TenantId(value.Trim())
 
+    /// The tenant id as text.
     member _.Value = value
 
     member _.Equals(other: TenantId) =

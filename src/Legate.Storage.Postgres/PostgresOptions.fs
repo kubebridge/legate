@@ -4,13 +4,13 @@ namespace Legate.Storage.Postgres
 open System
 open Legate.Storage.Migrations
 
-// Settings for the PostgreSQL stores, bound from the
-// Legate:Storage:Postgres configuration section. A plain class with mutable
-// properties and defaults, so hosts can set properties before registering
-// and the configuration binder only overrides the keys the host sets. The
-// journal limits mirror InMemoryStoreOptions: 0 means unbounded, a positive
-// value bounds the dimension, and the event store enforces them in the
-// store before any part of a batch lands.
+/// Settings for the PostgreSQL stores, bound from the
+/// Legate:Storage:Postgres configuration section. A plain class with mutable
+/// properties and defaults, so hosts can set properties before registering
+/// and the configuration binder only overrides the keys the host sets. The
+/// journal limits mirror InMemoryStoreOptions: 0 means unbounded, a positive
+/// value bounds the dimension, and the event store enforces them in the
+/// store before any part of a batch lands.
 type PostgresOptions() =
 
     /// The configuration section the stores bind from:
