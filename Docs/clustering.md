@@ -12,6 +12,7 @@ When a node is lost, the others notice, take over its sessions and [recover the 
 
 - **Three nodes or more.** Nodes that lose contact with the majority stop working, so that two groups never run side by side. With two nodes there is no majority left after a failure, and the remaining node can stop too.
 - **Postgres**, shared by all nodes. See [Store sessions](storage.md#postgres).
+- **A workspace runtime of your choice.** `Legate.AspNetCore` does not add its default one in a cluster and refuses to start without. See [Workspaces](workspaces.md#choose-a-runtime).
 - **The same setup everywhere**: agents with the same IDs, the same tools, policy and webhook destinations.
 - **A private network.** Traffic between nodes is neither encrypted nor authenticated. Anything that can reach the port can act as a node.
 

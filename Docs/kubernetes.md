@@ -17,7 +17,7 @@ builder.Services.AddLegate(builder.Configuration, legate =>
 {
     legate.UsePostgres(builder.Configuration);
     legate.Cluster.UseKubernetes();
-    // Agents, tools and a model provider as usual.
+    // Agents, tools, a model provider and a workspace runtime as usual.
 });
 builder.Services.Configure<HostOptions>(options =>
     options.ShutdownTimeout = TimeSpan.FromSeconds(75));

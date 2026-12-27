@@ -58,6 +58,8 @@ Each turn that starts ends with exactly one of the last three. If a turn is run 
 
 `argumentsJson` is a string that contains JSON. `error` is null when the call succeeded.
 
+`decision` and `cause` are numbers in JSON. For `decision`, 0 is `AllowOnce`, 1 is `AllowForSession` and 2 is `Deny`. For `cause`, 0 is `ExplicitAbort`, 1 is `Deadline`, 2 is `LeaseLoss` and 3 is `HostShutdown`.
+
 ## Session changes
 
 | Name | Class | Fields |

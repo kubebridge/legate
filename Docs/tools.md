@@ -127,7 +127,7 @@ A name may contain letters, digits, `_` and `-`, up to 128 characters. When two 
 
 ## Call an HTTP endpoint without writing a tool
 
-An `AgentCustomTool` describes an HTTP endpoint that acts as a tool for one agent. It is stored as data, so you can add one without deploying code:
+An `AgentCustomTool` describes an HTTP endpoint that acts as a tool for one agent. It is stored as data, so you can add one without deploying code. The agent itself must be [stored in the same database](schedules.md#store-the-agent-in-the-database); for one that exists only through `Agents.Add`, `UpsertCustomTool` throws `AgentNotFoundException`.
 
 ```csharp
 using Legate.Storage.Postgres;
@@ -152,7 +152,11 @@ await definitions.UpsertCustomTool(TenantId.Default, agentId, new AgentCustomToo
 
 Legate sends the arguments as a JSON `POST` and expects `{"content": "...", "isError": false}` back within 30 seconds. Each request carries `X-Legate-Signature: sha256:<hex>`, an HMAC-SHA256 of the body made with your secret. Note the colon: [webhooks](headless-sessions.md#check-the-signature) use an equals sign.
 
-Private and loopback addresses are refused. To allow an internal host, pass `SsrfGuardOptions` with an `AllowList` to `AddCustomTools`.
+Private and loopback addresses are refused. To allow an internal host:
+
+```csharp
+legate.Tools.AddCustomTools(definitions, null, new SsrfGuardOptions { AllowList = ["inventory.internal"] });
+```
 
 ## Next steps
 
