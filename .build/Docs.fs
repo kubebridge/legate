@@ -789,9 +789,7 @@ module private Api =
                                 let constant = if f.IsLiteral then keyword "const" else keyword "static"
                                 $"""{keyword "public"}{constant}{show f.FieldType} {escape f.Name}{value}"""
 
-                        f.Name,
-                        f.Name,
-                        (fun id -> memberBlock id f.Name signature (fieldComment f)))
+                        f.Name, f.Name, (fun id -> memberBlock id f.Name signature (fieldComment f)))
 
                 let extensionList =
                     match extending t with
