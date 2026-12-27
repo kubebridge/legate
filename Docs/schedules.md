@@ -34,7 +34,7 @@ if (await agents.GetAgent(TenantId.Default, agentId, cancellationToken) is null)
 > [!WARNING]
 > Schedules never run, and nothing is logged, if you also call `Agents.Add` or `Agents.AddFromDirectory` anywhere in the application. Keep all agents in the store.
 
-`Cron` has five fields: minute, hour, day of month, month, day of week. `TimeZone` is an IANA name. A schedule with an invalid value is skipped without an error, so check it first:
+`Cron` has five fields: minute, hour, day of month, month, day of week. `TimeZone` is an IANA name. Saving an agent with an invalid value throws `InvalidAgentScheduleException`. To check a value beforehand, for example in a form:
 
 ```csharp
 AgentScheduleRules.ValidateCron("0 7 * * 1-5");

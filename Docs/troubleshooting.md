@@ -81,4 +81,4 @@ If start-up ends with "The cluster start timed out", see [If the first server do
 
 ## A schedule does not run
 
-Schedules stop working when you call `Agents.Add` anywhere. An invalid time zone or cron expression is skipped without a message. See [Run an agent on a schedule](schedules.md).
+Schedules stop working when you call `Agents.Add` or `Agents.AddFromDirectory` anywhere. Check also that both `Agent.Enabled` and `AgentSchedule.Enabled` are true. See [Run an agent on a schedule](schedules.md).
