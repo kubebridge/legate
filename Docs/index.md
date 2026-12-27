@@ -1,22 +1,42 @@
 # Legate
 
-Legate is an open-source (Apache-2.0) **agent harness for .NET**: a durable
-Akka.NET runtime for tool-using AI agents, written in F# with a C#-friendly
-public surface.
+Legate runs AI agents inside your .NET application and stores what they do. You open a session, send it messages, and read the events it records, and the session outlives both the request that started it and the process that ran it.
 
-A host registers Legate with `AddLegate(...)`, configures LLM providers,
-tools (MCP servers, `AIFunction`s, built-ins), and storage, and gets
-**sessions** it can prompt at any time, steer mid-turn, abort, resume after
-a crash, and replay.
+Use it when an agent's work takes longer than one HTTP request, needs a person's approval part way through, or must survive a restart. If you need a single model call with no history, call an `IChatClient` directly.
 
-Two hosts are first-class:
+```csharp
+var session = await client.OpenSessionAsync(agentId);
+var result = await client.PromptAndWaitAsync(session.Id, "Summarise this week's incidents.");
+Console.WriteLine(result.AssistantText);
+```
 
-- The **CLI harness** — a single process, no database server, tools on the
-  user's working directory, approval prompts. Start with
-  [Getting started: CLI harness](getting-started-cli.md).
-- The **hosted multi-tenant service** — clustered, Postgres and S3,
-  sandboxed workspaces, headless sessions with webhooks. Start with
-  [Getting started: hosted service](getting-started-hosted.md).
+## Start here
 
-Then read the [configuration reference](configuration.md), the
-[architecture](architecture-overview.md), and the [API reference](api/index.md).
+<!-- cards -->
+- [Quickstart](quickstart.md) Go from an empty folder to a stored session, without a model account.
+- [Terminal host](getting-started-cli.md) Try an interactive agent in your terminal.
+- [Hosted service](getting-started-hosted.md) Add sessions to an ASP.NET Core application.
+- [Sessions and turns](sessions-and-turns.md) Learn the model behind every other page.
+
+## How the pieces fit together
+
+![Your application calls SessionClient, Legate runs the turn, and the turn calls your model provider and your tools while every step is written to the session store](images/pieces.svg)
+
+Your application owns the process. It registers Legate with `AddLegate`, chooses the parts below, and talks to sessions through `SessionClient`.
+
+| Part | You choose | Guide |
+|---|---|---|
+| Model | OpenAI, Anthropic, Google, or any `IChatClient` | [Model providers](model-providers.md) |
+| Storage | SQLite, Postgres, or memory | [Storage](storage.md) |
+| Tools | Your .NET methods, MCP servers | [Tools](tools.md) |
+| Permissions | Which tool calls run, ask, or are refused | [Approvals](approvals.md) |
+| Files | Where file and shell tools work | [Workspaces](workspaces.md) |
+| Nodes | One process, or a cluster over Postgres | [Clustering](clustering.md) |
+
+Legate runs in your process. There is no separate server to deploy and no hosted service to sign up for.
+
+## What to know before you build
+
+Legate is on the 0.x line and public APIs can change between releases. These pages describe version 0.1.3 as it behaves, which in some places is less than its options suggest. For example, `Agent.SystemPrompt` does not reach the model in an ordinary session. Read [Known limitations](known-limitations.md) before you design around a feature.
+
+The runtime is written in F# and its public API uses .NET tasks, delegates and async streams, so C# needs no special handling. Examples are in C#, with F# where the two differ.
