@@ -25,12 +25,6 @@
     <a href="build.html">Build</a>
     <a href="https://legate.kubebridge.com/docs/">Docs</a>
   </nav>
-  <div class="chooser" id="chooser" role="group" aria-label="Preview a hero">
-    <span>Hero</span>
-    <button type="button" value="legion">Legion</button>
-    <button type="button" value="box">Box</button>
-    <button type="button" value="timeline">Timeline</button>
-  </div>
   <button class="theme-btn" type="button" aria-label="Switch color theme"></button>
   <a class="top-github" href="https://github.com/kubebridge/legate">GitHub</a>
   <details class="menu">
@@ -48,9 +42,6 @@
 
 <main id="main">
 <section class="hero" aria-labelledby="hero-title">
-  <div class="stage" id="stage" aria-hidden="true"></div>
-  <div class="restarts" id="restarts" aria-hidden="true"></div>
-  <p class="count" id="count" aria-hidden="true"><strong></strong><span></span></p>
   <div class="hero-copy">
     <h1 id="hero-title">Run millions of&nbsp;agents <span>on a single box.</span></h1>
     <div class="hero-row">
@@ -61,17 +52,22 @@
       </div>
     </div>
   </div>
+  <div class="stage" aria-hidden="true">
+    <canvas id="box"></canvas>
+    <div class="faces" id="faces"><span>Inbox</span><span>History</span><span>Workspace</span></div>
+    <p class="count" id="count"><strong></strong><span></span></p>
+  </div>
   <div class="tag" id="tag" hidden><strong></strong><span></span></div>
 </section>
 
 <div class="caption">
-  <p><strong id="hero-caption">This field holds 100,000 standards, one per session. Ten of these fields make a million.</strong> Most sessions are idle at any moment, and admission limits keep the busy ones within your model provider's capacity.</p>
+  <p><strong>1,000,000 cells, one per agent. <span class="with-mouse">Point at</span><span class="with-touch">Tap</span> the box to look inside.</strong> Most agents sit idle, and limits keep the busy ones within your model provider's capacity.</p>
   <ul class="legend" aria-label="What the colours mean">
     <li class="is-working"><svg width="15" height="19" aria-hidden="true"><use href="#standard"/></svg>Working</li>
     <li class="is-waiting"><svg width="15" height="19" aria-hidden="true"><use href="#standard"/></svg>Waiting for approval</li>
-    <li class="is-back"><svg width="15" height="19" aria-hidden="true"><use href="#standard"/></svg>Resumed</li>
     <li class="is-idle"><svg width="15" height="19" aria-hidden="true"><use href="#standard"/></svg>Idle</li>
   </ul>
+  <button class="quiet" id="replay" type="button">Replay</button>
   <button class="quiet" id="motion" type="button" aria-pressed="false">Pause motion</button>
 </div>
 
@@ -249,7 +245,7 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
       <a class="plain" href="https://github.com/kubebridge/legate">View on GitHub</a>
     </div>
   </div>
-  <canvas id="one" aria-hidden="true"></canvas>
+  <canvas id="flag" aria-hidden="true"></canvas>
 </section>
 </main>
 
@@ -262,8 +258,7 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
   </nav>
 </footer>
 <script src="theme.js"></script>
-<script src="home-field.js"></script>
-<script src="home-heroes.js"></script>
+<script src="home-scenes.js"></script>
 <script src="home-next.js"></script>
 </body>
 </html>

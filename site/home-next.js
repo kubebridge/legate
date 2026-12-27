@@ -5,87 +5,45 @@
   const $ = function (id) { return document.getElementById(id); };
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* The hero: three interchangeable drawings of a very large number of sessions */
-  const hero = document.querySelector('.hero'), stage = $('stage'), tag = $('tag'), motion = $('motion');
-  const copy = document.querySelector('.hero-copy'), count = $('count'), restarts = $('restarts');
-  const one = window.LegateField.single($('one'), { still: still });
-  let field = null, canvas = null, pointer = null, paused = false;
+  /* The hero: one agent, then a box of a million */
+  const hero = document.querySelector('.hero'), stage = document.querySelector('.stage'), canvas = $('box');
+  const tag = $('tag'), count = $('count'), faces = $('faces'), motion = $('motion'), replay = $('replay');
+  const narrow = window.matchMedia('(max-width: 960px)');
+  let pointer = null, paused = false, release = 0, shown = 0;
 
-  function underCopy() {
-    return copy.offsetTop + copy.offsetHeight + (hero.clientHeight < 760 ? 34 : 52);
-  }
-  const heroes = {
-    legion: {
-      caption: 'This field holds 100,000 standards, one per session. Ten of these fields make a million.',
-      make: function () { return window.LegateField.legion(canvas, { count: 100000, still: still, horizon: underCopy }); }
+  const box = window.LegateScenes.box(canvas, {
+    still: still,
+    area: function (width, height) {
+      const pad = parseFloat(getComputedStyle(document.querySelector('.hero-copy')).paddingLeft);
+      return narrow.matches
+        ? { x: pad, y: 32, width: width - pad * 2, height: height - 132, first: Math.min(230, width * 0.52) }
+        : { x: 0, y: 8, width: width - pad - 80, height: height - 60, first: Math.min(270, width * 0.42) };
     },
-    box: {
-      caption: 'This box is built from 1,000,000 cells, one per session. Point at it to look inside.',
-      make: function () {
-        const number = count.firstElementChild, unit = count.lastElementChild;
-        let shown = 0;
-        return window.LegateHeroes.box(canvas, {
-          still: still, onFrame: look,
-          area: function () {
-            const pad = copy.offsetLeft + parseFloat(getComputedStyle(copy).paddingLeft);
-            if (window.innerWidth <= 960) {
-              const top = copy.offsetTop + copy.offsetHeight + 28;
-              return { x: pad, y: top, width: hero.clientWidth - pad * 2, height: hero.clientHeight - top - 92 };
-            }
-            const left = copy.offsetLeft + copy.offsetWidth;
-            return { x: left, y: 8, width: hero.clientWidth - left - pad - 40, height: hero.clientHeight - 32 };
-          },
-          onCount: function (total) {
-            if (total === shown) return;
-            shown = total;
-            number.textContent = total.toLocaleString('en-US');
-            unit.textContent = total === 1 ? 'session' : 'sessions';
-          }
-        });
-      }
+    onFaces: function (list) {
+      list.forEach(function (face, i) {
+        faces.children[i].style.cssText = 'width:' + face.size + 'px;height:' + face.height + 'px;font-size:' + face.size * 0.13 + 'px;transform:matrix(' + face.matrix.join(',') + ')';
+      });
     },
-    timeline: {
-      caption: 'Each line is one session. A million of them would stand a kilometre tall.',
-      make: function () {
-        return window.LegateHeroes.timeline(canvas, {
-          still: still, onFrame: look, top: underCopy,
-          onRestarts: function (marks, top) {
-            while (restarts.children.length < marks.length) restarts.append(element('span', '', 'Process restarted'));
-            Array.from(restarts.children).forEach(function (label, i) {
-              label.hidden = !marks[i];
-              if (marks[i]) label.style.transform = 'translate(' + marks[i].x.toFixed(1) + 'px,' + (top + 64) + 'px)';
-            });
-          }
-        });
+    onFrame: function (state) {
+      stage.dataset.beat = state.beat;
+      if (state.count !== shown) {
+        shown = state.count;
+        count.classList.toggle('single', shown === 1);
+        count.firstElementChild.textContent = shown === 1 ? 'One agent' : shown.toLocaleString('en-US');
+        count.lastElementChild.textContent = shown === 1 ? 'with its own inbox, history and workspace' : 'agents, one box';
       }
+      if (pointer) look();
     }
-  };
+  });
+  const flag = window.LegateScenes.flag($('flag'), { still: still });
+  if (!box) document.documentElement.classList.add('no-field');
 
-  function choose(name) {
-    if (!heroes[name]) name = 'legion';
-    if (field) field.destroy();
-    field = null; pointer = null; tag.hidden = true;
-    hero.dataset.hero = name;
-    restarts.replaceChildren();
-    canvas = element('canvas', 'field');
-    stage.replaceChildren(canvas);
-    $('hero-caption').textContent = heroes[name].caption;
-    document.querySelectorAll('#chooser button').forEach(function (button) {
-      button.setAttribute('aria-pressed', String(button.value === name));
-    });
-    field = heroes[name].make();
-    document.documentElement.classList.toggle('no-field', !field);
-    motion.hidden = still || !field;
-    if (field && paused) field.pause(true);
-  }
   const owners = ['Linden Freight', 'Harbour Dental', 'Okafor & Sons', 'Northgate Clinic', 'Billing API', 'Mobile app',
     'Search rewrite', 'Data warehouse', 'Month-end close', 'Supplier onboarding', 'Nightly backup check', 'Contract renewals'];
   const doing = {
     working: ['reading a customer thread', 'running the test suite', 'matching invoices', 'drafting a reply', 'editing three files', 'searching the docs'],
     waiting: ['waiting for approval to send a refund', 'waiting for approval to run a command', 'asking which region to use'],
-    idle: ['idle since this morning', 'idle since yesterday', 'idle for 12 minutes', 'idle since Tuesday'],
-    down: ['process restarting'],
-    back: ['picking up after the restart', 'finishing after the restart']
+    idle: ['idle since this morning', 'idle since yesterday', 'idle for 12 minutes', 'idle since Tuesday']
   };
   function describe(found) {
     const phrases = doing[found.status];
@@ -93,40 +51,46 @@
     tag.lastElementChild.textContent = phrases[found.index * 5 % phrases.length];
     tag.hidden = false;
     const half = tag.offsetWidth / 2, edge = 12;
-    const x = Math.max(half + edge, Math.min(hero.clientWidth - half - edge, found.x));
-    tag.style.transform = 'translate(' + Math.round(x - half) + 'px,' + Math.round(found.y - tag.offsetHeight - 10) + 'px)';
+    const x = Math.max(half + edge, Math.min(hero.clientWidth - half - edge, found.x + stage.offsetLeft));
+    tag.style.transform = 'translate(' + Math.round(x - half) + 'px,' + Math.round(found.y + stage.offsetTop - tag.offsetHeight - 10) + 'px)';
   }
-  // Reads the session under the pointer. The box and timeline move, so they ask again every frame.
+  // The box moves under a still pointer, so this runs on every frame while something is pointed at.
   function look() {
-    if (!field) return;
-    const found = pointer ? field.pick(pointer.x, pointer.y) : field.pick(-1, -1);
+    if (!box) return;
+    const found = pointer ? box.pick(pointer.x, pointer.y) : box.pick(null, null);
     if (found) describe(found); else tag.hidden = true;
   }
-  let queued = false;
   function follow(event) {
-    const bounds = canvas.getBoundingClientRect();
-    pointer = event.target.closest('a, button') ? null : { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; look(); }); }
+    clearTimeout(release);
+    const bounds = stage.getBoundingClientRect();
+    pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    look();
   }
-  hero.addEventListener('pointermove', follow);
-  hero.addEventListener('pointerdown', follow);
-  hero.addEventListener('pointerleave', function () { pointer = null; look(); });
+  function leave() { pointer = null; look(); }
+  canvas.addEventListener('pointermove', follow);
+  canvas.addEventListener('pointerdown', follow);
+  canvas.addEventListener('pointerleave', function (event) {
+    if (event.pointerType === 'touch') release = setTimeout(leave, 2600);
+    else leave();
+  });
+  canvas.addEventListener('pointercancel', leave);
 
-  motion.addEventListener('click', function () {
-    paused = !paused;
+  function setPaused(value) {
+    paused = value;
     motion.setAttribute('aria-pressed', String(paused));
     motion.textContent = paused ? 'Resume motion' : 'Pause motion';
-    if (field) field.pause(paused);
-    if (one) one.pause(paused);
+    if (box) box.pause(paused);
+    if (flag) flag.pause(paused);
+  }
+  motion.hidden = replay.hidden = still || !box;
+  motion.addEventListener('click', function () { setPaused(!paused); });
+  replay.addEventListener('click', function () {
+    leave();
+    if (paused) setPaused(false);
+    stage.scrollIntoView({ block: 'nearest' });
+    box.replay();
   });
 
-  $('chooser').addEventListener('click', function (event) {
-    if (!event.target.value) return;
-    window.scrollTo({ top: 0 });
-    if (location.hash === '#' + event.target.value) choose(event.target.value);
-    else location.hash = event.target.value;
-  });
-  window.addEventListener('hashchange', function () { if (heroes[location.hash.slice(1)]) choose(location.hash.slice(1)); });
   /* Copy buttons */
   document.querySelectorAll('[data-copy], [data-copy-from]').forEach(function (button) {
     const label = button.querySelector('.copy-label') || button;
@@ -325,6 +289,4 @@
     input.addEventListener('change', function () { show(input.value); });
     if (input.checked) show(input.value);
   });
-
-  choose(location.hash.slice(1));
 })();
