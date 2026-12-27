@@ -134,7 +134,7 @@
 
   /* The box */
   const SIDE = 100, OPEN = 74, SPREAD = 1.25, YAW = Math.PI / 4, TILT = 0.5, THICK = 0.86, GAP = (1 - THICK) / 2;
-  const GROW = 3.7, END = 8.3;           // seconds: the first agent holds until GROW
+  const NAME = 0.3, GROW = 2.5, END = GROW + 4.6;   // seconds: a part is named every NAME, then the agent holds until GROW
 
   // The same integer hash in GLSL and JavaScript, so a label reads the state that is drawn.
   function scramble(h) {
@@ -269,7 +269,7 @@
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, Math.ceil(size.y - 0.001));
       options.onFrame({
         count: Math.round(size.x) * Math.round(size.y) * Math.round(size.z),
-        beat: options.still || time > GROW - 0.35 ? 0 : time > 1.5 ? 3 : time > 1 ? 2 : time > 0.5 ? 1 : 0,
+        beat: options.still || time > GROW - 0.3 ? 0 : Math.min(3, Math.floor(time / NAME)),
         open: size.open > 0.5
       });
       drawing = false;
