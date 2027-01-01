@@ -4,7 +4,7 @@ Every session keeps a journal: an ordered list of the events that happened in it
 
 ## Follow a session
 
-```csharp
+```csharp tab="C#"
 await foreach (var evt in client.Subscribe(session.Id, 0L, cancellationToken))
 {
     switch (evt)
@@ -24,9 +24,33 @@ await foreach (var evt in client.Subscribe(session.Id, 0L, cancellationToken))
 }
 ```
 
+```fsharp tab="F#"
+open FSharp.Control
+
+let endsTurn (evt: SessionEvent) =
+    match evt with
+    | :? TurnCompletedEvent
+    | :? TurnFailedEvent
+    | :? TurnAbortedEvent -> true
+    | _ -> false
+
+let events =
+    client.Subscribe(session.Id, 0L, cancellationToken)
+    |> TaskSeq.takeWhileInclusive (endsTurn >> not)
+
+for evt in events do
+    match evt with
+    | :? TextDeltaEvent as text -> printf $"{text.Text}"
+    | :? ToolCallStartedEvent as call -> printfn $"[{call.ToolName}]"
+    | :? TurnFailedEvent as failed -> printfn $"Failed: {failed.Reason}"
+    | _ -> ()
+```
+
 `SessionClient.Subscribe` first replays the events stored after the number you pass, then continues with new ones. There is no gap and no duplicate between the two. Pass `0` for everything.
 
 The stream has no natural end. It stays open between turns and even after a session closes, so leave the loop when you see the event you were waiting for, or cancel the token.
+
+In F#, looping over an async stream needs the [FSharp.Control.TaskSeq](https://www.nuget.org/packages/FSharp.Control.TaskSeq) package. F# has no `break`, so `takeWhileInclusive` ends the stream after the event you were waiting for.
 
 ## What a turn writes
 
@@ -57,12 +81,21 @@ Legate stores an event before it delivers it, so anything you receive is already
 
 `SessionEvent.Sequence` numbers events from 1 within each session. Remember the last one you handled and pass it when you come back:
 
-```csharp
+```csharp tab="C#"
 long lastSeen = 0;
 await foreach (var evt in client.Subscribe(session.Id, lastSeen, cancellationToken))
 {
     lastSeen = evt.Sequence ?? lastSeen;
 }
+```
+
+```fsharp tab="F#"
+open FSharp.Control
+
+let mutable lastSeen = 0L
+
+for evt in client.Subscribe(session.Id, lastSeen, cancellationToken) do
+    lastSeen <- evt.Sequence.GetValueOrDefault lastSeen
 ```
 
 The number you pass is not included, so you receive the next event. In a browser, `EventSource` does this for you when you send the sequence as the event ID. [Stream events over HTTP](streaming-over-http.md) has the endpoint.
@@ -87,15 +120,26 @@ Smaller pieces mean more events and more writes to storage. A value of `1` store
 
 To read events without staying subscribed, ask for a page:
 
-```csharp
+```csharp tab="C#"
 var events = await client.ReadEventsAsync(session.Id, 0L, 100, cancellationToken);
+```
+
+```fsharp tab="F#"
+let! events = client.ReadEventsAsync(session.Id, 0L, 100, cancellationToken)
 ```
 
 To show a conversation, read the transcript. It turns events into messages, tool calls and tool results in order:
 
-```csharp
+```csharp tab="C#"
 foreach (var cell in await client.ReadTranscriptAsync(session.Id, cancellationToken))
     Console.WriteLine($"{cell.Kind}: {cell.ToolName} {cell.Content}");
+```
+
+```fsharp tab="F#"
+let! cells = client.ReadTranscriptAsync(session.Id, cancellationToken)
+
+for cell in cells do
+    printfn $"{cell.Kind}: {cell.ToolName} {cell.Content}"
 ```
 
 `ReadTranscriptAsync` returns an empty list for a session that does not exist. The other methods throw `SessionNotFoundException`.

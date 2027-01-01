@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Add Legate to your .NET application | Legate</title>
-<meta name="description" content="Integrate Legate into a .NET host with C# examples, choose deployment components, configure application policies, and explore runnable samples.">
+<meta name="description" content="Integrate Legate into a .NET host with C# and F# examples, choose deployment components, configure application policies, and explore runnable samples.">
 <meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" sizes="any" href="logo/favicon.svg">
@@ -52,7 +52,7 @@
   </div>
 </header>
 <nav class="jump" aria-label="On this page">
-  <a href="#integration">C# integration</a>
+  <a href="#integration">Integration</a>
   <a href="#storage">Deployment</a>
   <a href="#policies">Tools and policies</a>
   <a href="#packages">Packages</a>
@@ -62,18 +62,27 @@
 
 <section class="part" aria-labelledby="integration">
   <div class="part-head">
-    <h2 id="integration">Connect your application in&nbsp;C#</h2>
-    <p>Follow these steps in an ASP.NET Core application's <code>Program.cs</code>. Choose a provider and register an agent, bind the request pipeline, then use a session client in your handlers.</p>
+    <h2 id="integration">Connect your&nbsp;application</h2>
+    <p>Follow these steps in the program file of an ASP.NET Core application, in C# or F#. Choose a provider and register an agent, bind the request pipeline, then use a session client in your handlers.</p>
   </div>
   <details class="step reveal">
     <summary>Before you begin: packages, credentials, and imports</summary>
     <div class="split">
       <div class="prose"><p>Use the .NET 10 Web SDK with <code>Legate.AspNetCore</code> and <code>Legate.Llm.OpenAI</code>. Set <code>Legate__Llm__Providers__openai__ApiKey</code> through your deployment's secret configuration.</p>
-      <p>The snippets use the Web SDK's implicit imports plus these namespaces. For a key-free scripted version, run <a href="#samples">CSharpWebHost</a>.</p></div>
-<pre class="code" tabindex="0" aria-label="C# namespace imports"><code data-snippet="imports"><span class="k">using</span> Legate;
+      <p>The snippets use these namespaces. C# also gets the Web SDK's implicit imports. In F#, open <code>Legate</code> after the ASP.NET Core namespaces, which have their own <code>SessionOptions</code>, and put the steps below in <code>main</code>. For a key-free scripted version, run <a href="#samples">CSharpWebHost</a>.</p></div>
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-label="Namespace imports"><code data-snippet="imports"><span class="k">using</span> Legate;
 <span class="k">using</span> Legate.AspNetCore;
 <span class="k">using</span> Legate.Llm.OpenAI;
-<span class="k">using</span> SessionOptions = Legate.SessionOptions;</code></pre>
+<span class="k">using</span> SessionOptions = Legate.SessionOptions;</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-label="Namespace imports"><code data-snippet-fs="imports"><span class="k">open</span> System
+<span class="k">open</span> System.Threading.Tasks
+<span class="k">open</span> Microsoft.AspNetCore.Builder
+<span class="k">open</span> Microsoft.AspNetCore.Http
+<span class="k">open</span> Legate
+<span class="k">open</span> Legate.AspNetCore
+<span class="k">open</span> Legate.Llm.OpenAI</code></pre></div>
+</div>
     </div>
   </details>
 
@@ -84,7 +93,8 @@
       <p>The local profile pairs session and event stores in one in-memory database and uses a process workspace under the application's content root. Metadata is lost on restart. Process tools run without a sandbox and are unsafe for untrusted agents. <a href="#storage">Choose persistence and execution explicitly</a> for production.</p>
     </div>
     <div class="show">
-<pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet="register"><span class="k">var</span> builder = WebApplication.<span class="f">CreateBuilder</span>(args);
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet="register"><span class="k">var</span> builder = WebApplication.<span class="f">CreateBuilder</span>(args);
 <span class="k">var</span> agentId = AgentId.<span class="f">Parse</span>(<span class="s">"01ARZ3NDEKTSV4RRFFQ69G5FAV"</span>);
 builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate =&gt;
 {
@@ -95,7 +105,27 @@ builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate 
         agent.Model = ModelReference.<span class="f">Parse</span>(<span class="s">"openai/gpt-4o-mini"</span>);
         <span class="k">return</span> agent;
     });
-});</code></pre>
+});</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet-fs="register"><span class="k">let</span> builder = WebApplication.<span class="f">CreateBuilder</span>(args)
+<span class="k">let</span> agentId = AgentId.<span class="f">Parse</span> <span class="s">"01ARZ3NDEKTSV4RRFFQ69G5FAV"</span>
+
+builder.Services.<span class="f">AddLegate</span>(
+    builder.Configuration,
+    <span class="k">fun</span> legate -&gt;
+        legate.Llm.<span class="f">AddOpenAI</span>(builder.Configuration) |&gt; ignore
+
+        legate.Agents.<span class="f">Add</span>(
+            <span class="s">"assistant"</span>,
+            <span class="k">fun</span> agent -&gt;
+                { agent <span class="k">with</span>
+                    Id = agentId
+                    Model = ModelReference.<span class="f">Parse</span> <span class="s">"openai/gpt-4o-mini"</span>
+                }
+        )
+        |&gt; ignore
+)
+|&gt; ignore</code></pre></div>
+</div>
     </div>
   </div>
 
@@ -106,8 +136,12 @@ builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate 
       <p>This example is single-tenant with <code>TenantId.Default</code>. A multitenant application supplies a trusted resolver and complete declared bindings. Place this middleware after routing when the resolver needs endpoint metadata, after your authentication and authorization middleware, and before session handlers. Minimal hosting supplies routing automatically.</p>
     </div>
     <div class="show">
-<pre class="code" tabindex="0" aria-labelledby="wire-services"><code data-snippet="pipeline"><span class="k">var</span> app = builder.<span class="f">Build</span>();
-app.<span class="f">UseLegate</span>();</code></pre>
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="wire-services"><code data-snippet="pipeline"><span class="k">var</span> app = builder.<span class="f">Build</span>();
+app.<span class="f">UseLegate</span>();</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="wire-services"><code data-snippet-fs="pipeline"><span class="k">let</span> app = builder.<span class="f">Build</span>()
+app.<span class="f">UseLegate</span>() |&gt; ignore</code></pre></div>
+</div>
     </div>
   </div>
 
@@ -118,14 +152,31 @@ app.<span class="f">UseLegate</span>();</code></pre>
       <p>Hosted services own startup and shutdown. Background workers use <code>ISessionClientFactory.<wbr>GetClient(tenant)</code> after startup instead of resolving a request-scoped client.</p>
     </div>
     <div class="show">
-<pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet="handler">app.<span class="f">MapPost</span>(<span class="s">"/ask"</span>, <span class="k">async</span> (SessionClient client) =&gt;
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet="handler">app.<span class="f">MapPost</span>(<span class="s">"/ask"</span>, <span class="k">async</span> (SessionClient client) =&gt;
 {
     <span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(agentId);
     <span class="k">var</span> result = <span class="k">await</span> client.<span class="f">PromptAndWaitAsync</span>(
         session.Id, <span class="s">"Hello, Legate!"</span>);
     <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText);
-});</code></pre>
-<pre class="code" tabindex="0" aria-label="Run the application"><code data-snippet="run"><span class="k">await</span> app.<span class="f">RunAsync</span>();</code></pre>
+});</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet-fs="handler">app.<span class="f">MapPost</span>(
+    <span class="s">"/ask"</span>,
+    Func&lt;SessionClient, Task&lt;IResult&gt;&gt;(<span class="k">fun</span> client -&gt;
+        <span class="k">task</span> {
+            <span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId)
+            <span class="k">let</span>! result =
+                client.<span class="f">PromptAndWaitAsync</span>(session.Id, <span class="s">"Hello, Legate!"</span>)
+            <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText)
+        })
+)
+|&gt; ignore</code></pre></div>
+</div>
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-label="Run the application"><code data-snippet="run"><span class="k">await</span> app.<span class="f">RunAsync</span>();</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-label="Run the application"><code data-snippet-fs="run">app.<span class="f">Run</span>()
+0</code></pre></div>
+</div>
     </div>
   </div>
 
@@ -133,9 +184,11 @@ app.<span class="f">UseLegate</span>();</code></pre>
     <div class="prose">
       <h3 id="session-controls">Choose event handling or explicit controls</h3>
       <p>Within a handler, use <code>Subscribe</code> plus <code>ReplyAsync</code> for approval workflows. The stream defaults to exclusive cursor zero. Pass a cursor to reconnect.</p>
+      <p>In F#, the loop over an async stream comes from the <code>FSharp.Control.TaskSeq</code> package.</p>
     </div>
     <div class="show">
-<pre class="code" tabindex="0" aria-labelledby="session-controls"><code data-snippet="events"><span class="k">await</span> <span class="k">foreach</span> (<span class="k">var</span> evt <span class="k">in</span> client.<span class="f">Subscribe</span>(session.Id, cancellationToken))
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="session-controls"><code data-snippet="events"><span class="k">await</span> <span class="k">foreach</span> (<span class="k">var</span> evt <span class="k">in</span> client.<span class="f">Subscribe</span>(session.Id, cancellationToken))
 {
     <span class="k">if</span> (evt <span class="k">is</span> PermissionRequestedEvent asked)
         <span class="k">await</span> client.<span class="f">ReplyAsync</span>(session.Id,
@@ -143,7 +196,28 @@ app.<span class="f">UseLegate</span>();</code></pre>
             cancellationToken);
     <span class="k">if</span> (evt <span class="k">is</span> TurnCompletedEvent <span class="k">or</span> TurnFailedEvent <span class="k">or</span> TurnAbortedEvent)
         <span class="k">break</span>;
-}</code></pre>
+}</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="session-controls"><code data-snippet-fs="events"><span class="k">open</span> FSharp.Control
+
+<span class="k">let</span> endsTurn (evt: SessionEvent) =
+    <span class="k">match</span> evt <span class="k">with</span>
+    | :? TurnCompletedEvent
+    | :? TurnFailedEvent
+    | :? TurnAbortedEvent -&gt; <span class="k">true</span>
+    | _ -&gt; <span class="k">false</span>
+
+<span class="k">let</span> events =
+    client.<span class="f">Subscribe</span>(session.Id, cancellationToken)
+    |&gt; TaskSeq.takeWhileInclusive (endsTurn &gt;&gt; <span class="k">not</span>)
+
+<span class="k">for</span> evt <span class="k">in</span> events <span class="k">do</span>
+    <span class="k">match</span> evt <span class="k">with</span>
+    | :? PermissionRequestedEvent as asked -&gt;
+        <span class="k">let</span> allow = PermissionDecisionKind.AllowOnce
+        <span class="k">let</span> decision = PermissionDecision(asked.RequestId, allow)
+        <span class="k">do</span>! client.<span class="f">ReplyAsync</span>(session.Id, decision, cancellationToken) :&gt; Task
+    | _ -&gt; ()</code></pre></div>
+</div>
     </div>
   </div>
 
@@ -153,10 +227,18 @@ app.<span class="f">UseLegate</span>();</code></pre>
       <p><code>PromptAndWaitAsync</code> follows its own receipt but does not replace explicit suspension handling. The legacy <code>WaitForSettleAsync</code> still requires registration before prompting.</p>
     </div>
     <div class="show">
-<pre class="code" tabindex="0" aria-label="Wait on the accepted operation"><code data-snippet="wait"><span class="k">var</span> receipt = <span class="k">await</span> client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Continue"</span>);
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-label="Wait on the accepted operation"><code data-snippet="wait"><span class="k">var</span> receipt = <span class="k">await</span> client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Continue"</span>);
 <span class="k">var</span> observation = <span class="k">await</span> client.<span class="f">WaitForOperationAsync</span>(
     receipt, TimeSpan.<span class="f">FromMinutes</span>(5), CancellationToken.None);
-<span class="k">var</span> result = observation.Result!;</code></pre>
+<span class="k">var</span> result = observation.Result!;</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-label="Wait on the accepted operation"><code data-snippet-fs="wait"><span class="k">let</span>! receipt = client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Continue"</span>)
+<span class="k">let</span>! observation = client.<span class="f">WaitForOperationAsync</span>(receipt, TimeSpan.FromMinutes 5.0, CancellationToken.None)
+
+<span class="k">match</span> observation.Result <span class="k">with</span>
+| <span class="k">null</span> -&gt; printfn <span class="s">$"No result yet: {observation.Status}"</span>
+| result -&gt; printfn <span class="s">$"{result.AssistantText}"</span></code></pre></div>
+</div>
     </div>
   </div>
 
@@ -165,8 +247,11 @@ app.<span class="f">UseLegate</span>();</code></pre>
       <p>For explicit request control, pass the request token. Cancellation may prevent admission; after acceptance it abandons the supplied operation, not the turn. Aborting is a separate targeted control operation.</p>
     </div>
     <div class="show">
-<pre class="code" tabindex="0" aria-label="Explicit prompt controls"><code data-snippet="controls"><span class="k">await</span> client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Continue"</span>,
-    DeliveryMode.Queue, context.RequestAborted);</code></pre>
+<div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-label="Explicit prompt controls"><code data-snippet="controls"><span class="k">await</span> client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Continue"</span>,
+    DeliveryMode.Queue, context.RequestAborted);</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-label="Explicit prompt controls"><code data-snippet-fs="controls"><span class="k">let</span>! receipt = client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Continue"</span>, DeliveryMode.Queue, context.RequestAborted)</code></pre></div>
+</div>
     </div>
   </div>
 </section>
@@ -281,5 +366,6 @@ dotnet fsi build.fsx -- -t CheckFormat</code></pre>
   </nav>
 </footer>
 <script src="theme.js"></script>
+<script src="tabs.js"></script>
 </body>
 </html>

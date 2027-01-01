@@ -8,7 +8,7 @@ This page deploys a Legate application as three pods that find each other and fo
 dotnet add package Legate.Cluster.Kubernetes
 ```
 
-```csharp
+```csharp tab="C#"
 using Legate.Cluster;
 using Legate.Storage;
 
@@ -24,6 +24,29 @@ builder.Services.Configure<HostOptions>(options =>
 
 var app = builder.Build();
 app.MapHealthChecks("/ready");
+```
+
+```fsharp tab="F#"
+open Legate.Cluster
+open Legate.Storage
+
+builder.Services.AddHealthChecks() |> ignore
+
+builder.Services.AddLegate(
+    builder.Configuration,
+    fun legate ->
+        legate.UsePostgres(builder.Configuration) |> ignore
+        legate.Cluster.UseKubernetes() |> ignore
+        // Agents, tools, a model provider and a workspace runtime as usual.
+)
+|> ignore
+
+builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->
+    options.ShutdownTimeout <- TimeSpan.FromSeconds 75.0)
+|> ignore
+
+let app = builder.Build()
+app.MapHealthChecks "/ready" |> ignore
 ```
 
 Do not leave out `UseKubernetes()`. Without it every pod starts a cluster of its own, reports ready, and nothing warns you.
@@ -147,8 +170,12 @@ Some of these values are not optional:
 
 With more than three replicas, raise the number of pods that must be found before a new cluster forms to more than half of them:
 
-```csharp
+```csharp tab="C#"
 legate.Cluster.UseKubernetes(options => options.RequiredContactPoints = 3);
+```
+
+```fsharp tab="F#"
+legate.Cluster.UseKubernetes(fun options -> options.RequiredContactPoints <- 3) |> ignore
 ```
 
 ## Check the result

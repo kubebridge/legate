@@ -4,10 +4,16 @@ A session is a stored conversation with one agent, and a turn is one piece of wo
 
 ## Open a session and prompt it
 
-```csharp
+```csharp tab="C#"
 var session = await client.OpenSessionAsync(agentId, new SessionOptions { Title = "Refund for order A-100" });
 var result = await client.PromptAndWaitAsync(session.Id, "Refund order A-100.");
 Console.WriteLine($"{result.Status}: {result.AssistantText}");
+```
+
+```fsharp tab="F#"
+let! session = client.OpenSessionAsync(agentId, SessionOptions(Title = "Refund for order A-100"))
+let! result = client.PromptAndWaitAsync(session.Id, "Refund order A-100.")
+printfn $"{result.Status}: {result.AssistantText}"
 ```
 
 Opening a session only writes a record. Nothing runs until you prompt it.
@@ -35,7 +41,7 @@ There are two ways to send a prompt.
 
 `SessionClient.PromptAsync` returns as soon as the prompt is stored. Keep the receipt and use it later, from any place that has the client:
 
-```csharp
+```csharp tab="C#"
 var receipt = await client.PromptAsync(session.Id, "Refund order A-100.");
 
 // Later: check without waiting, or wait for up to a minute.
@@ -43,6 +49,18 @@ var now = await client.GetOperationResultAsync(receipt, cancellationToken);
 var done = await client.WaitForOperationAsync(receipt, TimeSpan.FromMinutes(1), cancellationToken);
 if (done.Status == OperationStatus.Terminal)
     Console.WriteLine(done.Result!.AssistantText);
+```
+
+```fsharp tab="F#"
+let! receipt = client.PromptAsync(session.Id, "Refund order A-100.")
+
+// Later: check without waiting, or wait for up to a minute.
+let! now = client.GetOperationResultAsync(receipt, cancellationToken)
+let! settled = client.WaitForOperationAsync(receipt, TimeSpan.FromMinutes 1.0, cancellationToken)
+
+match settled.Result with
+| null -> printfn $"No result yet: {settled.Status}"
+| result -> printfn $"{result.AssistantText}"
 ```
 
 Cancelling the token stops your wait. It never stops the turn. To do that, see [Stop a turn](aborting.md).
@@ -60,9 +78,15 @@ Cancelling the token stops your wait. It never stops the turn. To do that, see [
 
 A failed turn does not throw. Always check the status:
 
-```csharp
+```csharp tab="C#"
 if (result.Outcome is TurnFailed failure)
     Console.WriteLine($"The turn failed: {failure.Reason}");
+```
+
+```fsharp tab="F#"
+match result.Outcome with
+| :? TurnFailed as failure -> printfn $"The turn failed: {failure.Reason}"
+| _ -> ()
 ```
 
 `TurnResult.Usage` holds the input and output tokens of the turn's own model calls. Calls made by sub-agents are not included.
@@ -79,8 +103,12 @@ A prompt sent to a busy session is stored and delivered according to its `Delive
 | `Inject` | Joins the running turn before its next model call. |
 | `Interrupt` | Asks the running turn to stop, then runs next. |
 
-```csharp
+```csharp tab="C#"
 await client.PromptAsync(session.Id, "Use the EU account.", DeliveryMode.Inject);
+```
+
+```fsharp tab="F#"
+let! receipt = client.PromptAsync(session.Id, "Use the EU account.", DeliveryMode.Inject)
 ```
 
 Queued prompts run one at a time, in order. A session never runs two turns at once. If you need parallel work, open more sessions.
@@ -94,19 +122,32 @@ Two behaviours may surprise you:
 
 A turn fails when it reaches 50 model calls or 30 minutes. Change either per session:
 
-```csharp
+```csharp tab="C#"
 var options = new SessionOptions { MaxIterations = 20, Timeout = TimeSpan.FromMinutes(10) };
 var session = await client.OpenSessionAsync(agentId, options);
+```
+
+```fsharp tab="F#"
+let options = SessionOptions(MaxIterations = 20, Timeout = TimeSpan.FromMinutes 10.0)
+let! session = client.OpenSessionAsync(agentId, options)
 ```
 
 To change them for every session, set `Legate:Turns:DefaultMaxIterations` and `Legate:Turns:DefaultTimeout`.
 
 ## Find and copy sessions
 
-```csharp
+```csharp tab="C#"
 var page = await client.ListSessionsAsync(new SessionListOptions { State = SessionState.Idle, PageSize = 20 }, cancellationToken);
 foreach (var item in page.Items)
     Console.WriteLine($"{item.Id} {item.Title}");
+```
+
+```fsharp tab="F#"
+let filter = SessionListOptions(State = SessionState.Idle, PageSize = 20)
+let! page = client.ListSessionsAsync(filter, cancellationToken)
+
+for item in page.Items do
+    printfn $"{item.Id} {item.Title}"
 ```
 
 Pass `page.Continuation` as `SessionListOptions.Continuation` to read the next page. A null value means there are no more.

@@ -68,7 +68,7 @@ module private Code =
 
     let private fsharp =
         words
-            "abstract and as assert begin class default do done downcast elif else end exception extern false finally for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not null of open or override private public rec return static struct task then to true try type upcast use val void when while with yield async"
+            "abstract and as assert begin class default do done downcast elif else end exception extern false finally for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not null of open or override private public rec return static struct task taskSeq then to true try type upcast use val void when while with yield async"
 
     let private javascript =
         words
@@ -1073,6 +1073,22 @@ module private Guide =
         for block in hidden do
             block.Parent.Remove block |> ignore
 
+        // A sample in one language needs the same sample in the other, in the tab beside it.
+        let paired (fences: FencedCodeBlock list) =
+            let tabs = fences |> List.map (fun item -> item.Info, option "tab" item)
+
+            for language, tab in tabs do
+                let partner =
+                    match language with
+                    | "csharp" -> Some("fsharp", tab.Replace("C#", "F#"))
+                    | "fsharp" -> Some("csharp", tab.Replace("F#", "C#"))
+                    | _ -> None
+
+                match partner with
+                | Some partner when tab = snd partner || not (List.contains partner tabs) ->
+                    failwith $"Docs/{file} has a {language} sample without its {fst partner} version: tab=\"{tab}\""
+                | _ -> ()
+
         let shown = HashSet<Block>()
 
         let code (block: CodeBlock) =
@@ -1085,19 +1101,25 @@ module private Guide =
                         (option "title" item)
                         (item.Lines.ToString())
 
+                // A name that comes round again belongs to the next sample.
+                let seen = HashSet<string> [ "" ]
+
                 let rest =
                     Seq.initInfinite (fun step -> fence.Parent.IndexOf(fence) + step)
                     |> Seq.takeWhile (fun index ->
                         index < fence.Parent.Count
                         && match fence.Parent[index] with
-                           | :? FencedCodeBlock as next -> option "tab" next <> ""
+                           | :? FencedCodeBlock as next -> seen.Add(option "tab" next)
                            | _ -> false)
                     |> Seq.map (fun index -> fence.Parent[index] :?> FencedCodeBlock)
                     |> List.ofSeq
 
                 if rest.Length < 2 then
+                    paired [ fence ]
                     draw fence
                 else
+                    paired rest
+
                     let tabs =
                         rest
                         |> List.map (fun item ->
@@ -1352,6 +1374,7 @@ let private frame (version: string) (nav: NavGroup list) (page: Page) =
   </nav>
 </footer>
 <script src="{site}theme.js?v={version}"></script>
+<script src="{site}tabs.js?v={version}"></script>
 <script src="{site}docs.js?v={version}"></script>
 </body>
 </html>
@@ -1521,6 +1544,7 @@ let build (root: string) =
             "site.css"
             "docs.css"
             "docs.js"
+            "tabs.js"
             "theme.js"
         ]
         |> List.map (fun name -> File.ReadAllText(Path.Combine(site, name)))

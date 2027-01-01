@@ -4,11 +4,17 @@ Legate runs AI agents inside your .NET application and stores what they do. You 
 
 Use it when an agent's work takes longer than one HTTP request, needs a person's approval part way through, or must survive a restart. If you need a single model call with no history, call an `IChatClient` directly.
 
-```csharp
+```csharp tab="C#"
 var session = await client.OpenSessionAsync(agentId);
 var result = await client.PromptAndWaitAsync(
     session.Id, "Summarise this week's incidents.");
 Console.WriteLine(result.AssistantText);
+```
+
+```fsharp tab="F#"
+let! session = client.OpenSessionAsync(agentId)
+let! result = client.PromptAndWaitAsync(session.Id, "Summarise this week's incidents.")
+printfn $"{result.AssistantText}"
 ```
 
 ## Start here
@@ -40,4 +46,6 @@ Legate runs in your process. There is no separate server to deploy and no hosted
 
 Legate is on the 0.x line and public APIs can change between releases. These pages describe version 0.1.3 as it behaves, which in some places is less than its options suggest. For example, `Agent.SystemPrompt` does not reach the model in an ordinary session. Read [Known limitations](known-limitations.md) before you design around a feature.
 
-The runtime is written in F# and its public API uses .NET tasks, delegates and async streams, so C# needs no special handling. Examples are in C#, with F# where the two differ.
+The runtime is written in F# and its public API uses .NET tasks, delegates and async streams, so neither language needs special handling.
+
+Every example comes in C# and F#. The tabs above one example switch all of them, and your browser remembers the choice. Short F# examples with `let!` or `do!` belong inside a `task { }` expression, just as short C# examples with `await` belong inside an `async` method.

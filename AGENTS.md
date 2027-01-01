@@ -84,6 +84,7 @@ dotnet fsi build.fsx -- -t Format       # Fantomas 7.0.0 over src, tests, sample
 dotnet fsi build.fsx -- -t CheckFormat  # same scope, non-mutating; exit 99 on drift (CI gate)
 dotnet fsi build.fsx -- -t Pack         # Release NuGet packages into ./artifacts
 dotnet fsi build.fsx -- -t Docs         # Release build -> complete public site in artifacts/pages, links checked
+dotnet fsi build.fsx -- -t CheckSamples # compiles every C# and F# sample of the guides and showcase (CI gate)
 dotnet build Legate.slnx                # plain build without the FAKE chain
 dotnet test Legate.slnx                 # plain test run
 ```
@@ -165,7 +166,16 @@ Page format, beyond standard GitHub Markdown:
 - One `# Title`, then a plain opening paragraph. It is shown as the introduction
   and used as the search description.
 - Fence options: `title="Program.cs"` names the file, and consecutive fences that
-  each have a `tab="C#"` merge into one tabbed block.
+  each have a `tab="C#"` merge into one tabbed block, until a name repeats. Two
+  choices in one block are written `tab="OpenAI, C#"`.
+- Every C# sample has an F# sample beside it, and the `Docs` target fails without
+  one. Write the F# against the API as F# sees it instead of translating the C#.
+  `site/tabs.js` is the switch, shared with the showcase.
+- `CheckSamples` compiles all of them, showcase included, and reports an error at its
+  line in the guide. A sample with a `title` must be a complete file. One without is a
+  fragment, which can use the names in `.build/samples/Context.cs` and `Context.fs` and
+  the namespaces opened earlier on its page. A package that only a sample needs goes in
+  `Directory.Packages.props` and in `.build/Samples.fs`.
 - Inline code that exactly names a public type or `Type.Member` links to its API
   page. Extension methods go under the type they extend.
 - `> [!NOTE]`, `> [!TIP]` and `> [!WARNING]` are callouts. A list after
@@ -197,7 +207,7 @@ publication remains independent of Pages publication.
 | `v*` tags | releases | `.github/workflows/release.yml` |
 
 - `ci.yml` is the gate for pull requests and `main`: `Restore`,
-  `CheckFormat`, `CheckHeaders`, `Test`, and `Pack` via `build.fsx` on Ubuntu and Windows.
+  `CheckFormat`, `CheckHeaders`, `Test`, `CheckSamples`, and `Pack` via `build.fsx` on Ubuntu and Windows.
 - Qualifying `main` site/build/publication changes deploy the complete static
   site through `pages.yml`; they publish no packages. New releases require a
   tag push. Manual Pages redeploys are supported only from current `main`.

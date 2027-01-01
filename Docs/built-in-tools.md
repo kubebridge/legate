@@ -34,7 +34,7 @@ A tool of yours with the same name as a built-in one can hide it, because the fi
 
 `ask_user` does not wait for a person in 0.1.3. By default it fails the turn. You can give it a fixed answer instead, which keeps an unattended session going:
 
-```csharp
+```csharp tab="C#"
 var session = await client.OpenSessionAsync(agentId, new SessionOptions
 {
     AskUser = new AskUserOptions
@@ -45,19 +45,37 @@ var session = await client.OpenSessionAsync(agentId, new SessionOptions
 });
 ```
 
+```fsharp tab="F#"
+let askUser =
+    AskUserOptions(
+        Mode = AskUserMode.AnswerWith,
+        CannedAnswer = "Nobody is available. Use your best judgement."
+    )
+
+let! session = client.OpenSessionAsync(agentId, SessionOptions(AskUser = askUser))
+```
+
 In a chat you do not need this tool. The model asks its question as an ordinary answer, and the user's reply is the next prompt.
 
 ## Offer download links
 
 `get_download_url` gives the model a temporary link to a file in the [blob store](storage.md#files). It needs a store that can create links, which means S3, or a file system store with `FileSystemStorageOptions.PresignedBaseUrl` and `FileSystemStorageOptions.PresignedSigningKey`:
 
-```csharp
+```csharp tab="C#"
 public sealed class DownloadTools(IBlobStore blobs) : IToolSource
 {
     public Task<IReadOnlyList<AITool>> GetTools(ToolSourceContext context, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AITool>>(
             [DownloadUrlTool.Create(blobs, context.Tenant, context.SessionId)]);
 }
+```
+
+```fsharp tab="F#"
+type DownloadTools(blobs: IBlobStore) =
+    interface IToolSource with
+        member _.GetTools(context, _) =
+            let tool = DownloadUrlTool.Create(blobs, context.Tenant, context.SessionId)
+            Task.FromResult<IReadOnlyList<AITool>>([ tool :> AITool ])
 ```
 
 Links are valid for 60 minutes unless the model asks for a different time. Anyone who has the link can open the file until then.

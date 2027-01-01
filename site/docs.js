@@ -1,53 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// The documentation's extras: search, copy buttons, tabs, the contents marker and the API filter.
+// The documentation's extras: search, copy buttons, the contents marker and the API filter.
 (function () {
   'use strict';
 
   const all = function (selector, from) { return Array.from((from || document).querySelectorAll(selector)); };
   const make = function (tag, props) { return Object.assign(document.createElement(tag), props); };
-  const remembered = function (key) { try { return localStorage.getItem(key); } catch (_) { return null; } };
-  const remember = function (key, value) { try { localStorage.setItem(key, value); } catch (_) { /* Not kept, still works. */ } };
-
-  /* Tabs: one choice of language applies to every block on every page */
-  const groups = all('.tabs');
-  const choose = function (name) {
-    groups.forEach(function (group) {
-      const tabs = all('.tab', group);
-      if (!tabs.some(function (tab) { return tab.dataset.tab === name; })) return;
-      tabs.forEach(function (tab) { tab.hidden = tab.dataset.tab !== name; });
-      all('.tab-row button', group).forEach(function (button) {
-        const on = button.textContent === name;
-        button.setAttribute('aria-selected', on);
-        button.tabIndex = on ? 0 : -1;
-      });
-    });
-  };
-  groups.forEach(function (group) {
-    const row = make('div', { className: 'tab-row' });
-    row.setAttribute('role', 'tablist');
-    all('.tab', group).forEach(function (tab) {
-      const button = make('button', { type: 'button', textContent: tab.dataset.tab });
-      button.setAttribute('role', 'tab');
-      tab.setAttribute('role', 'tabpanel');
-      tab.setAttribute('aria-label', tab.dataset.tab);
-      button.addEventListener('click', function () {
-        const before = button.getBoundingClientRect().top;
-        choose(tab.dataset.tab);
-        window.scrollBy({ top: button.getBoundingClientRect().top - before, behavior: 'instant' });
-        remember('legate-tab', tab.dataset.tab);
-      });
-      row.append(button);
-    });
-    row.addEventListener('keydown', function (event) {
-      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-      if (!step) return;
-      const buttons = all('button', row), next = buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length];
-      next.focus(); next.click();
-    });
-    group.prepend(row);
-    choose(group.querySelector('.tab').dataset.tab);
-  });
-  if (remembered('legate-tab')) choose(remembered('legate-tab'));
 
   /* Copy */
   all('figure.code').forEach(function (figure) {

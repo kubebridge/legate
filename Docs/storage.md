@@ -16,10 +16,16 @@ This page helps you pick where sessions and their journals are kept, set it up, 
 dotnet add package Legate.Storage.Sqlite
 ```
 
-```csharp
+```csharp tab="C#"
 using Legate.Storage.Sqlite;
 
 services.UseSqlite("legate.db");
+```
+
+```fsharp tab="F#"
+open Legate.Storage.Sqlite
+
+services.UseSqlite "legate.db" |> ignore
 ```
 
 `UseSqlite` is called on the service collection, not on the Legate builder. With `Legate.AspNetCore`, call it before `AddLegate`. It creates the file and its tables and stores sessions, events, agents and files.
@@ -32,10 +38,16 @@ One process may use the file at a time. A second one fails to start. Keep the fi
 dotnet add package Legate.Storage.Postgres
 ```
 
-```csharp
+```csharp tab="C#"
 using Legate.Storage;
 
 legate.UsePostgres(builder.Configuration);
+```
+
+```fsharp tab="F#"
+open Legate.Storage
+
+legate.UsePostgres(builder.Configuration) |> ignore
 ```
 
 ```json title="appsettings.json"
@@ -61,12 +73,20 @@ Postgres stores sessions, events and agents. It does not store files.
 
 `Legate.AspNetCore` uses memory when you register nothing else. In a console application, register both stores over one database object:
 
-```csharp
+```csharp tab="C#"
 using Legate.Storage.InMemory;
 
 var database = new InMemoryDatabase();
 services.AddSingleton<ISessionStore>(new InMemorySessionStore(database));
 services.AddSingleton<ISessionEventStore>(new InMemorySessionEventStore(database));
+```
+
+```fsharp tab="F#"
+open Legate.Storage.InMemory
+
+let database = InMemoryDatabase()
+services.AddSingleton<ISessionStore>(InMemorySessionStore database) |> ignore
+services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore database) |> ignore
 ```
 
 The two must share the `InMemoryDatabase`. Legate refuses to start with a session store and an event store that do not belong together.
@@ -79,10 +99,16 @@ Some features need an `IBlobStore`: idle expiry, session artifacts and the [down
 dotnet add package Legate.Storage.S3
 ```
 
-```csharp
+```csharp tab="C#"
 using Legate.Storage;
 
 legate.UseS3(builder.Configuration);
+```
+
+```fsharp tab="F#"
+open Legate.Storage
+
+legate.UseS3(builder.Configuration) |> ignore
 ```
 
 ```json title="appsettings.json"
@@ -99,11 +125,18 @@ Set `AccessKeyId` and `SecretAccessKey` as well. If you leave them out, requests
 
 To use a folder instead:
 
-```csharp
+```csharp tab="C#"
 using Legate.Storage.FileSystem;
 
 services.AddSingleton<IBlobStore>(new FileSystemBlobStore(
     new FileSystemStorageOptions { RootDirectory = "/var/lib/legate/files" }));
+```
+
+```fsharp tab="F#"
+open Legate.Storage.FileSystem
+
+let options = FileSystemStorageOptions(RootDirectory = "/var/lib/legate/files")
+services.AddSingleton<IBlobStore>(FileSystemBlobStore options) |> ignore
 ```
 
 ## Close idle sessions

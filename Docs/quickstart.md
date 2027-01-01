@@ -141,28 +141,32 @@ open OfflineModel
 
 let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
-let configure (legate: LegateBuilder) =
-    legate.Agents.Add("assistant", fun agent -> { agent with Id = agentId }) |> ignore
-    legate.Llm.AddProvider(new OfflineModel()) |> ignore
-    let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
-    legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null)) |> ignore
-
 let run (args: string array) =
     task {
         let builder = Host.CreateApplicationBuilder(args)
         builder.Logging.SetMinimumLevel(LogLevel.Warning) |> ignore
         builder.Services.UseSqlite("legate.db") |> ignore
-        builder.Services.AddLegate(Action<LegateBuilder>(configure)) |> ignore
+
+        let configure (legate: LegateBuilder) =
+            legate.Agents.Add("assistant", fun agent -> { agent with Id = agentId }) |> ignore
+            legate.Llm.AddProvider(new OfflineModel()) |> ignore
+            let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
+            legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null)) |> ignore
+
+        builder.Services.AddLegate(Action<LegateBuilder> configure) |> ignore
 
         builder.Services.AddSingleton<IChatClient>(fun (services: IServiceProvider) ->
-            services.GetRequiredService<ILlmProvider>().CreateChatClient(ModelReference.Parse "offline/echo", null))
+            services
+                .GetRequiredService<ILlmProvider>()
+                .CreateChatClient(ModelReference.Parse "offline/echo", null))
         |> ignore
 
         use host = builder.Build()
         do! host.StartAsync()
 
         let client = host.Services.GetRequiredService<SessionClient>()
-        let! session = client.OpenSessionAsync(agentId, SessionOptions(Title = $"Session of {DateTime.Now:T}"))
+        let options = SessionOptions(Title = $"Session of {DateTime.Now:T}")
+        let! session = client.OpenSessionAsync(agentId, options)
         let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
         printfn $"{result.Status}: {result.AssistantText}"
 
@@ -179,6 +183,8 @@ let main args =
     run(args).GetAwaiter().GetResult()
     0
 ```
+
+F# needs the `Action<LegateBuilder>` wrapper because `AddLegate` has two overloads that accept a function. The ASP.NET Core overload, which also takes the configuration, works without it.
 
 ## Run it twice
 
@@ -241,24 +247,42 @@ export Legate__Llm__Providers__Google__ApiKey="<your key>"
 
 In PowerShell, write `$env:Legate__Llm__Providers__openai__ApiKey = "<your key>"`.
 
-Then replace the `AddProvider` line inside `AddLegate`:
+Then replace the `AddProvider` line:
 
-```csharp tab="OpenAI"
+```csharp tab="OpenAI, C#"
 using Legate.Llm.OpenAI;
 
 legate.Llm.AddOpenAI(builder.Configuration);
 ```
 
-```csharp tab="Anthropic"
+```fsharp tab="OpenAI, F#"
+open Legate.Llm.OpenAI
+
+legate.Llm.AddOpenAI(builder.Configuration) |> ignore
+```
+
+```csharp tab="Anthropic, C#"
 using Legate.Llm;
 
 legate.Llm.AddAnthropic(builder.Configuration);
 ```
 
-```csharp tab="Google"
+```fsharp tab="Anthropic, F#"
+open Legate.Llm
+
+legate.Llm.AddAnthropic(builder.Configuration) |> ignore
+```
+
+```csharp tab="Google, C#"
 using Legate.Llm;
 
 legate.Services.AddGoogle(builder.Configuration);
+```
+
+```fsharp tab="Google, F#"
+open Legate.Llm
+
+legate.Services.AddGoogle(builder.Configuration) |> ignore
 ```
 
 Finally, replace `offline/echo` with a model from that provider, such as `openai/gpt-4o-mini`, `anthropic/claude-sonnet-5` or `google/gemini-3.8-flash`, and delete the `OfflineModel` file.

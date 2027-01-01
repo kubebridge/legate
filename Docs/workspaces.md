@@ -23,7 +23,7 @@ Each one refuses paths that leave its folder when you use its file methods. That
 
 This source binds a workspace once per session and offers five tools:
 
-```csharp title="WorkspaceTools.cs"
+```csharp title="WorkspaceTools.cs" tab="C#"
 using System.Collections.Concurrent;
 using System.Text;
 using Legate;
@@ -72,9 +72,89 @@ public sealed class WorkspaceTools(ISessionStore sessions, IWorkspaceRuntime run
 }
 ```
 
+```fsharp title="WorkspaceTools.fs" tab="F#"
+module WorkspaceTools
+
+open System
+open System.Collections.Concurrent
+open System.Collections.Generic
+open System.IO
+open System.Text
+open System.Threading
+open System.Threading.Tasks
+open Legate
+open Microsoft.Extensions.AI
+
+let private readFile (workspace: IWorkspace) : AITool =
+    AIFunctionFactory.Create(
+        Func<string, CancellationToken, Task<string>>(fun path cancellationToken ->
+            task {
+                use! stream = workspace.ReadFile(path, cancellationToken)
+                use reader = new StreamReader(stream)
+                return! reader.ReadToEndAsync(cancellationToken)
+            }),
+        "read_file",
+        "Reads a text file. The path is relative to the workspace."
+    )
+
+let private writeFile (workspace: IWorkspace) : AITool =
+    AIFunctionFactory.Create(
+        Func<string, string, CancellationToken, Task<string>>(fun path content cancellationToken ->
+            task {
+                do! workspace.WriteFile(path, Encoding.UTF8.GetBytes content, cancellationToken)
+                return $"Wrote {path}."
+            }),
+        "write_file",
+        "Creates or replaces a text file."
+    )
+
+let private toolsFor (workspace: IWorkspace) : AITool list =
+    [
+        readFile workspace
+        writeFile workspace
+        BuiltinEditTools.CreateEditFileTool workspace
+        BuiltinSearchTools.CreateGlobTool workspace
+        BuiltinSearchTools.CreateGrepTool workspace
+    ]
+
+type WorkspaceTools(sessions: ISessionStore, runtime: IWorkspaceRuntime) =
+    let workspaces = ConcurrentDictionary<SessionId, IWorkspace>()
+
+    let find (context: ToolSourceContext) (cancellationToken: CancellationToken) =
+        task {
+            match workspaces.TryGetValue context.SessionId with
+            | true, workspace -> return Some workspace
+            | _ ->
+                match! sessions.GetSession(context.Tenant, context.SessionId, cancellationToken) with
+                | null -> return None
+                | session ->
+                    let! workspace = runtime.Bind(session, null, cancellationToken)
+                    workspaces[context.SessionId] <- workspace
+                    return Some workspace
+        }
+
+    interface IToolSource with
+        member _.GetTools(context, cancellationToken) =
+            task {
+                let! workspace = find context cancellationToken
+                let tools = workspace |> Option.map toolsFor |> Option.defaultValue []
+                return tools :> IReadOnlyList<AITool>
+            }
+
+    interface IAsyncDisposable with
+        member _.DisposeAsync() =
+            let close =
+                task {
+                    for workspace in workspaces.Values do
+                        do! workspace.DisposeAsync()
+                }
+
+            ValueTask close
+```
+
 Register it with a runtime and a policy that asks before writing:
 
-```csharp
+```csharp tab="C#"
 using Legate.Workspace.Process;
 
 legate.Workspace.UseRuntime(new ProcessWorkspaceRuntime(
@@ -83,19 +163,41 @@ legate.Tools.AddSource<WorkspaceTools>();
 legate.Permissions.UsePolicy(new AskForWritesAndExecPermissionPolicy());
 ```
 
+```fsharp tab="F#"
+open Legate.Workspace.Process
+
+let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
+legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null)) |> ignore
+legate.Tools.AddSource<WorkspaceTools>() |> ignore
+legate.Permissions.UsePolicy(AskForWritesAndExecPermissionPolicy()) |> ignore
+```
+
 This example keeps every workspace open until the application stops. In a long-running service, dispose of a workspace when its session is finished.
 
 ## Add a shell tool
 
-`IWorkspace.Exec` runs a command in the workspace. Add it to the list above:
+`IWorkspace.Exec` runs a command in the workspace. Create this tool where `workspace` is in scope and add it to the list above:
 
-```csharp
-AIFunctionFactory.Create(
+```csharp tab="C#"
+var exec = AIFunctionFactory.Create(
     async (string command, CancellationToken token) =>
     {
         var result = await workspace.Exec(command, TimeSpan.FromMinutes(2), null, token);
         return $"exit code {result.ExitCode}\n{result.StandardOutput}\n{result.StandardError}";
     }, "exec", "Runs a shell command in the workspace.");
+```
+
+```fsharp tab="F#"
+let exec =
+    AIFunctionFactory.Create(
+        Func<string, CancellationToken, Task<string>>(fun command cancellationToken ->
+            task {
+                let! result = workspace.Exec(command, TimeSpan.FromMinutes 2.0, null, cancellationToken)
+                return $"exit code {result.ExitCode}\n{result.StandardOutput}\n{result.StandardError}"
+            }),
+        "exec",
+        "Runs a shell command in the workspace."
+    )
 ```
 
 On Windows the command runs in `cmd`, and elsewhere in `/bin/sh`. When the time limit passes, `WorkspaceExecResult.TimedOut` is true.
@@ -108,11 +210,18 @@ A tool that runs on a developer's machine usually works on the files that are al
 dotnet add package Legate.Workspace.HostDirectory
 ```
 
-```csharp
+```csharp tab="C#"
 using Legate.Workspace.HostDirectory;
 
 legate.Workspace.UseRuntime(new HostDirectoryWorkspaceRuntime(
     new HostDirectoryWorkspaceRuntimeOptions { Root = Directory.GetCurrentDirectory() }, null, null));
+```
+
+```fsharp tab="F#"
+open Legate.Workspace.HostDirectory
+
+let options = HostDirectoryWorkspaceRuntimeOptions(Root = Directory.GetCurrentDirectory())
+legate.Workspace.UseRuntime(HostDirectoryWorkspaceRuntime(options, null, null)) |> ignore
 ```
 
 All sessions share this folder and can overwrite each other's changes.
@@ -123,10 +232,16 @@ All sessions share this folder and can overwrite each other's changes.
 dotnet add package Legate.Workspace.Docker
 ```
 
-```csharp
+```csharp tab="C#"
 using Legate.Workspace.Docker;
 
 legate.UseDocker(builder.Configuration);
+```
+
+```fsharp tab="F#"
+open Legate.Workspace.Docker
+
+legate.UseDocker(builder.Configuration) |> ignore
 ```
 
 ```json title="appsettings.json"
@@ -151,8 +266,12 @@ Legate runs the `docker` command, so it must be installed and your process must 
 
 By default every session's container mounts the same `Root` folder, so sessions can read each other's files. Give each session its own folder by adding one line to `WorkspaceTools`, before the call to `Bind`:
 
-```csharp
+```csharp tab="C#"
 session.WorkspaceBinding = session.Id.ToString();
+```
+
+```fsharp tab="F#"
+let session = { session with WorkspaceBinding = string session.Id }
 ```
 
 Two more things to know before you rely on it:

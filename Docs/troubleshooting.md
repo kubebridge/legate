@@ -16,9 +16,16 @@ Find your symptom below. Each entry gives the likely cause and what to do about 
 
 Read the session's events first:
 
-```csharp
+```csharp tab="C#"
 foreach (var evt in await client.ReadEventsAsync(sessionId, 0, 1000, cancellationToken))
     Console.WriteLine($"{evt.Sequence} {evt.GetType().Name}");
+```
+
+```fsharp tab="F#"
+let! events = client.ReadEventsAsync(sessionId, 0L, 1000, cancellationToken)
+
+for evt in events do
+    printfn $"{evt.Sequence} {evt.GetType().Name}"
 ```
 
 | Last event | Likely cause |

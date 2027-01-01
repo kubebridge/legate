@@ -6,17 +6,22 @@ open System.Text.RegularExpressions
 
 let args = fsi.CommandLineArgs |> Array.skip 1
 let html = File.ReadAllText(args[0])
-let snippets =
-    Regex.Matches(html, "<code data-snippet=\"([^\"]+)\">(.*?)</code>", RegexOptions.Singleline)
+let read attribute =
+    Regex.Matches(html, $"<code {attribute}=\"([^\"]+)\">(.*?)</code>", RegexOptions.Singleline)
     |> Seq.map (fun m -> m.Groups[1].Value, WebUtility.HtmlDecode(Regex.Replace(m.Groups[2].Value, "<[^>]+>", "")))
     |> Map.ofSeq
+let snippets, fsharp = read "data-snippet", read "data-snippet-fs"
+if Set.ofSeq snippets.Keys <> Set.ofSeq fsharp.Keys then failwith "Every Build-page fragment needs both a C# and an F# version."
 let code name = snippets |> Map.find name
 let guide = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[0])), "..", "Docs", "getting-started-hosted.md"))
-let documented = Regex.Match(guide, "```csharp\\s+(.*?)```", RegexOptions.Singleline).Groups[1].Value
-let progression = ["imports"; "register"; "pipeline"; "handler"; "run"] |> List.map code |> String.concat "\n"
+let fence before language = Regex.Match(guide, $"{before}```{language}[^\\n]*\\n(.*?)```", RegexOptions.Singleline).Groups[1].Value
 let normalized text = Regex.Replace(text, "\\s+", " ").Trim()
-if normalized documented <> normalized progression then failwith "Hosted-guide progression differs from compiled Build-page fragments."
-let deployment = Regex.Match(guide, "<!-- compile:deployment -->\\s*```csharp\\s+(.*?)```", RegexOptions.Singleline).Groups[1].Value
+let progression = ["imports"; "register"; "pipeline"; "handler"; "run"] |> List.map code |> String.concat "\n"
+if normalized (fence "" "csharp") <> normalized progression then failwith "Hosted-guide progression differs from compiled Build-page fragments."
+let fsharpProgression = fsharp["imports"] :: "[<EntryPoint>] let main args =" :: List.map (fun name -> fsharp[name]) ["register"; "pipeline"; "handler"; "run"] |> String.concat "\n"
+if normalized (fence "" "fsharp") <> normalized fsharpProgression then failwith "Hosted-guide F# progression differs from the Build-page fragments."
+// Its using line cannot stay inside the class below, so the output opens the namespace instead.
+let deployment = Regex.Replace(fence "<!-- compile:deployment -->\\s*" "csharp", "(?m)^using .*;\\s*", "")
 if String.IsNullOrWhiteSpace deployment then failwith "Missing documented distributed composition fixture."
 let output =
     "// SPDX-License-Identifier: Apache-2.0\n// Generated from the delivered Build page, never a maintained approximation.\n"

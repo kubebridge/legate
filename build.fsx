@@ -9,6 +9,7 @@ open Fake.IO
 
 #load ".build/Helpers.fs"
 #load ".build/Docs.fs"
+#load ".build/Samples.fs"
 
 open Helpers
 
@@ -38,6 +39,8 @@ let fantomasPaths =
         "samples"
         "build.fsx"
         ".build/Docs.fs"
+        ".build/Samples.fs"
+        ".build/samples"
     ]
 
 let existingFantomasPaths () =
@@ -459,6 +462,10 @@ Target.create "Release" (fun _ ->
 // Fails on a broken link, a missing anchor or a page missing from Docs/nav.json.
 // Add -s to skip the Release build while editing pages.
 Target.create "Docs" (fun _ -> Docs.build rootPath)
+
+// Compiles every C# and F# sample of the guides and the showcase pages against src/.
+// Builds what it references, so it does not depend on the Build target.
+Target.create "CheckSamples" (fun _ -> run dotnet [ "build"; Samples.write rootPath ] rootPath)
 
 open Fake.Core.TargetOperators
 

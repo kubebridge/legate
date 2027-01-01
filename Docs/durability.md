@@ -37,7 +37,7 @@ Prompts that were waiting run afterwards in either case.
 
 A tool can protect itself with a key taken from its own arguments, such as an order number. Here `RefundService` stands for your own code:
 
-```csharp
+```csharp tab="C#"
 static async Task<string> RefundOrder(string orderId, RefundService refunds, CancellationToken cancellationToken)
 {
     if (await refunds.ExistsAsync(orderId, cancellationToken))
@@ -47,17 +47,34 @@ static async Task<string> RefundOrder(string orderId, RefundService refunds, Can
 }
 ```
 
+```fsharp tab="F#"
+let refundOrder (orderId: string) (refunds: RefundService) (cancellationToken: CancellationToken) =
+    task {
+        let! exists = refunds.ExistsAsync(orderId, cancellationToken)
+
+        if exists then
+            return $"Order {orderId} was already refunded."
+        else
+            do! refunds.CreateAsync(orderId, idempotencyKey = orderId, cancellationToken = cancellationToken)
+            return $"Refunded {orderId}."
+    }
+```
+
 ## Shorten the wait after a crash
 
 In 0.1.3 the first claim on a turn lasts one hour. The first renewal, 15 seconds in, brings it down to one minute. If the process dies in those first 15 seconds, the session is blocked for up to an hour.
 
 Register `SessionClientOptions` to change that:
 
-```csharp
+```csharp tab="C#"
 builder.Services.AddSingleton(new SessionClientOptions
 {
     LeaseDuration = TimeSpan.FromMinutes(1),
 });
+```
+
+```fsharp tab="F#"
+builder.Services.AddSingleton(SessionClientOptions(LeaseDuration = TimeSpan.FromMinutes 1.0)) |> ignore
 ```
 
 Register the object itself, as shown. `services.Configure<SessionClientOptions>(...)` has no effect.
@@ -77,7 +94,7 @@ Three measures together avoid the damage:
 2. [Raise the dispatcher limits](limits-and-tuning.md#raise-these-before-production). Otherwise the recovery may never take place, and the session refuses every prompt from then on.
 3. When a prompt is refused, wait and send it again:
 
-```csharp
+```csharp tab="C#"
 async Task<AcceptedOperation> SendAsync(SessionId sessionId, string text, CancellationToken cancellationToken)
 {
     try
@@ -90,6 +107,17 @@ async Task<AcceptedOperation> SendAsync(SessionId sessionId, string text, Cancel
         return await client.PromptAsync(sessionId, text, cancellationToken);
     }
 }
+```
+
+```fsharp tab="F#"
+let send (sessionId: SessionId) (text: string) (cancellationToken: CancellationToken) =
+    task {
+        try
+            return! client.PromptAsync(sessionId, text, cancellationToken)
+        with :? InvalidSessionStateException ->
+            do! Task.Delay(TimeSpan.FromSeconds 10.0, cancellationToken)
+            return! client.PromptAsync(sessionId, text, cancellationToken)
+    }
 ```
 
 Legate looks for turns to recover every 5 seconds, so 10 seconds is enough. If you send again sooner, the message can arrive twice. A closed session throws the same exception type, and the second attempt then throws again.
@@ -105,9 +133,15 @@ Legate looks for turns to recover every 5 seconds, so 10 seconds is enough. If y
 
 On a normal stop, Legate takes no new turns and waits up to 30 seconds for running ones (`Legate:Cluster:ShutdownGraceSeconds`). In a cluster the whole stop may take 60 seconds. .NET gives all hosted services 30 seconds together, so raise that limit:
 
-```csharp
+```csharp tab="C#"
 builder.Services.Configure<HostOptions>(options =>
     options.ShutdownTimeout = TimeSpan.FromSeconds(75));
+```
+
+```fsharp tab="F#"
+builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->
+    options.ShutdownTimeout <- TimeSpan.FromSeconds 75.0)
+|> ignore
 ```
 
 A turn that does not finish in time is recovered like any other interrupted turn.

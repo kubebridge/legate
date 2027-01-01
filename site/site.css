@@ -190,6 +190,16 @@ h3 { font-size: 1.1875rem; font-weight: 620; line-height: 1.25; letter-spacing: 
 .lanes-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px; margin-top: clamp(40px, 5vw, 72px); }
 .lanes-foot pre { font-size: .9375rem; overflow-x: auto; max-width: 100%; }
 
+/* Code in tabs, see tabs.js. Without scripts every version shows under its name. */
+.tabs { --inset: 24px; background: var(--panel); border-radius: 4px; min-width: 0; }
+.tab-name { padding: 16px var(--inset) 0; font-size: 1rem; font-weight: 600; }
+.tab-row { display: flex; flex-wrap: wrap; gap: 0 48px; padding: 8px var(--inset) 0; }
+.tab-set { display: flex; gap: 24px; }
+.tab-row button { padding: 8px 0; background: none; border: 0; color: var(--ink-3); font-size: 1rem; font-weight: 600; }
+.tab-row button:hover { color: var(--ink); }
+.tab-row [aria-selected="true"] { color: var(--ink); text-decoration: underline var(--cobalt) 3px; text-underline-offset: 7px; }
+.tab-row ~ .tab .tab-name { display: none; }
+
 /* Code colours */
 pre b, pre .k { font-weight: 400; color: var(--blue); }
 pre q, pre .s { quotes: none; color: var(--green); }

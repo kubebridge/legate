@@ -8,10 +8,16 @@ The Model Context Protocol (MCP) is a standard way for a program to offer tools.
 dotnet add package Legate.Mcp
 ```
 
-```csharp
+```csharp tab="C#"
 using Legate.Mcp;
 
 legate.Tools.AddMcpServersFromConfig("mcp.json");
+```
+
+```fsharp tab="F#"
+open Legate.Mcp
+
+legate.Tools.AddMcpServersFromConfig "mcp.json" |> ignore
 ```
 
 ```json title="mcp.json"
@@ -39,10 +45,16 @@ The model sees each tool as `server_tool`, for example `tickets_search`.
 
 Use `AddMcp` to keep servers in `appsettings.json`, or to hide some of a server's tools:
 
-```csharp
+```csharp tab="C#"
 using Legate.Mcp;
 
 legate.AddMcp(builder.Configuration);
+```
+
+```fsharp tab="F#"
+open Legate.Mcp
+
+legate.AddMcp(builder.Configuration) |> ignore
 ```
 
 ```json title="appsettings.json"
