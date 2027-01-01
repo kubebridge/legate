@@ -73,11 +73,12 @@ let assistant (agent: AgentOptions) =
     agent.Id <- agentId
     agent.Model <- ModelReference.Parse "openai/gpt-4o-mini"
 
-let ask (client: SessionClient) = task {
-    let! session = client.OpenSessionAsync(agentId)
-    let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
-    return Results.Ok(result.AssistantText)
-}
+let ask (client: SessionClient) =
+    task {
+        let! session = client.OpenSessionAsync(agentId)
+        let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
+        return Results.Ok(result.AssistantText)
+    }
 
 [<EntryPoint>]
 let main args =
@@ -175,15 +176,17 @@ record PromptBody(string Text);
 ```fsharp tab="F#"
 type PromptBody = { Text: string }
 
-let openSession (client: SessionClient) (cancellationToken: CancellationToken) = task {
-    let! session = client.OpenSessionAsync(agentId, cancellationToken)
-    return Results.Ok {| id = string session.Id |}
-}
+let openSession (client: SessionClient) (cancellationToken: CancellationToken) =
+    task {
+        let! session = client.OpenSessionAsync(agentId, cancellationToken)
+        return Results.Ok {| id = string session.Id |}
+    }
 
-let prompt (id: string) (body: PromptBody) (client: SessionClient) (cancellationToken: CancellationToken) = task {
-    let! receipt = client.PromptAsync(SessionId.Parse id, body.Text, cancellationToken)
-    return Results.Accepted($"/sessions/{id}/events", {| position = receipt.Position |})
-}
+let prompt (id: string) (body: PromptBody) (client: SessionClient) (cancellationToken: CancellationToken) =
+    task {
+        let! receipt = client.PromptAsync(SessionId.Parse id, body.Text, cancellationToken)
+        return Results.Accepted($"/sessions/{id}/events", {| position = receipt.Position |})
+    }
 
 // In main:
 app.MapPost("/sessions", Func<_, _, _> openSession) |> ignore

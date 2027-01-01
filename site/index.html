@@ -260,11 +260,12 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
     agent.Id &lt;- agentId
     agent.Model &lt;- ModelReference.Parse <q>"openai/gpt-4o-mini"</q>
 
-<b>let</b> ask (client: SessionClient) = <b>task</b> {
-    <b>let</b>! session = client.<em>OpenSessionAsync</em>(agentId)
-    <b>let</b>! result = client.<em>PromptAndWaitAsync</em>(session.Id, <q>"Hello, Legate!"</q>)
-    <b>return</b> Results.Ok(result.AssistantText)
-}
+<b>let</b> ask (client: SessionClient) =
+    <b>task</b> {
+        <b>let</b>! session = client.<em>OpenSessionAsync</em>(agentId)
+        <b>let</b>! result = client.<em>PromptAndWaitAsync</em>(session.Id, <q>"Hello, Legate!"</q>)
+        <b>return</b> Results.Ok(result.AssistantText)
+    }
 
 [&lt;EntryPoint&gt;]
 <b>let</b> main args =

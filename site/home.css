@@ -131,7 +131,7 @@
 .parts li.on::before { background: var(--field-work); }
 
 /* Code */
-.code-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px clamp(40px, 6vw, 112px); align-items: center; }
+.code-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 48px clamp(40px, 6vw, 112px); align-items: center; }
 .code-copy { display: grid; gap: 24px; justify-items: start; }
 .code-copy h2 { margin-bottom: 8px; }
 .code-copy p code { font-size: .88em; color: var(--ink); }

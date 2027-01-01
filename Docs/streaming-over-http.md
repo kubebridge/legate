@@ -142,16 +142,17 @@ app.MapPost("/sessions/{id}/approvals/{requestId}", async (
 ```
 
 ```fsharp tab="F#"
-let answer (id: string) (requestId: string) (allow: bool) (client: SessionClient) (cancellationToken: CancellationToken) = task {
-    let kind = if allow then PermissionDecisionKind.AllowOnce else PermissionDecisionKind.Deny
-    let decision = PermissionDecision(requestId, kind)
+let answer (id: string) (requestId: string) (allow: bool) (client: SessionClient) (cancellationToken: CancellationToken) =
+    task {
+        let kind = if allow then PermissionDecisionKind.AllowOnce else PermissionDecisionKind.Deny
+        let decision = PermissionDecision(requestId, kind)
 
-    try
-        let! _ = client.ReplyAsync(SessionId.Parse id, decision, cancellationToken)
-        return Results.NoContent()
-    with :? ReplyMismatchException ->
-        return Results.Conflict()
-}
+        try
+            let! _ = client.ReplyAsync(SessionId.Parse id, decision, cancellationToken)
+            return Results.NoContent()
+        with :? ReplyMismatchException ->
+            return Results.Conflict()
+    }
 
 app.MapPost("/sessions/{id}/approvals/{requestId}", Func<_, _, _, _, _, _> answer) |> ignore
 ```

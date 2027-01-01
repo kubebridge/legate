@@ -146,17 +146,18 @@ let configure (legate: LegateBuilder) =
 let createClient (services: IServiceProvider) =
     services.GetRequiredService<ILlmProvider>().CreateChatClient(ModelReference.Parse "offline/echo", null)
 
-let run (client: SessionClient) = task {
-    let options = SessionOptions(Title = $"Session of {DateTime.Now:T}")
-    let! session = client.OpenSessionAsync(agentId, options)
-    let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
-    printfn $"{result.Status}: {result.AssistantText}"
+let run (client: SessionClient) =
+    task {
+        let options = SessionOptions(Title = $"Session of {DateTime.Now:T}")
+        let! session = client.OpenSessionAsync(agentId, options)
+        let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
+        printfn $"{result.Status}: {result.AssistantText}"
 
-    let! page = client.ListSessionsAsync(SessionListOptions(), CancellationToken.None)
+        let! page = client.ListSessionsAsync(SessionListOptions(), CancellationToken.None)
 
-    for stored in page.Items do
-        printfn $"{stored.Id}  {stored.State}  {stored.Title}"
-}
+        for stored in page.Items do
+            printfn $"{stored.Id}  {stored.State}  {stored.Title}"
+    }
 
 [<EntryPoint>]
 let main args =

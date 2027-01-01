@@ -152,11 +152,12 @@ app.<span class="f">UseLegate</span>()</code></pre></div>
         session.Id, <span class="s">"Hello, Legate!"</span>);
     <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText);
 });</code></pre></div>
-<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet-fs="ask"><span class="k">let</span> ask (client: SessionClient) = <span class="k">task</span> {
-    <span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId)
-    <span class="k">let</span>! result = client.<span class="f">PromptAndWaitAsync</span>(session.Id, <span class="s">"Hello, Legate!"</span>)
-    <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText)
-}</code>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet-fs="ask"><span class="k">let</span> ask (client: SessionClient) =
+    <span class="k">task</span> {
+        <span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId)
+        <span class="k">let</span>! result = client.<span class="f">PromptAndWaitAsync</span>(session.Id, <span class="s">"Hello, Legate!"</span>)
+        <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText)
+    }</code>
 
 <span class="c">// In main:</span>
 <code data-snippet-fs="handler">app.<span class="f">MapPost</span>(<span class="s">"/ask"</span>, Func&lt;_, _&gt; ask) |&gt; ignore</code></pre></div>

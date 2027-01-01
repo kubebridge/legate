@@ -128,10 +128,11 @@ let resolveTenant (context: HttpContext) =
     | null -> failwith "The signed-in user has no tenant."
     | claim -> TenantId.Create claim.Value
 
-let listSessions (client: SessionClient) (cancellationToken: CancellationToken) = task {
-    let! page = client.ListSessionsAsync(SessionListOptions(), cancellationToken)
-    return [ for session in page.Items -> string session.Id ]
-}
+let listSessions (client: SessionClient) (cancellationToken: CancellationToken) =
+    task {
+        let! page = client.ListSessionsAsync(SessionListOptions(), cancellationToken)
+        return [ for session in page.Items -> string session.Id ]
+    }
 
 [<EntryPoint>]
 let main args =

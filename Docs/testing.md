@@ -130,25 +130,26 @@ open ScriptedModel
 
 let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
-let start (model: ScriptedModel) (configure: LegateBuilder -> unit) = task {
-    let builder = Host.CreateApplicationBuilder()
-    let database = InMemoryDatabase()
-    builder.Services.AddSingleton<ISessionStore>(InMemorySessionStore database) |> ignore
-    builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore database) |> ignore
-    builder.Services.AddSingleton<IChatClient>(model) |> ignore
+let start (model: ScriptedModel) (configure: LegateBuilder -> unit) =
+    task {
+        let builder = Host.CreateApplicationBuilder()
+        let database = InMemoryDatabase()
+        builder.Services.AddSingleton<ISessionStore>(InMemorySessionStore database) |> ignore
+        builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore database) |> ignore
+        builder.Services.AddSingleton<IChatClient>(model) |> ignore
 
-    builder.Services.AddLegate(fun legate ->
-        legate.Llm.AddProvider model
-        legate.Agents.Add("test", fun agent -> agent.Id <- agentId)
-        let root = Path.Combine(Path.GetTempPath(), "legate-tests")
-        let options = ProcessWorkspaceRuntimeOptions(Root = root)
-        legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
-        configure legate)
+        builder.Services.AddLegate(fun legate ->
+            legate.Llm.AddProvider model
+            legate.Agents.Add("test", fun agent -> agent.Id <- agentId)
+            let root = Path.Combine(Path.GetTempPath(), "legate-tests")
+            let options = ProcessWorkspaceRuntimeOptions(Root = root)
+            legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
+            configure legate)
 
-    let host = builder.Build()
-    do! host.StartAsync()
-    return host
-}
+        let host = builder.Build()
+        do! host.StartAsync()
+        return host
+    }
 ```
 
 ## Test a tool
