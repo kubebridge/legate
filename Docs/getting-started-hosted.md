@@ -29,7 +29,7 @@ dotnet user-secrets set "Legate:Llm:Providers:openai:ApiKey" "<your key>"
 
 Replace the contents of the program file:
 
-```csharp tab="C#"
+```csharp title="Program.cs" tab="C#"
 using Legate;
 using Legate.AspNetCore;
 using Legate.Llm.OpenAI;
@@ -60,7 +60,7 @@ app.MapPost("/ask", async (SessionClient client) =>
 await app.RunAsync();
 ```
 
-```fsharp tab="F#"
+```fsharp title="Program.fs" tab="F#"
 open System
 open System.Threading.Tasks
 open Microsoft.AspNetCore.Builder
@@ -267,6 +267,8 @@ A cluster needs shared storage and an explicit workspace. The adapter refuses to
 
 <!-- compile:deployment -->
 ```csharp tab="C#"
+using Legate.Storage;
+
 static void RegisterDistributed(WebApplicationBuilder builder, IWorkspaceRuntime execution)
 {
     builder.Services.AddLegate(builder.Configuration, legate =>
@@ -279,6 +281,8 @@ static void RegisterDistributed(WebApplicationBuilder builder, IWorkspaceRuntime
 ```
 
 ```fsharp tab="F#"
+open Legate.Storage
+
 let registerDistributed (builder: WebApplicationBuilder) (execution: IWorkspaceRuntime) =
     builder.Services.AddLegate(
         builder.Configuration,
@@ -290,7 +294,7 @@ let registerDistributed (builder: WebApplicationBuilder) (execution: IWorkspaceR
     |> ignore
 ```
 
-This fragment also needs the `Legate.Storage` namespace and the `Legate.Storage.Postgres` package. [Clustering](clustering.md) covers the rest.
+This fragment also needs the `Legate.Storage.Postgres` package. [Clustering](clustering.md) covers the rest.
 
 ## Sample applications
 

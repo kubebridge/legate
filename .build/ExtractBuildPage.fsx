@@ -20,7 +20,8 @@ let progression = ["imports"; "register"; "pipeline"; "handler"; "run"] |> List.
 if normalized (fence "" "csharp") <> normalized progression then failwith "Hosted-guide progression differs from compiled Build-page fragments."
 let fsharpProgression = fsharp["imports"] :: "[<EntryPoint>] let main args =" :: List.map (fun name -> fsharp[name]) ["register"; "pipeline"; "handler"; "run"] |> String.concat "\n"
 if normalized (fence "" "fsharp") <> normalized fsharpProgression then failwith "Hosted-guide F# progression differs from the Build-page fragments."
-let deployment = fence "<!-- compile:deployment -->\\s*" "csharp"
+// Its using line cannot stay inside the class below, so the output opens the namespace instead.
+let deployment = Regex.Replace(fence "<!-- compile:deployment -->\\s*" "csharp", "(?m)^using .*;\\s*", "")
 if String.IsNullOrWhiteSpace deployment then failwith "Missing documented distributed composition fixture."
 let output =
     "// SPDX-License-Identifier: Apache-2.0\n// Generated from the delivered Build page, never a maintained approximation.\n"

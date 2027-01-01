@@ -176,10 +176,10 @@ This example keeps every workspace open until the application stops. In a long-r
 
 ## Add a shell tool
 
-`IWorkspace.Exec` runs a command in the workspace. Add it to the list above:
+`IWorkspace.Exec` runs a command in the workspace. Create this tool where `workspace` is in scope and add it to the list above:
 
 ```csharp tab="C#"
-AIFunctionFactory.Create(
+var exec = AIFunctionFactory.Create(
     async (string command, CancellationToken token) =>
     {
         var result = await workspace.Exec(command, TimeSpan.FromMinutes(2), null, token);
@@ -188,15 +188,16 @@ AIFunctionFactory.Create(
 ```
 
 ```fsharp tab="F#"
-AIFunctionFactory.Create(
-    Func<string, CancellationToken, Task<string>>(fun command cancellationToken ->
-        task {
-            let! result = workspace.Exec(command, TimeSpan.FromMinutes 2.0, null, cancellationToken)
-            return $"exit code {result.ExitCode}\n{result.StandardOutput}\n{result.StandardError}"
-        }),
-    "exec",
-    "Runs a shell command in the workspace."
-)
+let exec =
+    AIFunctionFactory.Create(
+        Func<string, CancellationToken, Task<string>>(fun command cancellationToken ->
+            task {
+                let! result = workspace.Exec(command, TimeSpan.FromMinutes 2.0, null, cancellationToken)
+                return $"exit code {result.ExitCode}\n{result.StandardOutput}\n{result.StandardError}"
+            }),
+        "exec",
+        "Runs a shell command in the workspace."
+    )
 ```
 
 On Windows the command runs in `cmd`, and elsewhere in `/bin/sh`. When the time limit passes, `WorkspaceExecResult.TimedOut` is true.
