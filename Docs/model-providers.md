@@ -19,7 +19,7 @@ legate.Llm.AddOpenAI(builder.Configuration);
 ```fsharp tab="OpenAI, F#"
 open Legate.Llm.OpenAI
 
-legate.Llm.AddOpenAI(builder.Configuration) |> ignore
+legate.Llm.AddOpenAI(builder.Configuration)
 ```
 
 ```csharp tab="Anthropic, C#"
@@ -31,7 +31,7 @@ legate.Llm.AddAnthropic(builder.Configuration);
 ```fsharp tab="Anthropic, F#"
 open Legate.Llm
 
-legate.Llm.AddAnthropic(builder.Configuration) |> ignore
+legate.Llm.AddAnthropic(builder.Configuration)
 ```
 
 ```csharp tab="Google, C#"
@@ -43,7 +43,7 @@ legate.Services.AddGoogle(builder.Configuration);
 ```fsharp tab="Google, F#"
 open Legate.Llm
 
-legate.Services.AddGoogle(builder.Configuration) |> ignore
+legate.Services.AddGoogle(builder.Configuration)
 ```
 
 Each reads its section under `Legate:Llm:Providers`:
@@ -108,7 +108,7 @@ legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhos
 ```fsharp tab="F#"
 open Legate.Llm.OpenAI
 
-legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhost:11434/v1") |> ignore
+legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhost:11434/v1")
 ```
 
 ```json title="appsettings.json"
@@ -129,7 +129,7 @@ legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhos
 ## Retry failed calls
 
 > [!NOTE]
-> Legate makes one attempt per model call. A rate limit or a brief outage fails the whole turn. The retry settings under `Legate:Llm:Coordination` have no effect in 0.1.3.
+> Legate makes one attempt per model call. A rate limit or a brief outage fails the whole turn. The retry settings under `Legate:Llm:Coordination` have no effect in 0.2.0.
 
 Wrap the client to retry. This version tries again only until the first piece of the answer has arrived. The F# file needs the [FSharp.Control.TaskSeq](events-and-journal.md#follow-a-session) package, which adds `taskSeq`:
 

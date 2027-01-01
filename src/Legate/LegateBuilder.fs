@@ -10,8 +10,8 @@ open Microsoft.Extensions.Logging
 
 // Microsoft-style builder for services.AddLegate(configure). The builder and
 // its seven sub-builders live in Legate; only the registered interfaces live
-// in Legate.Abstractions. Sub-builder methods return their own builder for
-// chaining; Use* replaces any previous registration for that contract while
+// in Legate.Abstractions. Registration methods return nothing, so F# hosts
+// never pipe into ignore; Use* replaces any previous registration for that contract while
 // Add* appends (providers and tool sources are multi-registration).
 // Generic overloads register through ServiceDescriptor with typeof so the
 // container constructs the type; instance overloads register the value.
@@ -23,25 +23,20 @@ open Microsoft.Extensions.Logging
 /// At least one provider is required: startup fails listing it when none is
 /// registered.
 [<Sealed>]
-type LlmBuilder internal (services: IServiceCollection) as this =
+type LlmBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// Registers one LLM provider instance.
     /// <param name="provider">The provider to serve its provider id.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.AddProvider(provider: ILlmProvider) : LlmBuilder =
+    member _.AddProvider(provider: ILlmProvider) : unit =
         ArgumentNullException.ThrowIfNull(provider)
         services.AddSingleton<ILlmProvider>(provider) |> ignore
-        this
 
     /// Registers an LLM provider type for container construction.
     /// <typeparam name="T">The provider type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.AddProvider<'T when 'T :> ILlmProvider>() : LlmBuilder =
+    member _.AddProvider<'T when 'T :> ILlmProvider>() : unit =
         services.Add(ServiceDescriptor(typeof<ILlmProvider>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
 // ──────────────────────────────────────────────────────────────────────────
 // Storage
@@ -49,44 +44,34 @@ type LlmBuilder internal (services: IServiceCollection) as this =
 /// Configures session storage and the artifact quota. A session store is
 /// required: startup fails listing it when none is registered.
 [<Sealed>]
-type StorageBuilder internal (services: IServiceCollection) as this =
+type StorageBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// Registers the session store, replacing any previous one.
     /// <param name="store">The session store to persist sessions with.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseSessionStore(store: ISessionStore) : StorageBuilder =
+    member _.UseSessionStore(store: ISessionStore) : unit =
         ArgumentNullException.ThrowIfNull(store)
         services.Replace(ServiceDescriptor.Singleton<ISessionStore>(store)) |> ignore
-        this
 
     /// Registers a session store type for container construction, replacing
     /// any previous one.
     /// <typeparam name="T">The session store type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseSessionStore<'T when 'T :> ISessionStore>() : StorageBuilder =
+    member _.UseSessionStore<'T when 'T :> ISessionStore>() : unit =
         services.Replace(ServiceDescriptor(typeof<ISessionStore>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
 
-        this
-
     /// Registers the artifact quota, replacing the unlimited default.
     /// <param name="quota">The quota to bound artifact storage with.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseQuota(quota: IArtifactQuota) : StorageBuilder =
+    member _.UseQuota(quota: IArtifactQuota) : unit =
         ArgumentNullException.ThrowIfNull(quota)
         services.Replace(ServiceDescriptor.Singleton<IArtifactQuota>(quota)) |> ignore
-        this
 
     /// Registers an artifact quota type for container construction,
     /// replacing the unlimited default.
     /// <typeparam name="T">The quota type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseQuota<'T when 'T :> IArtifactQuota>() : StorageBuilder =
+    member _.UseQuota<'T when 'T :> IArtifactQuota>() : unit =
         services.Replace(ServiceDescriptor(typeof<IArtifactQuota>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
 // ──────────────────────────────────────────────────────────────────────────
 // Workspace
@@ -95,29 +80,23 @@ type StorageBuilder internal (services: IServiceCollection) as this =
 /// runtime is required: startup fails listing it when none is registered.
 /// There is no implicit fallback: a runtime that cannot bind throws.
 [<Sealed>]
-type WorkspaceBuilder internal (services: IServiceCollection) as this =
+type WorkspaceBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// Registers the workspace runtime, replacing any previous one.
     /// <param name="runtime">The runtime to bind session workspaces with.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseRuntime(runtime: IWorkspaceRuntime) : WorkspaceBuilder =
+    member _.UseRuntime(runtime: IWorkspaceRuntime) : unit =
         ArgumentNullException.ThrowIfNull(runtime)
 
         services.Replace(ServiceDescriptor.Singleton<IWorkspaceRuntime>(runtime))
         |> ignore
 
-        this
-
     /// Registers a workspace runtime type for container construction,
     /// replacing any previous one.
     /// <typeparam name="T">The runtime type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseRuntime<'T when 'T :> IWorkspaceRuntime>() : WorkspaceBuilder =
+    member _.UseRuntime<'T when 'T :> IWorkspaceRuntime>() : unit =
         services.Replace(ServiceDescriptor(typeof<IWorkspaceRuntime>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
 // ──────────────────────────────────────────────────────────────────────────
 // Tools
@@ -125,7 +104,7 @@ type WorkspaceBuilder internal (services: IServiceCollection) as this =
 /// Configures the tool sources sessions resolve tools through. Sources are
 /// optional: a session with no sources simply offers no tools.
 [<Sealed>]
-type ToolsBuilder internal (services: IServiceCollection) as this =
+type ToolsBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// The container the builder registers into.
@@ -133,20 +112,15 @@ type ToolsBuilder internal (services: IServiceCollection) as this =
 
     /// Registers one tool source instance.
     /// <param name="source">The source contributing tools to sessions.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.AddSource(source: IToolSource) : ToolsBuilder =
+    member _.AddSource(source: IToolSource) : unit =
         ArgumentNullException.ThrowIfNull(source)
         services.AddSingleton<IToolSource>(source) |> ignore
-        this
 
     /// Registers a tool source type for container construction.
     /// <typeparam name="T">The source type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.AddSource<'T when 'T :> IToolSource>() : ToolsBuilder =
+    member _.AddSource<'T when 'T :> IToolSource>() : unit =
         services.Add(ServiceDescriptor(typeof<IToolSource>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
     /// Registers the agent custom HTTP tool source: per session it builds
     /// one signed function per enabled custom tool, losing name collisions
@@ -154,8 +128,7 @@ type ToolsBuilder internal (services: IServiceCollection) as this =
     /// default SSRF posture (reserved addresses denied), the 30 s call
     /// bound, and the container's logger.
     /// <param name="toolStore">The store listing the agent's enabled custom tools. Must not be null.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.AddCustomTools(toolStore: IAgentCustomToolStore) : ToolsBuilder =
+    member this.AddCustomTools(toolStore: IAgentCustomToolStore) : unit =
         ArgumentNullException.ThrowIfNull(toolStore)
         this.AddCustomTools(toolStore, null, null)
 
@@ -167,10 +140,9 @@ type ToolsBuilder internal (services: IServiceCollection) as this =
     /// <param name="toolStore">The store listing the agent's enabled custom tools. Must not be null.</param>
     /// <param name="resolver">The address resolver the call-time SSRF guard resolves through, or null for system DNS.</param>
     /// <param name="options">The host-level SSRF allow/deny lists, or null for deny-reserved only.</param>
-    /// <returns>This builder, for chaining.</returns>
     member _.AddCustomTools
         (toolStore: IAgentCustomToolStore, resolver: IHostAddressResolver | null, options: SsrfGuardOptions | null)
-        : ToolsBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(toolStore)
 
         let build (provider: IServiceProvider) : IToolSource =
@@ -199,8 +171,6 @@ type ToolsBuilder internal (services: IServiceCollection) as this =
         services.AddSingleton<IToolSource>(Func<IServiceProvider, IToolSource>(build))
         |> ignore
 
-        this
-
 // ──────────────────────────────────────────────────────────────────────────
 // Policies
 
@@ -208,73 +178,98 @@ type ToolsBuilder internal (services: IServiceCollection) as this =
 /// builder default (allow-all admission, no-op usage observer, allow-all
 /// model policy) that a host registration replaces.
 [<Sealed>]
-type PoliciesBuilder internal (services: IServiceCollection) as this =
+type PoliciesBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// Registers the session admission policy, replacing the allow-all
     /// default. The runtime does not call it yet.
     /// <param name="policy">The policy gating session opens and prompts.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseAdmissionPolicy(policy: ISessionAdmissionPolicy) : PoliciesBuilder =
+    member _.UseAdmissionPolicy(policy: ISessionAdmissionPolicy) : unit =
         ArgumentNullException.ThrowIfNull(policy)
 
         services.Replace(ServiceDescriptor.Singleton<ISessionAdmissionPolicy>(policy))
         |> ignore
 
-        this
-
     /// Registers a session admission policy type for container
     /// construction, replacing the allow-all default. The runtime does not
     /// call it yet.
     /// <typeparam name="T">The policy type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseAdmissionPolicy<'T when 'T :> ISessionAdmissionPolicy>() : PoliciesBuilder =
+    member _.UseAdmissionPolicy<'T when 'T :> ISessionAdmissionPolicy>() : unit =
         services.Replace(ServiceDescriptor(typeof<ISessionAdmissionPolicy>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
 
-        this
-
     /// Registers the usage observer, replacing the no-op default.
     /// <param name="observer">The observer receiving usage checkpoints and settlements.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseUsageObserver(observer: IUsageObserver) : PoliciesBuilder =
+    member _.UseUsageObserver(observer: IUsageObserver) : unit =
         ArgumentNullException.ThrowIfNull(observer)
 
         services.Replace(ServiceDescriptor.Singleton<IUsageObserver>(observer))
         |> ignore
 
-        this
-
     /// Registers a usage observer type for container construction,
     /// replacing the no-op default.
     /// <typeparam name="T">The observer type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseUsageObserver<'T when 'T :> IUsageObserver>() : PoliciesBuilder =
+    member _.UseUsageObserver<'T when 'T :> IUsageObserver>() : unit =
         services.Replace(ServiceDescriptor(typeof<IUsageObserver>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
 
-        this
-
     /// Registers the model policy, replacing the allow-all default.
     /// <param name="policy">The policy authorising tenant-provider-model calls.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseModelPolicy(policy: IModelPolicy) : PoliciesBuilder =
+    member _.UseModelPolicy(policy: IModelPolicy) : unit =
         ArgumentNullException.ThrowIfNull(policy)
         services.Replace(ServiceDescriptor.Singleton<IModelPolicy>(policy)) |> ignore
-        this
 
     /// Registers a model policy type for container construction, replacing
     /// the allow-all default.
     /// <typeparam name="T">The policy type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseModelPolicy<'T when 'T :> IModelPolicy>() : PoliciesBuilder =
+    member _.UseModelPolicy<'T when 'T :> IModelPolicy>() : unit =
         services.Replace(ServiceDescriptor(typeof<IModelPolicy>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
 
-        this
-
 // ──────────────────────────────────────────────────────────────────────────
 // Agents
+
+/// What a host sets on an agent it registers in code with
+/// <see cref="M:Legate.AgentsBuilder.Add(System.String,System.Action{Legate.AgentOptions})" />.
+/// The name comes from that call, and the agent belongs to
+/// <see cref="F:Legate.TenantId.Default" />.
+[<Sealed>]
+type AgentOptions() =
+
+    /// The agent's durable identifier. Defaults to a new one, so set it when
+    /// stored sessions must find the agent after a restart.
+    member val Id: AgentId = AgentId.New() with get, set
+
+    /// What the agent is for, or null. An agent with a description can be
+    /// called by other agents.
+    member val Description: string | null = null with get, set
+
+    /// The model the agent runs on.
+    member val Model: ModelReference = Agents.AgentFileParser.defaultModel with get, set
+
+    /// The agent's instructions when it runs as a sub-agent.
+    member val SystemPrompt: string = "" with get, set
+
+    /// The environment variables the agent's workspace sets, or null.
+    member val EnvironmentVariables: IReadOnlyDictionary<string, string> | null = null with get, set
+
+    /// The permission defaults the agent's sessions start with, or null for
+    /// the runtime default.
+    member val PermissionDefaults: PermissionDefaults | null = null with get, set
+
+    /// Which built-ins and tool sources apply to the agent, or null for the
+    /// runtime default.
+    member val ToolSelection: ToolSelection | null = null with get, set
+
+    /// An opaque reference the host uses to locate the agent's package
+    /// contents, or null.
+    member val PackageReference: string | null = null with get, set
+
+    /// Whether the runtime starts turns for the agent. Defaults to true.
+    member val Enabled: bool = true with get, set
+
+    /// The agent's schedule, or null when it runs on demand only.
+    member val Schedule: AgentSchedule | null = null with get, set
 
 /// Configures the agent store and the agent audit sink. Neither is required:
 /// sessions can run without a managed agent catalog, and the audit sink
@@ -288,7 +283,7 @@ type PoliciesBuilder internal (services: IServiceCollection) as this =
 /// the backing store alone. A missing directory reads as empty, and every
 /// store read re-reads the directories from disk with no watcher.
 [<Sealed>]
-type AgentsBuilder internal (services: IServiceCollection) as this =
+type AgentsBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     let directories = ResizeArray<string>()
@@ -310,21 +305,16 @@ type AgentsBuilder internal (services: IServiceCollection) as this =
 
     /// Registers the agent store, replacing any previous one.
     /// <param name="store">The store managing host agents.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseStore(store: IAgentStore) : AgentsBuilder =
+    member _.UseStore(store: IAgentStore) : unit =
         ArgumentNullException.ThrowIfNull(store)
         services.Replace(ServiceDescriptor.Singleton<IAgentStore>(store)) |> ignore
-        this
 
     /// Registers an agent store type for container construction, replacing
     /// any previous one.
     /// <typeparam name="T">The store type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseStore<'T when 'T :> IAgentStore>() : AgentsBuilder =
+    member _.UseStore<'T when 'T :> IAgentStore>() : unit =
         services.Replace(ServiceDescriptor(typeof<IAgentStore>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
     /// Registers a directory of agent definition files (`.agent/agents`
     /// for CLI hosts): every top-level `*.md` file contributes one agent
@@ -335,8 +325,7 @@ type AgentsBuilder internal (services: IServiceCollection) as this =
     /// a missing directory reads as empty. Writes always throw
     /// <see cref="T:Legate.ReadOnlyAgentStoreException" />.
     /// <param name="path">The directory holding the `*.md` agent files.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.AddFromDirectory(path: string) : AgentsBuilder =
+    member _.AddFromDirectory(path: string) : unit =
         if isNull (box path) then
             raise (ArgumentNullException(nameof path))
 
@@ -344,21 +333,14 @@ type AgentsBuilder internal (services: IServiceCollection) as this =
             raise (ArgumentException("An agent directory path must be a non-empty string.", nameof path))
 
         directories.Add(path)
-        this
 
     /// Registers a code-defined agent on
-    /// <see cref="F:Legate.TenantId.Default" />: the template starts with
-    /// the registered name, a fresh id, the default model, an empty system
-    /// prompt, and enabled, and <paramref name="configure" /> shapes the
-    /// rest. F# hosts copy with <c>{ template with ... }</c>; C# hosts
-    /// mutate the template's properties and return it. Code-defined entries
-    /// merge last, so they win over the same name from the backing store or
-    /// a directory file; the registered name and the default tenant always
-    /// key the entry, even when <paramref name="configure" /> replaces them.
+    /// <see cref="F:Legate.TenantId.Default" />. Code-defined entries merge
+    /// last, so they win over the same name from the backing store or a
+    /// directory file.
     /// <param name="name">The agent name keying the entry.</param>
-    /// <param name="configure">The transform shaping the agent from its template. Must not return null.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.Add(name: string, configure: Func<Agent, Agent>) : AgentsBuilder =
+    /// <param name="configure">Sets the agent's properties.</param>
+    member _.Add(name: string, configure: Action<AgentOptions>) : unit =
         if isNull (box name) then
             raise (ArgumentNullException(nameof name))
 
@@ -367,56 +349,42 @@ type AgentsBuilder internal (services: IServiceCollection) as this =
 
         ArgumentNullException.ThrowIfNull(configure)
 
-        let template: Agent =
-            {
-                Id = AgentId.New()
-                Tenant = TenantId.Default
-                Name = name.Trim()
-                Description = null
-                Model = Agents.AgentFileParser.defaultModel
-                SystemPrompt = ""
-                EnvironmentVariables = null
-                PermissionDefaults = null
-                ToolSelection = null
-                PackageReference = null
-                Enabled = true
-                Schedule = null
-                RowVersion = 0UL
-                CreatedAt = DateTimeOffset.UtcNow
-                UpdatedAt = DateTimeOffset.UtcNow
-            }
-
-        let customized = configure.Invoke(template)
-
-        if isNull (box customized) then
-            raise (ArgumentException("The agent configure function must return an agent.", nameof configure))
+        let options = AgentOptions()
+        configure.Invoke(options)
+        let now = DateTimeOffset.UtcNow
 
         codeDefined.Add(
-            { customized with
-                Name = name.Trim()
+            {
+                Id = options.Id
                 Tenant = TenantId.Default
+                Name = name.Trim()
+                Description = options.Description
+                Model = options.Model
+                SystemPrompt = options.SystemPrompt
+                EnvironmentVariables = options.EnvironmentVariables
+                PermissionDefaults = options.PermissionDefaults
+                ToolSelection = options.ToolSelection
+                PackageReference = options.PackageReference
+                Enabled = options.Enabled
+                Schedule = options.Schedule
+                RowVersion = 0UL
+                CreatedAt = now
+                UpdatedAt = now
             }
         )
 
-        this
-
     /// Registers the agent audit sink, replacing the no-op default.
     /// <param name="sink">The sink notified when a managed agent changes.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseAuditSink(sink: IAgentAuditSink) : AgentsBuilder =
+    member _.UseAuditSink(sink: IAgentAuditSink) : unit =
         ArgumentNullException.ThrowIfNull(sink)
         services.Replace(ServiceDescriptor.Singleton<IAgentAuditSink>(sink)) |> ignore
-        this
 
     /// Registers an agent audit sink type for container construction,
     /// replacing the no-op default.
     /// <typeparam name="T">The sink type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseAuditSink<'T when 'T :> IAgentAuditSink>() : AgentsBuilder =
+    member _.UseAuditSink<'T when 'T :> IAgentAuditSink>() : unit =
         services.Replace(ServiceDescriptor(typeof<IAgentAuditSink>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
 // ──────────────────────────────────────────────────────────────────────────
 // Permissions
@@ -424,29 +392,23 @@ type AgentsBuilder internal (services: IServiceCollection) as this =
 /// Configures the permission policy gating tool calls. Without a policy every
 /// tool call runs, whatever the permission settings say.
 [<Sealed>]
-type PermissionsBuilder internal (services: IServiceCollection) as this =
+type PermissionsBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// Registers the permission policy, replacing any previous one.
     /// <param name="policy">The policy deciding what happens to tool calls.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UsePolicy(policy: IPermissionPolicy) : PermissionsBuilder =
+    member _.UsePolicy(policy: IPermissionPolicy) : unit =
         ArgumentNullException.ThrowIfNull(policy)
 
         services.Replace(ServiceDescriptor.Singleton<IPermissionPolicy>(policy))
         |> ignore
 
-        this
-
     /// Registers a permission policy type for container construction,
     /// replacing any previous one.
     /// <typeparam name="T">The policy type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UsePolicy<'T when 'T :> IPermissionPolicy>() : PermissionsBuilder =
+    member _.UsePolicy<'T when 'T :> IPermissionPolicy>() : unit =
         services.Replace(ServiceDescriptor(typeof<IPermissionPolicy>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
 // ──────────────────────────────────────────────────────────────────────────
 // Cluster
@@ -456,7 +418,7 @@ type PermissionsBuilder internal (services: IServiceCollection) as this =
 /// today's singleton self-join, and StaticSeeds joins its seed nodes.
 /// The Kubernetes bootstrap package registers its hook through here.
 [<Sealed>]
-type ClusterBuilder internal (services: IServiceCollection) as this =
+type ClusterBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// The container the builder registers into.
@@ -467,23 +429,17 @@ type ClusterBuilder internal (services: IServiceCollection) as this =
     /// management plus discovery HOCON merged into the node configuration
     /// and starts cluster formation against the running actor system.
     /// <param name="hook">The bootstrap hook forming the cluster through discovery.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseBootstrap(hook: IClusterBootstrap) : ClusterBuilder =
+    member _.UseBootstrap(hook: IClusterBootstrap) : unit =
         ArgumentNullException.ThrowIfNull(hook)
 
         services.Replace(ServiceDescriptor.Singleton<IClusterBootstrap>(hook)) |> ignore
 
-        this
-
     /// Registers a cluster bootstrap hook type for container construction,
     /// replacing any previous one.
     /// <typeparam name="T">The hook type to construct per container.</typeparam>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseBootstrap<'T when 'T :> IClusterBootstrap>() : ClusterBuilder =
+    member _.UseBootstrap<'T when 'T :> IClusterBootstrap>() : unit =
         services.Replace(ServiceDescriptor(typeof<IClusterBootstrap>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
-
-        this
 
 // ──────────────────────────────────────────────────────────────────────────
 // Root builder
@@ -496,7 +452,7 @@ type ClusterBuilder internal (services: IServiceCollection) as this =
 /// router wiring for hosts that registered an IChatClient): registration,
 /// options, and startup validation only.
 [<Sealed>]
-type LegateBuilder internal (services: IServiceCollection) as this =
+type LegateBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     let llm = LlmBuilder(services)
@@ -516,21 +472,18 @@ type LegateBuilder internal (services: IServiceCollection) as this =
     /// Do not construct providers, scopes or resources, rerun binding callbacks, or retain request services.
     /// Successful validation proves wiring only, not backend sharing or durability.
     /// <param name="validate">The check; throw a secret-free configuration error on incompatible wiring.</param>
-    /// <returns>This builder.</returns>
-    member _.AddExecutionValidation(validate: Action<IServiceProvider, ClusterMode>) : LegateBuilder =
+    member _.AddExecutionValidation(validate: Action<IServiceProvider, ClusterMode>) : unit =
         ArgumentNullException.ThrowIfNull(validate)
         services.AddSingleton(ExecutionValidation(validate)) |> ignore
-        this
 
     /// Registers one exact tenant/destination singleton with DI-owned lifetime.
     /// Participating hosts must preserve the ID's logical receiver; there is no fallback.
     /// <param name="tenant">The authorized tenant.</param>
     /// <param name="destinationId">An ordinal logical ID.</param>
     /// <param name="factory">Creates a new sink from host-only configuration.</param>
-    /// <returns>This builder.</returns>
     member _.AddCompletionDestination
         (tenant: TenantId, destinationId: string, factory: Func<IServiceProvider, ISessionCompletionSink>)
-        : LegateBuilder =
+        : unit =
         TenantId.Create(tenant.ToString()) |> ignore
         CompletionDestinationRules.Validate destinationId
         ArgumentNullException.ThrowIfNull(factory)
@@ -568,8 +521,6 @@ type LegateBuilder internal (services: IServiceCollection) as this =
                 sink)
         )
         |> ignore
-
-        this
 
     /// Configures the LLM providers the coordinator resolves models through.
     member _.Llm: LlmBuilder = llm
@@ -638,8 +589,7 @@ type LegateBuilder internal (services: IServiceCollection) as this =
     /// (durations and flat-choice enums parse from raw strings, unknown
     /// values fail binding), replacing the defaults section by section.
     /// <param name="section">The <c>Legate</c> configuration section to bind.</param>
-    /// <returns>This builder, for chaining.</returns>
-    member _.UseConfiguration(section: IConfigurationSection) : LegateBuilder =
+    member _.UseConfiguration(section: IConfigurationSection) : unit =
         ArgumentNullException.ThrowIfNull(section)
         let bound = LegateOptionsBinding.bind section
 
@@ -659,6 +609,4 @@ type LegateBuilder internal (services: IServiceCollection) as this =
         )
         |> ignore
 
-        LegateBuilder.BindArtifacts(section, services) |> ignore
-
-        this
+        LegateBuilder.BindArtifacts(section, services)

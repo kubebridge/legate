@@ -28,10 +28,9 @@ module internal S3Registration =
     /// <param name="builder">The Legate builder receiving the stores.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
-    /// <returns>The same builder, for chaining.</returns>
     let useS3
         (builder: LegateBuilder, configuration: IConfiguration, configure: Action<S3StorageOptions> | null)
-        : LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configuration)
 
@@ -97,8 +96,6 @@ module internal S3Registration =
         )
         |> ignore
 
-        builder
-
 /// Extension methods registering the S3 stores on
 /// <see cref="T:Legate.LegateBuilder" /> (<c>builder.UseS3(...)</c>).
 /// Binds the <c>Legate:Storage:S3</c> section (endpoint, region, bucket,
@@ -114,9 +111,8 @@ type S3LegateBuilderExtensions =
     /// stores.
     /// <param name="builder">The Legate builder receiving the stores.</param>
     /// <param name="configuration">The application configuration root holding the storage section.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member UseS3(builder: LegateBuilder, configuration: IConfiguration) : LegateBuilder =
+    static member UseS3(builder: LegateBuilder, configuration: IConfiguration) : unit =
         S3Registration.useS3 (builder, configuration, null)
 
     /// Binds <c>Legate:Storage:S3</c>, adjusts it with the callback, and
@@ -124,10 +120,9 @@ type S3LegateBuilderExtensions =
     /// <param name="builder">The Legate builder receiving the stores.</param>
     /// <param name="configuration">The application configuration root holding the storage section.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder.</returns>
     [<Extension>]
     static member UseS3
         (builder: LegateBuilder, configuration: IConfiguration, configure: Action<S3StorageOptions>)
-        : LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         S3Registration.useS3 (builder, configuration, configure)

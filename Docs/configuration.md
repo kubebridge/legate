@@ -11,10 +11,7 @@ services.AddLegate(legate => legate.UseConfiguration(configuration.GetSection("L
 ```
 
 ```fsharp tab="F#"
-let configure (legate: LegateBuilder) =
-    legate.UseConfiguration(configuration.GetSection "Legate") |> ignore
-
-services.AddLegate(Action<LegateBuilder> configure) |> ignore
+services.AddLegate(fun legate -> legate.UseConfiguration(configuration.GetSection "Legate"))
 ```
 
 ```json title="appsettings.json"
@@ -315,7 +312,7 @@ With `Legate.AspNetCore`, set `Tenant` here too if you register your own instanc
 
 ## Settings without effect
 
-These are accepted in 0.1.3 but change nothing:
+These are accepted in 0.2.0 but change nothing:
 
 - `Legate:Llm:Coordination` and everything in it, `Legate:Llm:DistributedCoordination`
 - `Legate:Llm:Compaction`, `Legate:Sessions:AutoTitleModel`

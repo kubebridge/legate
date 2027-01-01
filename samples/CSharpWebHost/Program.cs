@@ -21,7 +21,6 @@ builder.Services.AddLegate(builder.Configuration, legate =>
         agent.Id = agentId;
         agent.Model = ModelReference.Parse("scripted/echo");
         agent.SystemPrompt = "Answer briefly.";
-        return agent;
     });
     if (!string.IsNullOrWhiteSpace(builder.Configuration["Legate:Storage:Postgres:ConnectionString"]))
     {

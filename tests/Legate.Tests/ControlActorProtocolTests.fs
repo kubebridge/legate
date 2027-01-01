@@ -205,11 +205,10 @@ module ControlActorProtocolTests =
 
             services.AddLegate(
                 Action<LegateBuilder>(fun b ->
-                    b.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                    b.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                    b.Storage.UseSessionStore(proxy) |> ignore)
+                    b.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                    b.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+                    b.Storage.UseSessionStore(proxy))
             )
-            |> ignore
 
             services.AddSingleton<ISessionSettlementStore>(selected) |> ignore
             services.AddSingleton<ISessionEventStore>(journal) |> ignore

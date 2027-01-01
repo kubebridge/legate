@@ -103,11 +103,7 @@ public static class TestHost
         builder.Services.AddLegate(legate =>
         {
             legate.Llm.AddProvider(model);
-            legate.Agents.Add("test", agent =>
-            {
-                agent.Id = Agent;
-                return agent;
-            });
+            legate.Agents.Add("test", agent => agent.Id = Agent);
             legate.Workspace.UseRuntime(new ProcessWorkspaceRuntime(
                 new ProcessWorkspaceRuntimeOptions { Root = Path.Combine(Path.GetTempPath(), "legate-tests") }, null, null));
             configure(legate);
@@ -123,7 +119,6 @@ public static class TestHost
 ```fsharp title="TestHost.fs" tab="F#"
 module TestHost
 
-open System
 open System.IO
 open Legate
 open Legate.Storage.InMemory
@@ -136,21 +131,20 @@ open ScriptedModel
 let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
 let start (model: ScriptedModel) (configure: LegateBuilder -> unit) =
-    let configureTest (legate: LegateBuilder) =
-        legate.Llm.AddProvider model |> ignore
-        legate.Agents.Add("test", fun agent -> { agent with Id = agentId }) |> ignore
-        let root = Path.Combine(Path.GetTempPath(), "legate-tests")
-        let options = ProcessWorkspaceRuntimeOptions(Root = root)
-        legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null)) |> ignore
-        configure legate
-
     task {
         let builder = Host.CreateApplicationBuilder()
         let database = InMemoryDatabase()
         builder.Services.AddSingleton<ISessionStore>(InMemorySessionStore database) |> ignore
         builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore database) |> ignore
         builder.Services.AddSingleton<IChatClient>(model) |> ignore
-        builder.Services.AddLegate(Action<LegateBuilder> configureTest) |> ignore
+
+        builder.Services.AddLegate(fun legate ->
+            legate.Llm.AddProvider model
+            legate.Agents.Add("test", fun agent -> agent.Id <- agentId)
+            let root = Path.Combine(Path.GetTempPath(), "legate-tests")
+            let options = ProcessWorkspaceRuntimeOptions(Root = root)
+            legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
+            configure legate)
 
         let host = builder.Build()
         do! host.StartAsync()
@@ -210,7 +204,7 @@ let ``The model receives the order`` () =
                 ]
             )
 
-        use! host = TestHost.start model (fun legate -> legate.Tools.AddSource(OrderTools()) |> ignore)
+        use! host = TestHost.start model (fun legate -> legate.Tools.AddSource(OrderTools()))
         let client = host.Services.GetRequiredService<SessionClient>()
 
         let! session = client.OpenSessionAsync(TestHost.agentId)
@@ -324,8 +318,8 @@ let ``A refund does not run when refused`` () =
 
         use! host =
             TestHost.start model (fun legate ->
-                legate.Tools.AddSource(OneTool refundOrder) |> ignore
-                legate.Permissions.UsePolicy(AlwaysAsk()) |> ignore)
+                legate.Tools.AddSource(OneTool refundOrder)
+                legate.Permissions.UsePolicy(AlwaysAsk()))
 
         let client = host.Services.GetRequiredService<SessionClient>()
         let! session = client.OpenSessionAsync(TestHost.agentId)

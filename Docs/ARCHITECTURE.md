@@ -134,9 +134,9 @@ static async Task<IHost> StartNodeAsync(
         new Func<IServiceProvider, IServiceProvider>(_ => tenantBProvider));
 
     var builder = Host.CreateApplicationBuilder();
-    LegateServiceCollectionExtensions.AddLegate(builder.Services);
-    builder.Services.AddLegateSessionBinding(descriptorA)
-        .AddLegateSessionBinding(descriptorB);
+    builder.Services.AddLegate();
+    builder.Services.AddLegateSessionBinding(descriptorA);
+    builder.Services.AddLegateSessionBinding(descriptorB);
 
     // The host builds the node from node plus its cluster and routing
     // services. The tenant providers were already built by the host and

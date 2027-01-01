@@ -131,13 +131,12 @@
 .parts li.on::before { background: var(--field-work); }
 
 /* Code */
-.code-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px clamp(40px, 6vw, 112px); align-items: center; }
+.code-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 48px clamp(40px, 6vw, 112px); align-items: center; }
 .code-copy { display: grid; gap: 24px; justify-items: start; }
 .code-copy h2 { margin-bottom: 8px; }
 .code-copy p code { font-size: .88em; color: var(--ink); }
 .shell { width: 100%; font-size: .9375rem; line-height: 1.75; overflow-x: auto; }
 .code-copy .tabs, .lanes-foot .tabs { --inset: 0px; background: none; max-width: 100%; }
-.code-copy .tabs .shell, .lanes-foot .tabs pre { margin-top: 10px; }
 .program { --inset: 28px; background: var(--panel); border-radius: 4px; min-width: 0; }
 .program figcaption { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .program pre { padding: 24px 28px 28px; overflow-x: auto; font-size: clamp(.8125rem, .95vw, .9688rem); line-height: 1.62; }

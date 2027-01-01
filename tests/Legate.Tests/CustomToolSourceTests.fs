@@ -293,7 +293,7 @@ let ``AddCustomTools registers the source in the tool-source chain`` () =
     let store = ScriptedToolStore([], false) :> IAgentCustomToolStore
     let services = ServiceCollection() :> IServiceCollection
     let builder = LegateBuilder(services)
-    builder.Tools.AddCustomTools(store) |> ignore
+    builder.Tools.AddCustomTools(store)
 
     use provider = services.BuildServiceProvider()
     let sources = provider.GetServices<IToolSource>() |> List.ofSeq

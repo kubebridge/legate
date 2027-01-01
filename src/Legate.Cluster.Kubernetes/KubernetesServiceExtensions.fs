@@ -10,9 +10,8 @@ open Microsoft.Extensions.DependencyInjection.Extensions
 open Microsoft.Extensions.Options
 
 // Host entry point for the Kubernetes bootstrap package. The extension
-// methods live on the core Cluster builder so C# hosts chain them after
-// AddLegate (F# hosts open this namespace first): registration, options,
-// and fail-fast validation only. Starting cluster formation stays with
+// methods live on the core Cluster builder: registration, options, and
+// fail-fast validation only. Starting cluster formation stays with
 // the cluster hosted service, which consults the registered hook.
 
 /// Extension methods registering the Kubernetes cluster bootstrap on the
@@ -25,12 +24,10 @@ type ClusterBuilderExtensions =
     /// namespace, 2 required contact points. Fails fast listing the
     /// first invalid knob.
     /// <param name="builder">The Cluster builder to register the bootstrap on.</param>
-    /// <returns>The same builder, for call chaining.</returns>
     [<Extension>]
-    static member UseKubernetes(builder: ClusterBuilder) : ClusterBuilder =
+    static member UseKubernetes(builder: ClusterBuilder) : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ClusterBuilderExtensions.Register(KubernetesOptions(), builder.Services)
-        builder
 
     /// Registers the Kubernetes bootstrap hook shaped by
     /// <paramref name="configure" />: the management endpoint plus the pod
@@ -38,16 +35,14 @@ type ClusterBuilderExtensions =
     /// invalid knob, before the cluster forms.
     /// <param name="builder">The Cluster builder to register the bootstrap on.</param>
     /// <param name="configure">The transform shaping the bootstrap options. Must not be null.</param>
-    /// <returns>The same builder, for call chaining.</returns>
     [<Extension>]
-    static member UseKubernetes(builder: ClusterBuilder, configure: Action<KubernetesOptions>) : ClusterBuilder =
+    static member UseKubernetes(builder: ClusterBuilder, configure: Action<KubernetesOptions>) : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configure)
 
         let options = KubernetesOptions()
         configure.Invoke(options)
         ClusterBuilderExtensions.Register(options, builder.Services)
-        builder
 
     /// Validates the options and registers them plus the bootstrap hook,
     /// replacing any previous bootstrap registration.

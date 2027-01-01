@@ -51,7 +51,7 @@ module PostgresTestDatabase =
             let services = ServiceCollection()
 
             // Defaults: schema legate, no table prefix.
-            AddLegateMigrations services |> ignore
+            services.AddLegateMigrations()
 
             services.ConfigureRunner(fun builder ->
                 builder

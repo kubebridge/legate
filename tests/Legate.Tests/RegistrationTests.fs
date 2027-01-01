@@ -28,7 +28,7 @@ let ``AddGoogle binds the section and registers the provider`` () =
             ]
 
     let services = ServiceCollection() :> IServiceCollection
-    GoogleServiceCollectionExtensions.AddGoogle(services, configuration) |> ignore
+    GoogleServiceCollectionExtensions.AddGoogle(services, configuration)
 
     let provider =
         ServiceProviderServiceExtensions.GetRequiredService<ILlmProvider>(services.BuildServiceProvider())
@@ -50,7 +50,7 @@ let ``AddGoogle reads the conventional section path from configuration`` () =
             ]
 
     let services = ServiceCollection() :> IServiceCollection
-    GoogleServiceCollectionExtensions.AddGoogle(services, configuration) |> ignore
+    GoogleServiceCollectionExtensions.AddGoogle(services, configuration)
 
     let provider =
         ServiceProviderServiceExtensions.GetRequiredService<ILlmProvider>(services.BuildServiceProvider())
@@ -67,7 +67,6 @@ let ``AddGoogle with a missing section registers defaults`` () =
         services,
         configuration.GetSection(GoogleLlmOptions.ConfigurationSectionPath)
     )
-    |> ignore
 
     let provider =
         ServiceProviderServiceExtensions.GetRequiredService<ILlmProvider>(services.BuildServiceProvider())

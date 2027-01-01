@@ -20,10 +20,9 @@ module internal AnthropicRegistration =
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
-    /// <returns>The same builder, for chaining.</returns>
     let addAnthropic
         (builder: Legate.LlmBuilder, configuration: IConfiguration, configure: Action<AnthropicLlmOptions> | null)
-        : Legate.LlmBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configuration)
 
@@ -40,8 +39,7 @@ module internal AnthropicRegistration =
         | violation ->
             raise (InvalidOperationException($"Invalid {AnthropicLlmOptions.ConfigurationSectionPath}: %s{violation}"))
 
-        builder.AddProvider(AnthropicProvider(options)) |> ignore
-        builder
+        builder.AddProvider(AnthropicProvider(options))
 
 /// Extension methods registering the native Anthropic provider on
 /// <see cref="T:Legate.LlmBuilder" /> (<c>builder.Llm.AddAnthropic(...)</c>).
@@ -60,9 +58,8 @@ type AnthropicLlmBuilderExtensions =
     /// SDK with thinking blocks surfaced as reasoning content.
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member AddAnthropic(builder: Legate.LlmBuilder, configuration: IConfiguration) : Legate.LlmBuilder =
+    static member AddAnthropic(builder: Legate.LlmBuilder, configuration: IConfiguration) : unit =
         AnthropicRegistration.addAnthropic (builder, configuration, null)
 
     /// Registers the native Anthropic provider bound from
@@ -70,10 +67,9 @@ type AnthropicLlmBuilderExtensions =
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member AddAnthropic
         (builder: Legate.LlmBuilder, configuration: IConfiguration, configure: Action<AnthropicLlmOptions>)
-        : Legate.LlmBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         AnthropicRegistration.addAnthropic (builder, configuration, configure)

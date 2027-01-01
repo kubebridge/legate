@@ -43,12 +43,12 @@ legate.Permissions.UsePolicy(new SupportPolicy());
 ```
 
 ```fsharp tab="F#"
-legate.Permissions.UsePolicy(SupportPolicy()) |> ignore
+legate.Permissions.UsePolicy(SupportPolicy())
 ```
 
 `Evaluate` is synchronous and runs before every call, so keep it fast. After a refusal the model is told that the call was denied, and the turn goes on.
 
-In 0.1.3 the policy receives the session, turn and tool name. `PermissionRequest.ArgumentPreview` and `PermissionRequest.ToolSourceId` are always empty, so you cannot decide on the arguments here. Check them inside the tool.
+In 0.2.0 the policy receives the session, turn and tool name. `PermissionRequest.ArgumentPreview` and `PermissionRequest.ToolSourceId` are always empty, so you cannot decide on the arguments here. Check them inside the tool.
 
 ## Use configured rules instead
 
@@ -76,7 +76,7 @@ let options =
         Rules = ResizeArray [ allow "find_*"; allow "tickets_*" ]
     )
 
-legate.Permissions.UsePolicy(RuleBasedPermissionPolicy options) |> ignore
+legate.Permissions.UsePolicy(RuleBasedPermissionPolicy options)
 ```
 
 The first matching rule wins. `*` matches any text and `?` one character. Rules can allow or deny. They cannot ask a person, which needs a policy of your own.

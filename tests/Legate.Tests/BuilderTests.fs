@@ -109,8 +109,7 @@ type StubPermissionPolicy() =
 /// Configures the builder the F# way: a plain fun over LegateBuilder. The
 /// named optional argument pins the fun overload over the Action one.
 let private addLegateFSharp (services: IServiceCollection) (configure: LegateBuilder -> unit) =
-    LegateServiceCollectionExtensions.AddLegate(services, ?configure = Some configure)
-    |> ignore
+    LegateServiceCollectionExtensions.AddLegate(services, configure)
 
 /// Runs every registered hosted service start hook, the way a host start
 /// runs startup validation and options validation.
@@ -130,11 +129,11 @@ let private buildSection (pairs: (string * string) seq) : IConfigurationSection 
 
 /// Registers the three required registrations through the sub-builders.
 let private registerRequired (builder: LegateBuilder) : unit =
-    builder.Llm.AddProvider(StubLlmProvider()) |> ignore
+    builder.Llm.AddProvider(StubLlmProvider())
 
     let database = InMemoryDatabase()
 
-    builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+    builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
     builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore
@@ -144,7 +143,7 @@ let private registerRequired (builder: LegateBuilder) : unit =
     )
     |> ignore
 
-    builder.Workspace.UseRuntime(StubWorkspaceRuntime()) |> ignore
+    builder.Workspace.UseRuntime(StubWorkspaceRuntime())
 
 // ──────────────────────────────────────────────────────────────────────────
 // Defaults
@@ -246,16 +245,16 @@ let ``Host registrations through the sub-builders win over the defaults`` () =
     let services = ServiceCollection()
 
     addLegateFSharp services (fun builder ->
-        builder.Policies.UseAdmissionPolicy(admission) |> ignore
-        builder.Policies.UseUsageObserver(observer) |> ignore
-        builder.Policies.UseModelPolicy(model) |> ignore
-        builder.Storage.UseQuota(quota) |> ignore
-        builder.Storage.UseSessionStore(store) |> ignore
-        builder.Agents.UseAuditSink(sink) |> ignore
-        builder.Tools.AddSource(source) |> ignore
-        builder.Permissions.UsePolicy(policy) |> ignore
-        builder.Workspace.UseRuntime(runtime) |> ignore
-        builder.Llm.AddProvider(llm) |> ignore)
+        builder.Policies.UseAdmissionPolicy(admission)
+        builder.Policies.UseUsageObserver(observer)
+        builder.Policies.UseModelPolicy(model)
+        builder.Storage.UseQuota(quota)
+        builder.Storage.UseSessionStore(store)
+        builder.Agents.UseAuditSink(sink)
+        builder.Tools.AddSource(source)
+        builder.Permissions.UsePolicy(policy)
+        builder.Workspace.UseRuntime(runtime)
+        builder.Llm.AddProvider(llm))
 
     use provider = services.BuildServiceProvider()
 
@@ -290,9 +289,9 @@ let ``Generic overloads construct container types`` () =
     services.AddSingleton<InMemoryDatabase>(InMemoryDatabase()) |> ignore
 
     addLegateFSharp services (fun builder ->
-        builder.Llm.AddProvider<StubLlmProvider>() |> ignore
-        builder.Policies.UseAdmissionPolicy<StubAdmissionPolicy>() |> ignore
-        builder.Storage.UseSessionStore<InMemorySessionStore>() |> ignore)
+        builder.Llm.AddProvider<StubLlmProvider>()
+        builder.Policies.UseAdmissionPolicy<StubAdmissionPolicy>()
+        builder.Storage.UseSessionStore<InMemorySessionStore>())
 
     use provider = services.BuildServiceProvider()
 
@@ -330,7 +329,7 @@ let ``Empty host fails startup with the complete execution diagnostic`` () =
 let ``Partial host fails startup naming only what is missing`` () =
     let services = ServiceCollection()
 
-    addLegateFSharp services (fun builder -> builder.Llm.AddProvider(StubLlmProvider()) |> ignore)
+    addLegateFSharp services (fun builder -> builder.Llm.AddProvider(StubLlmProvider()))
 
     use provider = services.BuildServiceProvider()
 
@@ -367,7 +366,7 @@ let ``UseConfiguration binds the Legate section with durations and enums`` () =
 
     addLegateFSharp services (fun builder ->
         registerRequired builder
-        builder.UseConfiguration(section) |> ignore)
+        builder.UseConfiguration(section))
 
     use provider = services.BuildServiceProvider()
     let options = provider.GetRequiredService<IOptions<LegateOptions>>().Value
@@ -390,7 +389,7 @@ let ``UseConfiguration rejects unknown values at registration`` () =
     let services = ServiceCollection()
 
     let register () =
-        addLegateFSharp services (fun builder -> builder.UseConfiguration(section) |> ignore)
+        addLegateFSharp services (fun builder -> builder.UseConfiguration(section))
 
     let ex = Assert.Throws<InvalidOperationException>(register)
     ex.Message.Contains("DefaultDelivery") |> should equal true
@@ -408,10 +407,9 @@ let ``C# Action style registers through the same builder`` () =
         services,
         Action<LegateBuilder>(fun builder ->
             registerRequired builder
-            builder.Llm.AddProvider(llm) |> ignore
-            builder.UseConfiguration(section) |> ignore)
+            builder.Llm.AddProvider(llm)
+            builder.UseConfiguration(section))
     )
-    |> ignore
 
     use provider = services.BuildServiceProvider()
     provider.GetService<ILlmProvider>() |> should equal llm
@@ -437,7 +435,7 @@ let ``Cluster UseBootstrap registers the hook instance`` () =
     let hook = StubClusterBootstrap()
     let services = ServiceCollection()
 
-    addLegateFSharp services (fun builder -> builder.Cluster.UseBootstrap(hook :> IClusterBootstrap) |> ignore)
+    addLegateFSharp services (fun builder -> builder.Cluster.UseBootstrap(hook :> IClusterBootstrap))
 
     use provider = services.BuildServiceProvider()
     provider.GetService<IClusterBootstrap>() |> should equal hook
@@ -454,7 +452,7 @@ let ``Cluster UseBootstrap registers the hook instance`` () =
 let ``Cluster UseBootstrap generic registers the hook type`` () =
     let services = ServiceCollection()
 
-    addLegateFSharp services (fun builder -> builder.Cluster.UseBootstrap<StubClusterBootstrap>() |> ignore)
+    addLegateFSharp services (fun builder -> builder.Cluster.UseBootstrap<StubClusterBootstrap>())
 
     use provider = services.BuildServiceProvider()
 
@@ -466,8 +464,7 @@ let ``Cluster UseKubernetes registers the bootstrap hook with shaped options`` (
     let services = ServiceCollection()
 
     addLegateFSharp services (fun builder ->
-        builder.Cluster.UseKubernetes(Action<KubernetesOptions>(fun options -> options.RequiredContactPoints <- 3))
-        |> ignore)
+        builder.Cluster.UseKubernetes(Action<KubernetesOptions>(fun options -> options.RequiredContactPoints <- 3)))
 
     use provider = services.BuildServiceProvider()
 
@@ -483,8 +480,7 @@ let ``Cluster UseKubernetes fails fast on invalid options`` () =
 
     let register () =
         addLegateFSharp services (fun builder ->
-            builder.Cluster.UseKubernetes(Action<KubernetesOptions>(fun options -> options.ManagementPort <- 0))
-            |> ignore)
+            builder.Cluster.UseKubernetes(Action<KubernetesOptions>(fun options -> options.ManagementPort <- 0)))
 
     let ex = Assert.Throws<InvalidOperationException>(register)
     ex.Message.Contains("ManagementPort") |> should equal true
@@ -526,14 +522,12 @@ let ``AddCompletionDestination resolves exact tenant destinations with no fallba
             "webhook",
             Func<IServiceProvider, ISessionCompletionSink>(fun _ -> sinkA)
         )
-        |> ignore
 
         builder.AddCompletionDestination(
             tenantB,
             "webhook",
             Func<IServiceProvider, ISessionCompletionSink>(fun _ -> sinkB)
-        )
-        |> ignore)
+        ))
 
     use provider = services.BuildServiceProvider()
     let routes = provider.GetRequiredService<CompletionDestinations>()
@@ -574,8 +568,7 @@ let ``AddCompletionDestination rejects invalid duplicate and null registrations`
                     tenant,
                     invalid,
                     Func<IServiceProvider, ISessionCompletionSink>(fun _ -> StubCompletionSink())
-                )
-                |> ignore)
+                ))
 
         let refused = Assert.Throws<CompletionRoutingException>(register)
         Assert.Equal(CompletionRoutingReason.Invalid, refused.Reason)
@@ -588,15 +581,13 @@ let ``AddCompletionDestination rejects invalid duplicate and null registrations`
             "webhook",
             Func<IServiceProvider, ISessionCompletionSink>(fun _ -> StubCompletionSink())
         )
-        |> ignore
 
         (fun () ->
             builder.AddCompletionDestination(
                 tenant,
                 "webhook",
                 Func<IServiceProvider, ISessionCompletionSink>(fun _ -> StubCompletionSink())
-            )
-            |> ignore)
+            ))
         |> should throw typeof<ArgumentException>)
 
     let missingFactory = ServiceCollection()
@@ -607,8 +598,7 @@ let ``AddCompletionDestination rejects invalid duplicate and null registrations`
                 tenant,
                 "webhook",
                 Unchecked.defaultof<Func<IServiceProvider, ISessionCompletionSink>>
-            )
-            |> ignore))
+            )))
     |> should throw typeof<ArgumentNullException>
 
 [<Fact>]
@@ -622,14 +612,12 @@ let ``Throwing and null factories read as unavailable routing`` () =
             "throwing",
             Func<IServiceProvider, ISessionCompletionSink>(fun _ -> failwith "boom")
         )
-        |> ignore
 
         builder.AddCompletionDestination(
             tenant,
             "nulling",
             Func<IServiceProvider, ISessionCompletionSink>(fun _ -> Unchecked.defaultof<ISessionCompletionSink>)
-        )
-        |> ignore)
+        ))
 
     use provider = services.BuildServiceProvider()
     let routes = provider.GetRequiredService<CompletionDestinations>()
@@ -652,8 +640,7 @@ let ``DI disposes factory sinks once`` () =
             tenant,
             "webhook",
             Func<IServiceProvider, ISessionCompletionSink>(fun _ -> sink :> ISessionCompletionSink)
-        )
-        |> ignore)
+        ))
 
     let provider = services.BuildServiceProvider()
     let routes = provider.GetRequiredService<CompletionDestinations>()

@@ -170,7 +170,11 @@ Page format, beyond standard GitHub Markdown:
   choices in one block are written `tab="OpenAI, C#"`.
 - Every C# sample has an F# sample beside it, and the `Docs` target fails without
   one. Write the F# against the API as F# sees it instead of translating the C#.
-  `site/tabs.js` is the switch, shared with the showcase.
+  Keep it short: small functions called from `main`, and `Func<_, _>` for endpoints.
+  Lay it out as Fantomas would: `task {` on its own line under the `let`, and each
+  argument on its own line when a multi-line lambda is not the only one.
+  `site/tabs.js` drives the C#/F# switch in the top bar, shared with the showcase, and
+  draws tabs above a block only for other choices. Pages with no C# sample have no switch.
 - `CheckSamples` compiles all of them, showcase included, and reports an error at its
   line in the guide. A sample with a `title` must be a complete file. One without is a
   fragment, which can use the names in `.build/samples/Context.cs` and `Context.fs` and

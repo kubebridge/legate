@@ -32,10 +32,9 @@ module internal PostgresRegistration =
     /// <param name="builder">The Legate builder receiving the stores.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
-    /// <returns>The same builder, for chaining.</returns>
     let usePostgres
         (builder: LegateBuilder, configuration: IConfiguration, configure: Action<PostgresOptions> | null)
-        : LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configuration)
 
@@ -155,14 +154,9 @@ module internal PostgresRegistration =
         // ensure on first use. The stores themselves migrate lazily, so
         // directly constructed stores honour RunMigrations too.
         if probe.RunMigrations then
-            LegateMigrationsServiceCollectionExtensions.AddLegateMigrations(
-                services,
-                ?configure =
-                    Some(fun (migration: MigrationOptions) ->
-                        migration.Schema <- probe.Schema
-                        migration.TablePrefix <- probe.TablePrefix)
-            )
-            |> ignore
+            services.AddLegateMigrations(fun migration ->
+                migration.Schema <- probe.Schema
+                migration.TablePrefix <- probe.TablePrefix)
 
             services.ConfigureRunner(fun runner ->
                 runner
@@ -172,8 +166,6 @@ module internal PostgresRegistration =
                     .For.Migrations()
                 |> ignore)
             |> ignore
-
-        builder
 
 /// Extension methods registering the PostgreSQL stores on
 /// <see cref="T:Legate.LegateBuilder" /> (<c>builder.UsePostgres(...)</c>).
@@ -188,9 +180,8 @@ type PostgresLegateBuilderExtensions =
     /// stores.
     /// <param name="builder">The Legate builder receiving the stores.</param>
     /// <param name="configuration">The application configuration root holding the storage section.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member UsePostgres(builder: LegateBuilder, configuration: IConfiguration) : LegateBuilder =
+    static member UsePostgres(builder: LegateBuilder, configuration: IConfiguration) : unit =
         PostgresRegistration.usePostgres (builder, configuration, null)
 
     /// Binds <c>Legate:Storage:Postgres</c>, adjusts it with the callback,
@@ -198,10 +189,9 @@ type PostgresLegateBuilderExtensions =
     /// <param name="builder">The Legate builder receiving the stores.</param>
     /// <param name="configuration">The application configuration root holding the storage section.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member UsePostgres
         (builder: LegateBuilder, configuration: IConfiguration, configure: Action<PostgresOptions>)
-        : LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         PostgresRegistration.usePostgres (builder, configuration, configure)

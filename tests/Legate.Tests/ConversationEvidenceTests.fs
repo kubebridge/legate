@@ -506,16 +506,14 @@ let private createServices
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
 
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
 
-                builder.Tools.AddSource(tools) |> ignore)
+            builder.Tools.AddSource(tools))
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore

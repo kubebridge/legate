@@ -50,17 +50,16 @@ let private resolve (service: LocalActorSystemService) (sessionId: string) =
 
 /// Configures the builder the F# way, mirroring BuilderTests.
 let private addLegateFSharp (services: IServiceCollection) (configure: LegateBuilder -> unit) =
-    LegateServiceCollectionExtensions.AddLegate(services, ?configure = Some configure)
-    |> ignore
+    LegateServiceCollectionExtensions.AddLegate(services, configure)
 
 /// Registers the three required registrations through the sub-builders,
 /// reusing the BuilderTests stubs.
 let private registerRequired (builder: LegateBuilder) : unit =
-    builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
+    builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
 
     let database = InMemoryDatabase()
 
-    builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+    builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
     builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore
@@ -70,7 +69,7 @@ let private registerRequired (builder: LegateBuilder) : unit =
     )
     |> ignore
 
-    builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
+    builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
 
 /// Builds the Legate configuration section from in-memory pairs.
 let private buildSection (pairs: (string * string) seq) : IConfigurationSection =
@@ -244,7 +243,7 @@ let ``StaticSeeds mode skips the local system through AddLegate`` () =
 
     addLegateFSharp services (fun builder ->
         registerRequired builder
-        builder.UseConfiguration(section) |> ignore)
+        builder.UseConfiguration(section))
 
     use provider = services.BuildServiceProvider()
 

@@ -28,6 +28,7 @@
     <a href="build.html" aria-current="page">Build</a>
     <a href="https://legate.kubebridge.com/docs/">Docs</a>
   </nav>
+  <div class="language" role="group" aria-label="Language of the samples"><button type="button" aria-pressed="true">C#</button><button type="button" aria-pressed="false">F#</button></div>
   <button class="theme-btn" type="button" aria-label="Switch color theme"></button>
   <a class="top-github" href="https://github.com/kubebridge/legate">GitHub</a>
   <details class="menu">
@@ -69,14 +70,13 @@
     <summary>Before you begin: packages, credentials, and imports</summary>
     <div class="split">
       <div class="prose"><p>Use the .NET 10 Web SDK with <code>Legate.AspNetCore</code> and <code>Legate.Llm.OpenAI</code>. Set <code>Legate__Llm__Providers__openai__ApiKey</code> through your deployment's secret configuration.</p>
-      <p>The snippets use these namespaces. C# also gets the Web SDK's implicit imports. In F#, open <code>Legate</code> after the ASP.NET Core namespaces, which have their own <code>SessionOptions</code>, and put the steps below in <code>main</code>. For a key-free scripted version, run <a href="#samples">CSharpWebHost</a>.</p></div>
+      <p>The snippets use these namespaces. C# also gets the Web SDK's implicit imports. In F#, open <code>Legate</code> after the ASP.NET Core namespaces, which have their own <code>SessionOptions</code>. Functions go above <code>main</code>, and the lines marked with a comment go inside it. For a key-free scripted version, run <a href="#samples">CSharpWebHost</a>.</p></div>
 <div class="tabs">
 <div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-label="Namespace imports"><code data-snippet="imports"><span class="k">using</span> Legate;
 <span class="k">using</span> Legate.AspNetCore;
 <span class="k">using</span> Legate.Llm.OpenAI;
 <span class="k">using</span> SessionOptions = Legate.SessionOptions;</code></pre></div>
 <div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-label="Namespace imports"><code data-snippet-fs="imports"><span class="k">open</span> System
-<span class="k">open</span> System.Threading.Tasks
 <span class="k">open</span> Microsoft.AspNetCore.Builder
 <span class="k">open</span> Microsoft.AspNetCore.Http
 <span class="k">open</span> Legate
@@ -103,28 +103,23 @@ builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate 
     {
         agent.Id = agentId;
         agent.Model = ModelReference.<span class="f">Parse</span>(<span class="s">"openai/gpt-4o-mini"</span>);
-        <span class="k">return</span> agent;
     });
 });</code></pre></div>
-<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet-fs="register"><span class="k">let</span> builder = WebApplication.<span class="f">CreateBuilder</span>(args)
-<span class="k">let</span> agentId = AgentId.<span class="f">Parse</span> <span class="s">"01ARZ3NDEKTSV4RRFFQ69G5FAV"</span>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet-fs="agent"><span class="k">let</span> agentId = AgentId.<span class="f">Parse</span> <span class="s">"01ARZ3NDEKTSV4RRFFQ69G5FAV"</span>
+
+<span class="k">let</span> assistant (agent: AgentOptions) =
+    agent.Id &lt;- agentId
+    agent.Model &lt;- ModelReference.<span class="f">Parse</span> <span class="s">"openai/gpt-4o-mini"</span></code>
+
+<span class="c">// In main:</span>
+<code data-snippet-fs="register"><span class="k">let</span> builder = WebApplication.<span class="f">CreateBuilder</span>(args)
 
 builder.Services.<span class="f">AddLegate</span>(
     builder.Configuration,
     <span class="k">fun</span> legate -&gt;
-        legate.Llm.<span class="f">AddOpenAI</span>(builder.Configuration) |&gt; ignore
-
-        legate.Agents.<span class="f">Add</span>(
-            <span class="s">"assistant"</span>,
-            <span class="k">fun</span> agent -&gt;
-                { agent <span class="k">with</span>
-                    Id = agentId
-                    Model = ModelReference.<span class="f">Parse</span> <span class="s">"openai/gpt-4o-mini"</span>
-                }
-        )
-        |&gt; ignore
-)
-|&gt; ignore</code></pre></div>
+        legate.Llm.<span class="f">AddOpenAI</span>(builder.Configuration)
+        legate.Agents.<span class="f">Add</span>(<span class="s">"assistant"</span>, assistant)
+)</code></pre></div>
 </div>
     </div>
   </div>
@@ -140,7 +135,7 @@ builder.Services.<span class="f">AddLegate</span>(
 <div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="wire-services"><code data-snippet="pipeline"><span class="k">var</span> app = builder.<span class="f">Build</span>();
 app.<span class="f">UseLegate</span>();</code></pre></div>
 <div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="wire-services"><code data-snippet-fs="pipeline"><span class="k">let</span> app = builder.<span class="f">Build</span>()
-app.<span class="f">UseLegate</span>() |&gt; ignore</code></pre></div>
+app.<span class="f">UseLegate</span>()</code></pre></div>
 </div>
     </div>
   </div>
@@ -160,17 +155,15 @@ app.<span class="f">UseLegate</span>() |&gt; ignore</code></pre></div>
         session.Id, <span class="s">"Hello, Legate!"</span>);
     <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText);
 });</code></pre></div>
-<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet-fs="handler">app.<span class="f">MapPost</span>(
-    <span class="s">"/ask"</span>,
-    Func&lt;SessionClient, Task&lt;IResult&gt;&gt;(<span class="k">fun</span> client -&gt;
-        <span class="k">task</span> {
-            <span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId)
-            <span class="k">let</span>! result =
-                client.<span class="f">PromptAndWaitAsync</span>(session.Id, <span class="s">"Hello, Legate!"</span>)
-            <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText)
-        })
-)
-|&gt; ignore</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet-fs="ask"><span class="k">let</span> ask (client: SessionClient) =
+    <span class="k">task</span> {
+        <span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId)
+        <span class="k">let</span>! result = client.<span class="f">PromptAndWaitAsync</span>(session.Id, <span class="s">"Hello, Legate!"</span>)
+        <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText)
+    }</code>
+
+<span class="c">// In main:</span>
+<code data-snippet-fs="handler">app.<span class="f">MapPost</span>(<span class="s">"/ask"</span>, Func&lt;_, _&gt; ask) |&gt; ignore</code></pre></div>
 </div>
 <div class="tabs">
 <div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-label="Run the application"><code data-snippet="run"><span class="k">await</span> app.<span class="f">RunAsync</span>();</code></pre></div>

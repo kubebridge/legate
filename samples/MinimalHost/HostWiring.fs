@@ -4,6 +4,7 @@ module MinimalHost.HostWiring
 open System
 open Giraffe
 open Legate
+open Legate.Llm
 open Legate.Cluster
 open Legate.Coordination
 open Legate.Llm.OpenAI
@@ -176,58 +177,48 @@ let buildServices (services: IServiceCollection) (configuration: IConfiguration)
     let usePostgres = hasPostgres configuration
     let useRedis = hasRedis configuration
 
-    LegateServiceCollectionExtensions.AddLegate(
-        services,
-        Action<LegateBuilder>(fun builder ->
-            builder.UseConfiguration(configuration.GetSection("Legate")) |> ignore
+    services.AddLegate(fun builder ->
+        builder.UseConfiguration(configuration.GetSection("Legate"))
 
-            builder.Cluster.UseKubernetes(Action<KubernetesOptions>(fun options -> options.RequiredContactPoints <- 3))
-            |> ignore
+        builder.Cluster.UseKubernetes(fun options -> options.RequiredContactPoints <- 3)
 
-            builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+        builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
-            let workspaceOptions = ProcessWorkspaceRuntimeOptions()
-            workspaceOptions.Root <- Environment.CurrentDirectory
+        let workspaceOptions = ProcessWorkspaceRuntimeOptions()
+        workspaceOptions.Root <- Environment.CurrentDirectory
 
-            builder.Workspace.UseRuntime(ProcessWorkspaceRuntime(workspaceOptions, null, null))
-            |> ignore
+        builder.Workspace.UseRuntime(ProcessWorkspaceRuntime(workspaceOptions, null, null))
 
-            if usePostgres then
-                builder.UsePostgres(configuration) |> ignore
+        if usePostgres then
+            builder.UsePostgres(configuration)
 
-            if useRedis then
-                builder.UseRedisCoordination(configuration) |> ignore
+        if useRedis then
+            builder.UseRedisCoordination(configuration)
 
-            if hasKey "ANTHROPIC_API_KEY" then
-                builder.Llm.AddAnthropicCompatible(configuration) |> ignore
+        if hasKey "ANTHROPIC_API_KEY" then
+            builder.Llm.AddAnthropicCompatible(configuration)
 
-            if hasKey "OPENAI_API_KEY" then
-                builder.Llm.AddOpenAI(configuration) |> ignore
+        if hasKey "OPENAI_API_KEY" then
+            builder.Llm.AddOpenAI(configuration)
 
-            if hasKey "GOOGLE_API_KEY" then
-                Legate.Llm.GoogleServiceCollectionExtensions.AddGoogle(builder.Services, configuration)
-                |> ignore
+        if hasKey "GOOGLE_API_KEY" then
+            builder.Services.AddGoogle(configuration)
 
-            // The crash-resume smoke agent: a code-defined entry with the
-            // stable id above, the scripted model (the echo transport serves
-            // every call, holding the reply past the kill via
-            // LEGATE_MINIMALHOST_REPLY_DELAY_MS), and an empty tool
-            // selection. The harness registers no tool sources, so empty
-            // means no tools and no side-effect surface to dedup.
-            builder.Agents.Add(
-                "smoke",
-                Func<Agent, Agent>(fun template ->
-                    { template with
-                        Id = smokeAgentId ()
-                        Description = "Stable smoke agent for the cluster-compose crash-resume harness."
-                        Model = ModelReference.Parse("scripted/scripted")
-                        SystemPrompt = "You are the cluster-compose crash-resume smoke agent. Answer briefly."
-                        ToolSelection = ToolSelection()
-                    })
-            )
-            |> ignore)
-    )
-    |> ignore
+        // The crash-resume smoke agent: a code-defined entry with the
+        // stable id above, the scripted model (the echo transport serves
+        // every call, holding the reply past the kill via
+        // LEGATE_MINIMALHOST_REPLY_DELAY_MS), and an empty tool
+        // selection. The harness registers no tool sources, so empty
+        // means no tools and no side-effect surface to dedup.
+        builder.Agents.Add(
+            "smoke",
+            fun agent ->
+                agent.Id <- smokeAgentId ()
+                agent.Description <- "Stable smoke agent for the cluster-compose crash-resume harness."
+                agent.Model <- ModelReference.Parse("scripted/scripted")
+                agent.SystemPrompt <- "You are the cluster-compose crash-resume smoke agent. Answer briefly."
+                agent.ToolSelection <- ToolSelection()
+        ))
 
     // Smoke-scoped claim lease: a host-owned SessionClientOptions wins
     // over the facade TryAdd default (plain Add appends and resolves

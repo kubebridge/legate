@@ -30,11 +30,10 @@ let private addLegateWithMcp
     =
     let registration (builder: LegateBuilder) : unit =
         match configure with
-        | null -> builder.AddMcp(configuration) |> ignore
-        | callback -> builder.AddMcp(configuration, callback) |> ignore
+        | null -> builder.AddMcp(configuration)
+        | callback -> builder.AddMcp(configuration, callback)
 
-    LegateServiceCollectionExtensions.AddLegate(services, ?configure = Some registration)
-    |> ignore
+    LegateServiceCollectionExtensions.AddLegate(services, registration)
 
 [<Fact>]
 let ``AddMcp binds Legate Tools Mcp and registers the source`` () =

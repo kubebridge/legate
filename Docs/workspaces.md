@@ -4,7 +4,7 @@ A workspace is a folder, and optionally a container, where an agent's file and s
 
 ## You must connect it yourself
 
-Legate requires a workspace runtime at start-up, but in 0.1.3 it never uses it for you. No file or shell tools are added to a session automatically. If your agent does not touch files, register the process runtime as in the [Quickstart](quickstart.md) and ignore the rest of this page.
+Legate requires a workspace runtime at start-up, but in 0.2.0 it never uses it for you. No file or shell tools are added to a session automatically. If your agent does not touch files, register the process runtime as in the [Quickstart](quickstart.md) and ignore the rest of this page.
 
 ## Choose a runtime
 
@@ -167,9 +167,9 @@ legate.Permissions.UsePolicy(new AskForWritesAndExecPermissionPolicy());
 open Legate.Workspace.Process
 
 let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
-legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null)) |> ignore
-legate.Tools.AddSource<WorkspaceTools>() |> ignore
-legate.Permissions.UsePolicy(AskForWritesAndExecPermissionPolicy()) |> ignore
+legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
+legate.Tools.AddSource<WorkspaceTools>()
+legate.Permissions.UsePolicy(AskForWritesAndExecPermissionPolicy())
 ```
 
 This example keeps every workspace open until the application stops. In a long-running service, dispose of a workspace when its session is finished.
@@ -221,7 +221,7 @@ legate.Workspace.UseRuntime(new HostDirectoryWorkspaceRuntime(
 open Legate.Workspace.HostDirectory
 
 let options = HostDirectoryWorkspaceRuntimeOptions(Root = Directory.GetCurrentDirectory())
-legate.Workspace.UseRuntime(HostDirectoryWorkspaceRuntime(options, null, null)) |> ignore
+legate.Workspace.UseRuntime(HostDirectoryWorkspaceRuntime(options, null, null))
 ```
 
 All sessions share this folder and can overwrite each other's changes.
@@ -241,7 +241,7 @@ legate.UseDocker(builder.Configuration);
 ```fsharp tab="F#"
 open Legate.Workspace.Docker
 
-legate.UseDocker(builder.Configuration) |> ignore
+legate.UseDocker(builder.Configuration)
 ```
 
 ```json title="appsettings.json"

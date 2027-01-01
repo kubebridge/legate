@@ -704,7 +704,7 @@ let ``Service resolves from DI with the unlimited quota by default`` () =
     services.AddSingleton<IBlobStore>(InMemoryBlobStore(InMemoryDatabase()) :> IBlobStore)
     |> ignore
 
-    LegateServiceCollectionExtensions.AddLegate(services) |> ignore
+    LegateServiceCollectionExtensions.AddLegate(services)
     use provider = services.BuildServiceProvider()
 
     provider.GetRequiredService<ISessionArtifactService>() |> ignore
@@ -732,7 +732,6 @@ let ``UseConfiguration binds Legate Artifacts`` () =
     let services = ServiceCollection()
 
     LegateBuilder(services).UseConfiguration(configuration.GetSection("Legate"))
-    |> ignore
 
     use provider = services.BuildServiceProvider()
     let bound = provider.GetRequiredService<IOptions<ArtifactOptions>>().Value
@@ -752,9 +751,7 @@ let ``UseConfiguration rejects an invalid Artifacts section`` () =
 
     let services = ServiceCollection()
 
-    (fun () ->
-        LegateBuilder(services).UseConfiguration(configuration.GetSection("Legate"))
-        |> ignore)
+    (fun () -> LegateBuilder(services).UseConfiguration(configuration.GetSection("Legate")))
     |> should throw typeof<InvalidOperationException>
 
 // ──────────────────────────────────────────────────────────────────────────

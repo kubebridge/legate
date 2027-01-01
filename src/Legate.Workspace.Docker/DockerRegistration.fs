@@ -27,10 +27,9 @@ module internal DockerRegistration =
     /// <param name="builder">The Legate builder receiving the runtime.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
-    /// <returns>The same builder, for chaining.</returns>
     let useDocker
         (builder: LegateBuilder, configuration: IConfiguration, configure: Action<DockerWorkspaceOptions> | null)
-        : LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configuration)
 
@@ -80,8 +79,6 @@ module internal DockerRegistration =
         )
         |> ignore
 
-        builder
-
 /// Extension methods registering the Docker workspace runtime on
 /// <see cref="T:Legate.LegateBuilder" /> (<c>builder.UseDocker(...)</c>).
 /// Binds the <c>Legate:Workspace:Docker</c> section (host root, image,
@@ -95,9 +92,8 @@ type DockerLegateBuilderExtensions =
     /// workspace runtime.
     /// <param name="builder">The Legate builder receiving the runtime.</param>
     /// <param name="configuration">The application configuration root holding the workspace section.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member UseDocker(builder: LegateBuilder, configuration: IConfiguration) : LegateBuilder =
+    static member UseDocker(builder: LegateBuilder, configuration: IConfiguration) : unit =
         DockerRegistration.useDocker (builder, configuration, null)
 
     /// Binds <c>Legate:Workspace:Docker</c>, adjusts it with the callback,
@@ -105,10 +101,9 @@ type DockerLegateBuilderExtensions =
     /// <param name="builder">The Legate builder receiving the runtime.</param>
     /// <param name="configuration">The application configuration root holding the workspace section.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder.</returns>
     [<Extension>]
     static member UseDocker
         (builder: LegateBuilder, configuration: IConfiguration, configure: Action<DockerWorkspaceOptions>)
-        : LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         DockerRegistration.useDocker (builder, configuration, configure)

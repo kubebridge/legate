@@ -281,14 +281,9 @@ type SqliteDatabase
         try
             let services = ServiceCollection()
 
-            LegateMigrationsServiceCollectionExtensions.AddLegateMigrations(
-                services,
-                ?configure =
-                    Some(fun (options: MigrationOptions) ->
-                        options.Schema <- ""
-                        options.TablePrefix <- prefix)
-            )
-            |> ignore
+            services.AddLegateMigrations(fun options ->
+                options.Schema <- ""
+                options.TablePrefix <- prefix)
 
             services.ConfigureRunner(fun builder ->
                 builder

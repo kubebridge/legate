@@ -28,9 +28,8 @@ module internal RedisCoordinationRegistration =
     /// <param name="builder">The Legate builder receiving the client.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
-    /// <returns>The same builder, for chaining.</returns>
     let useRedisCoordination
-        (builder: LegateBuilder, configuration: IConfiguration, configure: Action<DistributedCoordinationOptions> | null) : LegateBuilder =
+        (builder: LegateBuilder, configuration: IConfiguration, configure: Action<DistributedCoordinationOptions> | null) : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configuration)
 
@@ -85,8 +84,6 @@ module internal RedisCoordinationRegistration =
         )
         |> ignore
 
-        builder
-
 /// Extension methods registering distributed admission on
 /// <see cref="T:Legate.LegateBuilder" /> (<c>builder.UseRedisCoordination(...)</c>).
 /// Binds the <c>Legate:Llm:DistributedCoordination</c> section (mode,
@@ -101,9 +98,8 @@ type RedisLegateBuilderExtensions =
     /// Redis connection and admission client.
     /// <param name="builder">The Legate builder receiving the client.</param>
     /// <param name="configuration">The application configuration root holding the coordination section.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member UseRedisCoordination(builder: LegateBuilder, configuration: IConfiguration) : LegateBuilder =
+    static member UseRedisCoordination(builder: LegateBuilder, configuration: IConfiguration) : unit =
         RedisCoordinationRegistration.useRedisCoordination (builder, configuration, null)
 
     /// Binds <c>Legate:Llm:DistributedCoordination</c>, adjusts it with the
@@ -111,10 +107,9 @@ type RedisLegateBuilderExtensions =
     /// <param name="builder">The Legate builder receiving the client.</param>
     /// <param name="configuration">The application configuration root holding the coordination section.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder.</returns>
     [<Extension>]
     static member UseRedisCoordination
         (builder: LegateBuilder, configuration: IConfiguration, configure: Action<DistributedCoordinationOptions>)
-        : LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         RedisCoordinationRegistration.useRedisCoordination (builder, configuration, configure)

@@ -22,14 +22,13 @@ module internal Registration =
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="preset">The preset defaults to bind over.</param>
     /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
-    /// <returns>The same builder, for chaining.</returns>
     let addPreset
         (
             builder: Legate.LlmBuilder,
             configuration: IConfiguration,
             preset: Presets.Preset,
             configure: Action<OpenAICompatibleProviderOptions> | null
-        ) : Legate.LlmBuilder =
+        ) : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configuration)
 
@@ -48,8 +47,7 @@ module internal Registration =
         | null -> ()
         | violation -> raise (InvalidOperationException($"Invalid Legate:Llm:Providers:{preset.Id}: %s{violation}"))
 
-        builder.AddProvider(OpenAICompatibleProvider(preset.Id, options)) |> ignore
-        builder
+        builder.AddProvider(OpenAICompatibleProvider(preset.Id, options))
 
 /// Extension methods registering the OpenAI-compatible provider presets on
 /// <see cref="T:Legate.LlmBuilder" /> (<c>builder.Llm.AddOpenAI(...)</c>).
@@ -64,9 +62,8 @@ type OpenAILlmBuilderExtensions =
     /// <c>Legate:Llm:Providers:openai</c>.
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member AddOpenAI(builder: Legate.LlmBuilder, configuration: IConfiguration) : Legate.LlmBuilder =
+    static member AddOpenAI(builder: Legate.LlmBuilder, configuration: IConfiguration) : unit =
         Registration.addPreset (builder, configuration, Presets.OpenAI, null)
 
     /// Registers the OpenAI preset bound from
@@ -74,11 +71,10 @@ type OpenAILlmBuilderExtensions =
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member AddOpenAI
         (builder: Legate.LlmBuilder, configuration: IConfiguration, configure: Action<OpenAICompatibleProviderOptions>)
-        : Legate.LlmBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         Registration.addPreset (builder, configuration, Presets.OpenAI, configure)
 
@@ -91,11 +87,8 @@ type OpenAILlmBuilderExtensions =
     /// wins.
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member AddAnthropicCompatible
-        (builder: Legate.LlmBuilder, configuration: IConfiguration)
-        : Legate.LlmBuilder =
+    static member AddAnthropicCompatible(builder: Legate.LlmBuilder, configuration: IConfiguration) : unit =
         Registration.addPreset (builder, configuration, Presets.Anthropic, null)
 
     /// Registers the Anthropic compatible preset bound from
@@ -105,11 +98,10 @@ type OpenAILlmBuilderExtensions =
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member AddAnthropicCompatible
         (builder: Legate.LlmBuilder, configuration: IConfiguration, configure: Action<OpenAICompatibleProviderOptions>)
-        : Legate.LlmBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         Registration.addPreset (builder, configuration, Presets.Anthropic, configure)
 
@@ -119,9 +111,8 @@ type OpenAILlmBuilderExtensions =
     /// <c>AddOpenAICompatible</c> with a loopback base URL instead.
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member AddOllamaCloud(builder: Legate.LlmBuilder, configuration: IConfiguration) : Legate.LlmBuilder =
+    static member AddOllamaCloud(builder: Legate.LlmBuilder, configuration: IConfiguration) : unit =
         Registration.addPreset (builder, configuration, Presets.OllamaCloud, null)
 
     /// Registers the Ollama Cloud preset bound from
@@ -129,11 +120,10 @@ type OpenAILlmBuilderExtensions =
     /// <param name="builder">The LLM builder receiving the provider.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member AddOllamaCloud
         (builder: Legate.LlmBuilder, configuration: IConfiguration, configure: Action<OpenAICompatibleProviderOptions>)
-        : Legate.LlmBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         Registration.addPreset (builder, configuration, Presets.OllamaCloud, configure)
 
@@ -147,11 +137,10 @@ type OpenAILlmBuilderExtensions =
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="providerName">The provider id and configuration key: one segment, no whitespace or slashes.</param>
     /// <param name="baseUrl">The OpenAI-compatible base URL default.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member AddOpenAICompatible
         (builder: Legate.LlmBuilder, configuration: IConfiguration, providerName: string, baseUrl: string)
-        : Legate.LlmBuilder =
+        : unit =
         Registration.addPreset (builder, configuration, Presets.compatible providerName baseUrl, null)
 
     /// Registers a compatible provider under <paramref name="providerName" />
@@ -163,7 +152,6 @@ type OpenAILlmBuilderExtensions =
     /// <param name="providerName">The provider id and configuration key: one segment, no whitespace or slashes.</param>
     /// <param name="baseUrl">The OpenAI-compatible base URL default.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member AddOpenAICompatible
         (
@@ -172,7 +160,7 @@ type OpenAILlmBuilderExtensions =
             providerName: string,
             baseUrl: string,
             configure: Action<OpenAICompatibleProviderOptions>
-        ) : Legate.LlmBuilder =
+        ) : unit =
         ArgumentNullException.ThrowIfNull(configure)
 
         Registration.addPreset (builder, configuration, Presets.compatible providerName baseUrl, configure)

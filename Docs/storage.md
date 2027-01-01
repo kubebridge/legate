@@ -25,7 +25,7 @@ services.UseSqlite("legate.db");
 ```fsharp tab="F#"
 open Legate.Storage.Sqlite
 
-services.UseSqlite "legate.db" |> ignore
+services.UseSqlite "legate.db"
 ```
 
 `UseSqlite` is called on the service collection, not on the Legate builder. With `Legate.AspNetCore`, call it before `AddLegate`. It creates the file and its tables and stores sessions, events, agents and files.
@@ -47,7 +47,7 @@ legate.UsePostgres(builder.Configuration);
 ```fsharp tab="F#"
 open Legate.Storage
 
-legate.UsePostgres(builder.Configuration) |> ignore
+legate.UsePostgres(builder.Configuration)
 ```
 
 ```json title="appsettings.json"
@@ -108,7 +108,7 @@ legate.UseS3(builder.Configuration);
 ```fsharp tab="F#"
 open Legate.Storage
 
-legate.UseS3(builder.Configuration) |> ignore
+legate.UseS3(builder.Configuration)
 ```
 
 ```json title="appsettings.json"

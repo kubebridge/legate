@@ -100,33 +100,27 @@ let private createServices
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
 
-                builder.Tools.AddSource(StaticToolSource(ResizeArray<AITool>(tools) :> IReadOnlyList<AITool>))
-                |> ignore
+            builder.Tools.AddSource(StaticToolSource(ResizeArray<AITool>(tools) :> IReadOnlyList<AITool>))
 
-                builder.Agents.Add(
-                    "smoke",
-                    Func<Agent, Agent>(fun template ->
-                        { template with
-                            Id = smokeAgentId
-                            Description = "Stable marker agent mirroring the compose smoke agent."
-                            Model = ModelReference.Parse("scripted/scripted")
-                            SystemPrompt = "Answer briefly."
-                            ToolSelection = ToolSelection()
-                        })
-                )
-                |> ignore
+            builder.Agents.Add(
+                "smoke",
+                fun agent ->
+                    agent.Id <- smokeAgentId
+                    agent.Description <- "Stable marker agent mirroring the compose smoke agent."
+                    agent.Model <- ModelReference.Parse("scripted/scripted")
+                    agent.SystemPrompt <- "Answer briefly."
+                    agent.ToolSelection <- ToolSelection()
+            )
 
-                match Option.ofObj policy with
-                | Some gate -> builder.Services.AddSingleton<IPermissionPolicy>(gate) |> ignore
-                | None -> ())
+            match Option.ofObj policy with
+            | Some gate -> builder.Services.AddSingleton<IPermissionPolicy>(gate) |> ignore
+            | None -> ())
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore

@@ -77,9 +77,8 @@ module S3RegistrationTests =
 
         LegateServiceCollectionExtensions.AddLegate(
             services,
-            ?configure = Some(fun (builder: LegateBuilder) -> builder.UseS3(configuration) |> ignore)
+            (fun (builder: LegateBuilder) -> builder.UseS3(configuration))
         )
-        |> ignore
 
         use provider = services.BuildServiceProvider()
 
@@ -110,9 +109,8 @@ module S3RegistrationTests =
         Assert.Throws<InvalidOperationException>(fun () ->
             LegateServiceCollectionExtensions.AddLegate(
                 services,
-                ?configure = Some(fun (builder: LegateBuilder) -> builder.UseS3(configuration) |> ignore)
-            )
-            |> ignore)
+                (fun (builder: LegateBuilder) -> builder.UseS3(configuration))
+            ))
         |> ignore
 
     [<Fact>]
@@ -127,15 +125,9 @@ module S3RegistrationTests =
 
         LegateServiceCollectionExtensions.AddLegate(
             services,
-            ?configure =
-                Some(fun (builder: LegateBuilder) ->
-                    builder.UseS3(
-                        configuration,
-                        Action<S3StorageOptions>(fun options -> options.ForcePathStyle <- true)
-                    )
-                    |> ignore)
+            (fun (builder: LegateBuilder) ->
+                builder.UseS3(configuration, Action<S3StorageOptions>(fun options -> options.ForcePathStyle <- true)))
         )
-        |> ignore
 
         use provider = services.BuildServiceProvider()
 

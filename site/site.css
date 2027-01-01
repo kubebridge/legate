@@ -126,7 +126,8 @@ h3 { font-size: 1.1875rem; font-weight: 620; line-height: 1.25; letter-spacing: 
 
 /* Top bar */
 .top {
-  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 28px;
+  --gap: 28px;
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--gap);
   height: 68px; padding: 0 var(--pad); background: var(--bg);
 }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: 1.375rem; font-weight: 680; letter-spacing: -.02em; }
@@ -134,7 +135,12 @@ h3 { font-size: 1.1875rem; font-weight: 620; line-height: 1.25; letter-spacing: 
 .top-links a, .top-github { color: var(--ink-2); text-decoration: none; font-size: 1rem; font-weight: 500; padding: 8px 0; }
 .top-links a:hover, .top-github:hover, .top-links [aria-current] { color: var(--ink); }
 .top-links [aria-current] { text-decoration: underline var(--cobalt) 3px; text-underline-offset: 9px; }
-.theme-btn { width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--ink-2); }
+.language { display: flex; flex: none; padding: 3px; background: var(--tint); border-radius: 8px; }
+.language button { height: 34px; padding: 0 11px; background: none; border: 0; border-radius: 6px; color: var(--ink-3); font-size: .9375rem; font-weight: 600; }
+.language button:hover { color: var(--ink); }
+.language [aria-pressed="true"] { background: var(--blue-soft); color: var(--ink); }
+.theme-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--ink-2); }
+.language + .theme-btn { margin-left: calc(10px - var(--gap)); }
 .theme-btn:hover { background: var(--tint); color: var(--ink); }
 .theme-btn svg { width: 18px; height: 18px; }
 .menu { display: none; }
@@ -190,7 +196,7 @@ h3 { font-size: 1.1875rem; font-weight: 620; line-height: 1.25; letter-spacing: 
 .lanes-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px; margin-top: clamp(40px, 5vw, 72px); }
 .lanes-foot pre { font-size: .9375rem; overflow-x: auto; max-width: 100%; }
 
-/* Code in tabs, see tabs.js. Without scripts every version shows under its name. */
+/* Versions of a sample, see tabs.js. Without scripts every version shows under its name. */
 .tabs { --inset: 24px; background: var(--panel); border-radius: 4px; min-width: 0; }
 .tab-name { padding: 16px var(--inset) 0; font-size: 1rem; font-weight: 600; }
 .tab-row { display: flex; flex-wrap: wrap; gap: 0 48px; padding: 8px var(--inset) 0; }
@@ -198,12 +204,14 @@ h3 { font-size: 1.1875rem; font-weight: 620; line-height: 1.25; letter-spacing: 
 .tab-row button { padding: 8px 0; background: none; border: 0; color: var(--ink-3); font-size: 1rem; font-weight: 600; }
 .tab-row button:hover { color: var(--ink); }
 .tab-row [aria-selected="true"] { color: var(--ink); text-decoration: underline var(--cobalt) 3px; text-underline-offset: 7px; }
-.tab-row ~ .tab .tab-name { display: none; }
+.tabs.ready .tab-name { display: none; }
+@media (scripting: none) { .language { display: none; } }
 
 /* Code colours */
 pre b, pre .k { font-weight: 400; color: var(--blue); }
 pre q, pre .s { quotes: none; color: var(--green); }
 pre em, pre .f { font-style: normal; color: var(--cyan); }
+pre .c { color: var(--ink-3); }
 
 /* Footer */
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; padding: 28px var(--pad); background: var(--tint); font-size: 1rem; color: var(--ink-2); }
@@ -215,14 +223,14 @@ footer a { color: var(--ink); }
 }
 @media (max-width: 960px) {
   .top-links, .top-github { display: none; }
-  .theme-btn { margin-left: auto; }
+  .language, .theme-btn { margin-left: auto; }
   .menu { display: block; }
   .menu summary { list-style: none; cursor: pointer; padding: 10px 0; font-weight: 560; }
   .menu summary::-webkit-details-marker { display: none; }
   .menu nav { position: absolute; left: 0; right: 0; top: 68px; display: grid; padding: 4px var(--pad) 20px; background: var(--bg); border-bottom: 1px solid var(--line); }
   .menu nav a { padding: 12px 0; color: var(--ink); text-decoration: none; font-size: 1.25rem; font-weight: 560; }
   .menu nav [aria-current] { color: var(--blue); }
-  .top { gap: 16px; }
+  .top { --gap: 16px; }
   .part-head { grid-template-columns: minmax(0, 1fr); }
   .lane { grid-template-columns: minmax(0, 1fr); }
   .lane + .lane { margin-top: 48px; }
@@ -238,6 +246,8 @@ footer a { color: var(--ink); }
   .lanes-foot pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 @media (max-width: 380px) {
+  .top { --gap: 8px; }
+  .language button { padding: 0 6px; }
   .sent { font-size: .875rem; padding: 7px 9px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

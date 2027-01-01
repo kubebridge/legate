@@ -16,7 +16,7 @@ open Xunit
 
 let private completeServices (tenant: TenantId) : IServiceCollection * ServiceProvider =
     let services = ServiceCollection()
-    LegateServiceCollectionExtensions.AddLegate(services) |> ignore
+    LegateServiceCollectionExtensions.AddLegate(services)
 
     let database = InMemoryDatabase()
     services.AddSingleton<ISessionStore>(InMemorySessionStore(database)) |> ignore
@@ -73,7 +73,7 @@ let ``failed binding never publishes partial contexts or a client`` () : Task =
         let tenant = TenantId.Create "lifetime-invalid"
 
         let broken = ServiceCollection()
-        LegateServiceCollectionExtensions.AddLegate(broken) |> ignore
+        LegateServiceCollectionExtensions.AddLegate(broken)
         let brokenOptions = SessionClientOptions()
         brokenOptions.Tenant <- tenant
         broken.AddSingleton(brokenOptions) |> ignore
@@ -85,8 +85,8 @@ let ``failed binding never publishes partial contexts or a client`` () : Task =
 
         let node = ServiceCollection()
 
-        LegateServiceCollectionExtensions.AddLegate(node).AddLegateSessionBinding(binding)
-        |> ignore
+        node.AddLegate()
+        node.AddLegateSessionBinding(binding)
 
         use node = node.BuildServiceProvider()
         let contexts = node.GetRequiredService<ISessionHostContexts>()
@@ -112,8 +112,8 @@ let ``a failed descriptor cannot be reused`` () : Task =
 
         let first = ServiceCollection()
 
-        LegateServiceCollectionExtensions.AddLegate(first).AddLegateSessionBinding(binding)
-        |> ignore
+        first.AddLegate()
+        first.AddLegateSessionBinding(binding)
 
         use first = first.BuildServiceProvider()
         let firstContexts = first.GetRequiredService<ISessionHostContexts>()
@@ -121,8 +121,8 @@ let ``a failed descriptor cannot be reused`` () : Task =
 
         let second = ServiceCollection()
 
-        LegateServiceCollectionExtensions.AddLegate(second).AddLegateSessionBinding(binding)
-        |> ignore
+        second.AddLegate()
+        second.AddLegateSessionBinding(binding)
 
         use second = second.BuildServiceProvider()
         let secondContexts = second.GetRequiredService<ISessionHostContexts>()

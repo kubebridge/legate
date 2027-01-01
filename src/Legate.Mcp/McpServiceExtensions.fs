@@ -63,10 +63,9 @@ module internal McpRegistration =
     /// <param name="builder">The Legate builder receiving the source.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
-    /// <returns>The same builder, for chaining.</returns>
     let addMcp
         (builder: Legate.LegateBuilder, configuration: IConfiguration, configure: Action<McpOptions> | null)
-        : Legate.LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configuration)
 
@@ -99,8 +98,6 @@ module internal McpRegistration =
         if not (hasMcpSource builder.Services) then
             registerSource builder.Services
 
-        builder
-
 /// Extension methods registering the MCP tool source on
 /// <see cref="T:Legate.LegateBuilder" /> (<c>builder.AddMcp(...)</c>).
 /// Binds the <c>Legate:Tools:Mcp</c> section (servers plus the
@@ -112,9 +109,8 @@ type McpLegateBuilderExtensions =
     /// Binds <c>Legate:Tools:Mcp</c> and registers the MCP tool source.
     /// <param name="builder">The Legate builder receiving the source.</param>
     /// <param name="configuration">The application configuration root.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member AddMcp(builder: Legate.LegateBuilder, configuration: IConfiguration) : Legate.LegateBuilder =
+    static member AddMcp(builder: Legate.LegateBuilder, configuration: IConfiguration) : unit =
         McpRegistration.addMcp (builder, configuration, null)
 
     /// Binds <c>Legate:Tools:Mcp</c>, adjusts it with the callback, and
@@ -122,11 +118,10 @@ type McpLegateBuilderExtensions =
     /// <param name="builder">The Legate builder receiving the source.</param>
     /// <param name="configuration">The application configuration root.</param>
     /// <param name="configure">Adjusts the bound options before registration.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
     static member AddMcp
         (builder: Legate.LegateBuilder, configuration: IConfiguration, configure: Action<McpOptions>)
-        : Legate.LegateBuilder =
+        : unit =
         ArgumentNullException.ThrowIfNull(configure)
         McpRegistration.addMcp (builder, configuration, configure)
 
@@ -158,9 +153,8 @@ type McpToolsBuilderExtensions =
     /// naming the path or the offending <c>mcpServers</c> key.
     /// <param name="builder">The tools builder receiving the file servers.</param>
     /// <param name="path">The mcp.json file path. Must not be null or empty.</param>
-    /// <returns>The same builder, for chaining.</returns>
     [<Extension>]
-    static member AddMcpServersFromConfig(builder: Legate.ToolsBuilder, path: string) : Legate.ToolsBuilder =
+    static member AddMcpServersFromConfig(builder: Legate.ToolsBuilder, path: string) : unit =
         ArgumentNullException.ThrowIfNull(builder)
 
         if isNull (box path) then
@@ -186,5 +180,3 @@ type McpToolsBuilderExtensions =
 
         if not (McpRegistration.hasMcpSource builder.Services) then
             McpRegistration.registerSource builder.Services
-
-        builder
