@@ -276,6 +276,16 @@ let private sessionIdOf (output: string) : string =
             else
                 parts[1]
 
+/// Runs one prompt and quits, returning the session id. The REPL reads the
+/// next line while a turn still runs and only /quit waits for it, so a test
+/// that needs the finished turn resumes this session in a second run.
+let private runFinishedTurn (dotDll: string) (workdir: string) (dbPath: string) : string =
+    let _, stdout, _ =
+        runDot dotDll [ "--scripted" ] (script [ "hello"; "/quit" ]) workdir dbPath
+
+    check stdout "RESULT Completed"
+    sessionIdOf stdout
+
 [<Fact>]
 let ``Environment isolation removes ambient bindings and preserves explicit overrides`` () =
     let poisonNames =
@@ -1736,13 +1746,14 @@ let ``Export writes JSONL and HTML and refuses escape`` () =
     let workdir, dbPath = freshWorkdir ()
 
     try
+        let session = runFinishedTurn dotDll workdir dbPath
+
         let exit, stdout, stderr =
             runDot
                 dotDll
-                [ "--scripted" ]
+                [ "--scripted"; "--resume"; session ]
                 (script
                     [
-                        "hello"
                         "/export transcript.jsonl"
                         "/export page.html"
                         "/export ../evil.jsonl"
@@ -1860,8 +1871,10 @@ let ``Session reports counts and tokens without prices`` () =
     let workdir, dbPath = freshWorkdir ()
 
     try
+        let session = runFinishedTurn dotDll workdir dbPath
+
         let exit, stdout, stderr =
-            runDot dotDll [ "--scripted" ] (script [ "hello"; "/session"; "/quit" ]) workdir dbPath
+            runDot dotDll [ "--scripted"; "--resume"; session ] (script [ "/session"; "/quit" ]) workdir dbPath
 
         let output = stdout + Environment.NewLine + stderr
 
