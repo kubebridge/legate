@@ -1530,6 +1530,21 @@ let build (root: string) =
         Directory.CreateDirectory(Path.GetDirectoryName target) |> ignore
         File.Copy(file, target)
 
+    // Browsers keep files for hours, so a changed stylesheet, script or search index needs a new address.
+    let fingerprint (text: string) =
+        let hash = Encoding.UTF8.GetBytes text |> Security.Cryptography.SHA256.HashData
+        (Convert.ToHexStringLower hash).Substring(0, 8)
+
+    for page in Directory.GetFiles(output, "*.html") do
+        let html =
+            Regex.Replace(
+                File.ReadAllText page,
+                "(?<=(?:href|src)=\")[\\w-]+\\.(?:css|js)(?=\")",
+                fun file -> $"{file.Value}?v={fingerprint (File.ReadAllText(Path.Combine(site, file.Value)))}"
+            )
+
+        File.WriteAllText(page, html)
+
     let pages = (files |> List.map (fun file -> guides[file])) @ api.Pages()
 
     let search =
@@ -1545,7 +1560,6 @@ let build (root: string) =
         |]
         |> JsonSerializer.Serialize
 
-    // Browsers keep files for hours, so a changed stylesheet, script or search index needs a new address.
     let version =
         [
             "site.css"
@@ -1555,10 +1569,7 @@ let build (root: string) =
             "theme.js"
         ]
         |> List.map (fun name -> File.ReadAllText(Path.Combine(site, name)))
-        |> fun assets -> Encoding.UTF8.GetBytes(String.Join("", search :: assets))
-        |> Security.Cryptography.SHA256.HashData
-        |> Convert.ToHexStringLower
-        |> fun hash -> hash.Substring(0, 8)
+        |> fun assets -> fingerprint (String.Join("", search :: assets))
 
     Directory.CreateDirectory(Path.Combine(docs, "api")) |> ignore
 

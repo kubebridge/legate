@@ -135,12 +135,13 @@ h3 { font-size: 1.1875rem; font-weight: 620; line-height: 1.25; letter-spacing: 
 .top-links a, .top-github { color: var(--ink-2); text-decoration: none; font-size: 1rem; font-weight: 500; padding: 8px 0; }
 .top-links a:hover, .top-github:hover, .top-links [aria-current] { color: var(--ink); }
 .top-links [aria-current] { text-decoration: underline var(--cobalt) 3px; text-underline-offset: 9px; }
-.language { display: flex; flex: none; padding: 3px; background: var(--tint); border-radius: 8px; }
-.language button { height: 34px; padding: 0 11px; background: none; border: 0; border-radius: 6px; color: var(--ink-3); font-size: .9375rem; font-weight: 600; }
+.language { display: flex; flex: none; gap: 2px; }
+.language button { position: relative; isolation: isolate; height: 40px; padding: 0 18px 0 12px; background: none; border: 0; color: var(--ink-3); font-size: .9375rem; font-weight: 600; }
 .language button:hover { color: var(--ink); }
-.language [aria-pressed="true"] { background: var(--blue-soft); color: var(--ink); }
+.language button[aria-pressed="true"] { color: #fff; }
+.language [aria-pressed="true"]::before { content: ""; position: absolute; inset: 4px 0; z-index: -1; background: var(--cobalt); clip-path: var(--tail); }
 .theme-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--ink-2); }
-.language + .theme-btn { margin-left: calc(10px - var(--gap)); }
+.language + .theme-btn { margin-left: calc(4px - var(--gap)); }
 .theme-btn:hover { background: var(--tint); color: var(--ink); }
 .theme-btn svg { width: 18px; height: 18px; }
 .menu { display: none; }
@@ -247,7 +248,8 @@ footer a { color: var(--ink); }
 }
 @media (max-width: 380px) {
   .top { --gap: 8px; }
-  .language button { padding: 0 6px; }
+  .language { gap: 0; }
+  .language button { padding: 0 13px 0 6px; }
   .sent { font-size: .875rem; padding: 7px 9px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
