@@ -114,9 +114,12 @@ builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate 
 <span class="c">// In main:</span>
 <code data-snippet-fs="register"><span class="k">let</span> builder = WebApplication.<span class="f">CreateBuilder</span>(args)
 
-builder.Services.<span class="f">AddLegate</span>(builder.Configuration, <span class="k">fun</span> legate -&gt;
-    legate.Llm.<span class="f">AddOpenAI</span>(builder.Configuration)
-    legate.Agents.<span class="f">Add</span>(<span class="s">"assistant"</span>, assistant))</code></pre></div>
+builder.Services.<span class="f">AddLegate</span>(
+    builder.Configuration,
+    <span class="k">fun</span> legate -&gt;
+        legate.Llm.<span class="f">AddOpenAI</span>(builder.Configuration)
+        legate.Agents.<span class="f">Add</span>(<span class="s">"assistant"</span>, assistant)
+)</code></pre></div>
 </div>
     </div>
   </div>

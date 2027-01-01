@@ -22,7 +22,7 @@ An agent added this way is enabled and belongs to `TenantId.Default`.
 
 ## Give an agent instructions
 
-In 0.1.3, `Agent.SystemPrompt` is not sent to the model when you prompt a session. It is only used for [sub-agents](#let-an-agent-delegate). To give a session instructions, put them in a file:
+In 0.2.0, `Agent.SystemPrompt` is not sent to the model when you prompt a session. It is only used for [sub-agents](#let-an-agent-delegate). To give a session instructions, put them in a file:
 
 ```text title="instructions/support.md"
 You are a support agent for an online shop.
@@ -65,9 +65,12 @@ services.AddSingleton<Func<ModelReference, IChatClient>>(provider => model =>
 ```
 
 ```fsharp tab="F#"
-legate.Agents.Add("researcher", fun agent ->
-    agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAW"
-    agent.Model <- ModelReference.Parse "anthropic/claude-sonnet-5")
+legate.Agents.Add(
+    "researcher",
+    fun agent ->
+        agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAW"
+        agent.Model <- ModelReference.Parse "anthropic/claude-sonnet-5"
+)
 
 let clientFor (provider: IServiceProvider) =
     Func<_, _>(fun (model: ModelReference) ->
@@ -94,10 +97,13 @@ legate.Agents.Add("reviewer", agent =>
 ```
 
 ```fsharp tab="F#"
-legate.Agents.Add("reviewer", fun agent ->
-    agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAX"
-    agent.Description <- "Checks a draft reply for tone and factual errors."
-    agent.SystemPrompt <- "You review customer replies. List problems only.")
+legate.Agents.Add(
+    "reviewer",
+    fun agent ->
+        agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAX"
+        agent.Description <- "Checks a draft reply for tone and factual errors."
+        agent.SystemPrompt <- "You review customer replies. List problems only."
+)
 ```
 
 The sub-agent runs inside the same turn, with its own `SystemPrompt` and a fresh conversation that contains only the task. It sees the same tools as the session, and its answer goes back to the calling agent as a tool result. Its token use counts towards the turn.
@@ -186,4 +192,4 @@ Pass `0` to create an agent. F# records need a value for every field, including 
 
 ## Fields without effect
 
-These `Agent` members are stored but do nothing for an ordinary session in 0.1.3: `SystemPrompt`, `ToolSelection`, `PermissionDefaults`, `EnvironmentVariables` and `PackageReference`. To control tools per agent, check the agent in your [tool source](tools.md#offer-different-tools-to-different-agents).
+These `Agent` members are stored but do nothing for an ordinary session in 0.2.0: `SystemPrompt`, `ToolSelection`, `PermissionDefaults`, `EnvironmentVariables` and `PackageReference`. To control tools per agent, check the agent in your [tool source](tools.md#offer-different-tools-to-different-agents).

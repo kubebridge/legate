@@ -64,7 +64,7 @@ Start the first server, wait until it is ready, then start the others.
 
 ### If the first server does not start
 
-Do not give the first server several seed nodes for its first start. In 0.1.3 a node waits `JoinTimeout` for the other seeds before it starts a cluster, and it also gives up starting after `JoinTimeout`. It then fails with "The cluster start timed out waiting for 1 Up members". A longer timeout does not help.
+Do not give the first server several seed nodes for its first start. In 0.2.0 a node waits `JoinTimeout` for the other seeds before it starts a cluster, and it also gives up starting after `JoinTimeout`. It then fails with "The cluster start timed out waiting for 1 Up members". A longer timeout does not help.
 
 ## Check that a node is ready
 

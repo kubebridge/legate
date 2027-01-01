@@ -4,7 +4,7 @@ A workspace is a folder, and optionally a container, where an agent's file and s
 
 ## You must connect it yourself
 
-Legate requires a workspace runtime at start-up, but in 0.1.3 it never uses it for you. No file or shell tools are added to a session automatically. If your agent does not touch files, register the process runtime as in the [Quickstart](quickstart.md) and ignore the rest of this page.
+Legate requires a workspace runtime at start-up, but in 0.2.0 it never uses it for you. No file or shell tools are added to a session automatically. If your agent does not touch files, register the process runtime as in the [Quickstart](quickstart.md) and ignore the rest of this page.
 
 ## Choose a runtime
 

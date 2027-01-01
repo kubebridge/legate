@@ -1,6 +1,6 @@
 # Known limitations
 
-This page collects what Legate 0.1.3 does not do, or does differently from what its API suggests. Read it before you build something that depends on one of these points.
+This page collects what Legate 0.2.0 does not do, or does differently from what its API suggests. Read it before you build something that depends on one of these points.
 
 ## Can lose work or repeat it
 

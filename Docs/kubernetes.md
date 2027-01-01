@@ -32,10 +32,12 @@ open Legate.Storage
 
 builder.Services.AddHealthChecks() |> ignore
 
-builder.Services.AddLegate(builder.Configuration, fun legate ->
-    legate.UsePostgres(builder.Configuration)
-    legate.Cluster.UseKubernetes()
-    // Agents, tools, a model provider and a workspace runtime as usual.
+builder.Services.AddLegate(
+    builder.Configuration,
+    fun legate ->
+        legate.UsePostgres(builder.Configuration)
+        legate.Cluster.UseKubernetes()
+        // Agents, tools, a model provider and a workspace runtime as usual.
 )
 
 builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->

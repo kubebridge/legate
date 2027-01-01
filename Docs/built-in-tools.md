@@ -32,7 +32,7 @@ A tool of yours with the same name as a built-in one can hide it, because the fi
 
 ## Ask the user
 
-`ask_user` does not wait for a person in 0.1.3. By default it fails the turn. You can give it a fixed answer instead, which keeps an unattended session going:
+`ask_user` does not wait for a person in 0.2.0. By default it fails the turn. You can give it a fixed answer instead, which keeps an unattended session going:
 
 ```csharp tab="C#"
 var session = await client.OpenSessionAsync(agentId, new SessionOptions

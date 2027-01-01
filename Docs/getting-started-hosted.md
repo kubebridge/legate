@@ -84,9 +84,12 @@ let ask (client: SessionClient) =
 let main args =
     let builder = WebApplication.CreateBuilder(args)
 
-    builder.Services.AddLegate(builder.Configuration, fun legate ->
-        legate.Llm.AddOpenAI(builder.Configuration)
-        legate.Agents.Add("assistant", assistant))
+    builder.Services.AddLegate(
+        builder.Configuration,
+        fun legate ->
+            legate.Llm.AddOpenAI(builder.Configuration)
+            legate.Agents.Add("assistant", assistant)
+    )
 
     let app = builder.Build()
     app.UseLegate()
@@ -126,7 +129,7 @@ With one provider, its own default model is used if you set none. With several, 
 `UseLegate` binds a `SessionClient` to each request. It adds no endpoints and no authentication: anyone who can reach `/ask` can use your model account until you protect the route.
 
 > [!NOTE]
-> To give the agent instructions, use `SessionOptions.HostInstructionFiles`. Version 0.1.3 stores `Agent.SystemPrompt` but does not send it to the model in an ordinary session. [Agents](agents.md#give-an-agent-instructions) shows how.
+> To give the agent instructions, use `SessionOptions.HostInstructionFiles`. Version 0.2.0 stores `Agent.SystemPrompt` but does not send it to the model in an ordinary session. [Agents](agents.md#give-an-agent-instructions) shows how.
 
 ## Keep sessions after a restart
 
@@ -271,10 +274,13 @@ static void RegisterDistributed(WebApplicationBuilder builder, IWorkspaceRuntime
 open Legate.Storage
 
 let registerDistributed (builder: WebApplicationBuilder) (execution: IWorkspaceRuntime) =
-    builder.Services.AddLegate(builder.Configuration, fun legate ->
-        legate.Llm.AddOpenAI(builder.Configuration)
-        legate.UsePostgres(builder.Configuration)
-        legate.Workspace.UseRuntime(execution))
+    builder.Services.AddLegate(
+        builder.Configuration,
+        fun legate ->
+            legate.Llm.AddOpenAI(builder.Configuration)
+            legate.UsePostgres(builder.Configuration)
+            legate.Workspace.UseRuntime(execution)
+    )
 ```
 
 This fragment also needs the `Legate.Storage.Postgres` package. [Clustering](clustering.md) covers the rest.

@@ -122,7 +122,7 @@ Every turn of the session that settles is reported, whether it completed, failed
 }
 ```
 
-`summary` is the outcome's text if there is one, and the agent's answer otherwise. `turnId`, `startedAt` and `outputFiles` are always empty in 0.1.3. `SessionOptions.Metadata` is not included, so store the session ID next to your own record when you open the session.
+`summary` is the outcome's text if there is one, and the agent's answer otherwise. `turnId`, `startedAt` and `outputFiles` are always empty in 0.2.0. `SessionOptions.Metadata` is not included, so store the session ID next to your own record when you open the session.
 
 ## Check the signature
 
@@ -181,7 +181,7 @@ app.MapPost("/hooks/legate", Func<_, _> receive) |> ignore
 
 ## Handle retries
 
-- A delivery that does not get a 2xx answer is repeated about once a minute **with no maximum**. `Legate:Completion:MaxDeliveryAttempts` has no effect in 0.1.3.
+- A delivery that does not get a 2xx answer is repeated about once a minute **with no maximum**. `Legate:Completion:MaxDeliveryAttempts` has no effect in 0.2.0.
 - A 4xx answer is retried too. If you want to discard a message, answer with a 2xx.
 - The same message can arrive more than once. `Idempotency-Key` stays the same across attempts. `completedAt` changes, and the signature with it.
 

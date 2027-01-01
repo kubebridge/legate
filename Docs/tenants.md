@@ -140,8 +140,11 @@ let main args =
     builder.Services.AddAuthentication().AddJwtBearer() |> ignore
     builder.Services.AddAuthorization() |> ignore
 
-    builder.Services.AddLegate(builder.Configuration, fun legate ->
-        legate.ConfigureAspNetCore(fun options -> options.ResolveTenant <- resolveTenant))
+    builder.Services.AddLegate(
+        builder.Configuration,
+        fun legate ->
+            legate.ConfigureAspNetCore(fun options -> options.ResolveTenant <- resolveTenant)
+    )
 
     for name in [ "acme"; "globex" ] do
         let tenant = TenantId.Create name

@@ -271,9 +271,12 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
 <b>let</b> main args =
     <b>let</b> builder = WebApplication.CreateBuilder(args)
 
-    builder.Services.<em>AddLegate</em>(builder.Configuration, <b>fun</b> legate -&gt;
-        legate.Llm.AddOpenAI(builder.Configuration)
-        legate.Agents.Add(<q>"assistant"</q>, assistant))
+    builder.Services.<em>AddLegate</em>(
+        builder.Configuration,
+        <b>fun</b> legate -&gt;
+            legate.Llm.AddOpenAI(builder.Configuration)
+            legate.Agents.Add(<q>"assistant"</q>, assistant)
+    )
 
     <b>let</b> app = builder.Build()
     app.<em>UseLegate</em>()

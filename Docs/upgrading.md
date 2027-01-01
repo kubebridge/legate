@@ -4,7 +4,7 @@ This page shows how to move to a new Legate version and how to create or update 
 
 ## Upgrade Legate
 
-Legate is at version 0.1, and its API can still change between releases. Keep all `Legate.*` packages on the same version.
+Legate is on the 0.x line, and its API can still change between releases. Keep all `Legate.*` packages on the same version.
 
 1. Read the [release notes](https://github.com/kubebridge/legate/releases).
 2. Back up the database. There is no supported way to go back to an older table layout.
@@ -16,7 +16,7 @@ Turns that were interrupted are [recovered](durability.md) by the new version.
 
 ## Change code written for 0.1.3
 
-The registration methods became simpler after 0.1.3. The compiler points at every line you have to change:
+The registration methods became simpler in 0.2.0. The compiler points at every line you have to change:
 
 - Registration methods such as `AddLegate`, `UseLegate`, `AddOpenAI` and `UseSqlite` return nothing. Write one statement per call instead of a chain, and delete `|> ignore` after them in F#.
 - `Agents.Add` gives you an `AgentOptions` to set instead of an `Agent` to return. Delete `return agent;` in C#. In F#, replace `{ agent with Id = agentId }` with `agent.Id <- agentId`.
