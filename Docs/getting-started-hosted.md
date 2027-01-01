@@ -4,8 +4,15 @@ This page adds Legate to a web application, answers a prompt over HTTP, and then
 
 ## Create the project
 
-```bash
+```bash tab="C#"
 dotnet new web -n LegateWeb -f net10.0
+cd LegateWeb
+dotnet add package Legate.AspNetCore
+dotnet add package Legate.Llm.OpenAI
+```
+
+```bash tab="F#"
+dotnet new web -lang "F#" -n LegateWeb -f net10.0
 cd LegateWeb
 dotnet add package Legate.AspNetCore
 dotnet add package Legate.Llm.OpenAI
@@ -20,9 +27,9 @@ dotnet user-secrets set "Legate:Llm:Providers:openai:ApiKey" "<your key>"
 
 ## Register Legate and add an endpoint
 
-Replace `Program.cs`:
+Replace the contents of the program file:
 
-```csharp
+```csharp tab="C#"
 using Legate;
 using Legate.AspNetCore;
 using Legate.Llm.OpenAI;
@@ -53,7 +60,56 @@ app.MapPost("/ask", async (SessionClient client) =>
 await app.RunAsync();
 ```
 
-The alias on the fourth line is needed because ASP.NET Core has its own `SessionOptions`.
+```fsharp tab="F#"
+open System
+open System.Threading.Tasks
+open Microsoft.AspNetCore.Builder
+open Microsoft.AspNetCore.Http
+open Legate
+open Legate.AspNetCore
+open Legate.Llm.OpenAI
+
+[<EntryPoint>]
+let main args =
+    let builder = WebApplication.CreateBuilder(args)
+    let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+
+    builder.Services.AddLegate(
+        builder.Configuration,
+        fun legate ->
+            legate.Llm.AddOpenAI(builder.Configuration) |> ignore
+
+            legate.Agents.Add(
+                "assistant",
+                fun agent ->
+                    { agent with
+                        Id = agentId
+                        Model = ModelReference.Parse "openai/gpt-4o-mini"
+                    }
+            )
+            |> ignore
+    )
+    |> ignore
+
+    let app = builder.Build()
+    app.UseLegate() |> ignore
+
+    app.MapPost(
+        "/ask",
+        Func<SessionClient, Task<IResult>>(fun client ->
+            task {
+                let! session = client.OpenSessionAsync(agentId)
+                let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
+                return Results.Ok(result.AssistantText)
+            })
+    )
+    |> ignore
+
+    app.Run()
+    0
+```
+
+ASP.NET Core has its own `SessionOptions`. C# needs the alias on the fourth line to choose the right one. In F# the last `open` wins, so keep `open Legate` below the ASP.NET Core namespaces.
 
 Run the application on a fixed port:
 
@@ -94,10 +150,17 @@ dotnet add package Legate.Storage.Sqlite
 
 Register it before `AddLegate`:
 
-```csharp
+```csharp tab="C#"
 using Legate.Storage.Sqlite;
 
 builder.Services.UseSqlite(Path.Combine(builder.Environment.ContentRootPath, "legate.db"));
+```
+
+```fsharp tab="F#"
+open System.IO
+open Legate.Storage.Sqlite
+
+builder.Services.UseSqlite(Path.Combine(builder.Environment.ContentRootPath, "legate.db")) |> ignore
 ```
 
 Only one process may use the file. For several servers use Postgres, as [Storage](storage.md#postgres) describes.
@@ -106,7 +169,7 @@ Only one process may use the file. For several servers use Postgres, as [Storage
 
 The `/ask` endpoint holds the request open until the turn ends. That suits short answers. For longer work, accept the prompt and return at once:
 
-```csharp
+```csharp tab="C#"
 app.MapPost("/sessions", async (SessionClient client, HttpContext context) =>
 {
     var session = await client.OpenSessionAsync(agentId, new SessionOptions(), context.RequestAborted);
@@ -122,13 +185,37 @@ app.MapPost("/sessions/{id}/prompt", async (string id, PromptBody body, SessionC
 record PromptBody(string Text);
 ```
 
+```fsharp tab="F#"
+type PromptBody = { Text: string } // Goes above main.
+
+app.MapPost(
+    "/sessions",
+    Func<SessionClient, HttpContext, Task<IResult>>(fun client context ->
+        task {
+            let! session = client.OpenSessionAsync(agentId, context.RequestAborted)
+            return Results.Ok {| id = string session.Id |}
+        })
+)
+|> ignore
+
+app.MapPost(
+    "/sessions/{id}/prompt",
+    Func<string, PromptBody, SessionClient, HttpContext, Task<IResult>>(fun id body client context ->
+        task {
+            let! receipt = client.PromptAsync(SessionId.Parse id, body.Text, context.RequestAborted)
+            return Results.Accepted($"/sessions/{id}/events", {| position = receipt.Position |})
+        })
+)
+|> ignore
+```
+
 Once `PromptAsync` returns, the prompt is stored. The turn runs whether or not the caller stays connected, and passing `RequestAborted` cancels only the call it is given to. Clients follow progress with [server-sent events](streaming-over-http.md).
 
 ## Use sessions outside a request
 
 `SessionClient` can only be resolved inside a request, after `UseLegate`. A background service asks `ISessionClientFactory` for one:
 
-```csharp
+```csharp tab="C#"
 public sealed class NightlyReport(ISessionClientFactory clients) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -143,6 +230,22 @@ public sealed class NightlyReport(ISessionClientFactory clients) : BackgroundSer
         }
     }
 }
+```
+
+```fsharp tab="F#"
+type NightlyReport(clients: ISessionClientFactory) =
+    inherit BackgroundService()
+
+    override _.ExecuteAsync(stoppingToken) =
+        task {
+            let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+            use timer = new PeriodicTimer(TimeSpan.FromHours 24)
+
+            while! timer.WaitForNextTickAsync(stoppingToken) do
+                let client = clients.GetClient(TenantId.Default)
+                let! session = client.OpenSessionAsync(agentId, stoppingToken)
+                do! client.PromptAsync(session.Id, "Write the nightly report.", stoppingToken) :> Task
+        }
 ```
 
 Call `GetClient` when you need it, as here. It throws until the host has started and again once it is stopping.
@@ -163,7 +266,7 @@ Call `UseLegate` once. A second call throws. To serve more than one customer, ch
 A cluster needs shared storage and an explicit workspace. The adapter refuses to start with its in-memory defaults when `Legate:Cluster:Mode` is anything other than `Local`.
 
 <!-- compile:deployment -->
-```csharp
+```csharp tab="C#"
 static void RegisterDistributed(WebApplicationBuilder builder, IWorkspaceRuntime execution)
 {
     builder.Services.AddLegate(builder.Configuration, legate =>
@@ -175,7 +278,19 @@ static void RegisterDistributed(WebApplicationBuilder builder, IWorkspaceRuntime
 }
 ```
 
-This fragment also needs `using Legate.Storage;` and the `Legate.Storage.Postgres` package. [Clustering](clustering.md) covers the rest.
+```fsharp tab="F#"
+let registerDistributed (builder: WebApplicationBuilder) (execution: IWorkspaceRuntime) =
+    builder.Services.AddLegate(
+        builder.Configuration,
+        fun legate ->
+            legate.Llm.AddOpenAI(builder.Configuration) |> ignore
+            legate.UsePostgres(builder.Configuration) |> ignore
+            legate.Workspace.UseRuntime(execution) |> ignore
+    )
+    |> ignore
+```
+
+This fragment also needs the `Legate.Storage` namespace and the `Legate.Storage.Postgres` package. [Clustering](clustering.md) covers the rest.
 
 ## Sample applications
 

@@ -6,7 +6,7 @@ An agent can carry a schedule that opens a session and sends it a fixed message.
 
 Schedules only run for agents kept in the agent store, which SQLite and Postgres provide. After the host has started:
 
-```csharp
+```csharp tab="C#"
 var agents = host.Services.GetRequiredService<IAgentStore>();
 var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
 
@@ -31,14 +31,54 @@ if (await agents.GetAgent(TenantId.Default, agentId, cancellationToken) is null)
 }
 ```
 
+```fsharp tab="F#"
+let agents = host.Services.GetRequiredService<IAgentStore>()
+let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+
+let reporter: Agent =
+    {
+        Id = agentId
+        Tenant = TenantId.Default
+        Name = "reporter"
+        Description = null
+        Model = ModelReference.Parse "openai/gpt-4o-mini"
+        SystemPrompt = ""
+        EnvironmentVariables = null
+        PermissionDefaults = null
+        ToolSelection = null
+        PackageReference = null
+        Enabled = true
+        Schedule =
+            {
+                Cron = "0 7 * * 1-5"
+                TimeZone = "Europe/London"
+                Message = "Write the morning report."
+                Enabled = true
+            }
+        // The store sets the version and both times.
+        RowVersion = 0UL
+        CreatedAt = DateTimeOffset.MinValue
+        UpdatedAt = DateTimeOffset.MinValue
+    }
+
+match! agents.GetAgent(TenantId.Default, agentId, cancellationToken) with
+| null -> do! agents.UpdateIfUnchanged(TenantId.Default, reporter, 0UL, cancellationToken) :> Task
+| _ -> ()
+```
+
 > [!WARNING]
 > Schedules never run, and nothing is logged, if you also call `Agents.Add` or `Agents.AddFromDirectory` anywhere in the application. Keep all agents in the store.
 
 `Cron` has five fields: minute, hour, day of month, month, day of week. `TimeZone` is an IANA name. Saving an agent with an invalid value throws `InvalidAgentScheduleException`. To check a value beforehand, for example in a form:
 
-```csharp
+```csharp tab="C#"
 AgentScheduleRules.ValidateCron("0 7 * * 1-5");
 AgentScheduleRules.ResolveTimeZone("Europe/London");
+```
+
+```fsharp tab="F#"
+AgentScheduleRules.ValidateCron "0 7 * * 1-5" |> ignore
+AgentScheduleRules.ResolveTimeZone "Europe/London" |> ignore
 ```
 
 ## The first run may come at once
@@ -65,8 +105,12 @@ A run starts up to a minute late with the default interval.
 
 Scheduled sessions have no webhook, and there is no setting to add one. Find them by agent, or have the agent deliver its result with a tool:
 
-```csharp
+```csharp tab="C#"
 var page = await client.ListSessionsAsync(new SessionListOptions { AgentId = agentId }, cancellationToken);
+```
+
+```fsharp tab="F#"
+let! page = client.ListSessionsAsync(SessionListOptions(AgentId = agentId), cancellationToken)
 ```
 
 If you need a webhook, options or instructions per run, use your own timer and [open the session yourself](headless-sessions.md). [Hosted service](getting-started-hosted.md#use-sessions-outside-a-request) has an example.

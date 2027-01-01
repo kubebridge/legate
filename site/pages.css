@@ -31,6 +31,7 @@ main p code, main li code, main td code { font-size: .88em; color: var(--ink); o
 .show { display: grid; gap: 16px; min-width: 0; }
 pre.code { background: var(--panel); border-radius: 4px; padding: 24px 28px; overflow-x: auto; min-width: 0; font-size: .9375rem; line-height: 1.65; }
 .split pre.code { padding: 24px; font-size: clamp(.875rem, .85vw, 1rem); }
+.tabs .tab pre.code { background: none; margin-top: 0; padding-top: 14px; }
 .after { margin-top: clamp(28px, 3vw, 48px); }
 .wide { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; gap: 20px clamp(32px, 5vw, 88px); align-items: start; }
 
@@ -40,6 +41,7 @@ pre.code { background: var(--panel); border-radius: 4px; padding: 24px 28px; ove
 .block h3 { font-size: 1.3125rem; }
 .block p { margin-top: 12px; color: var(--ink-2); font-size: 1.0625rem; text-wrap: pretty; }
 .block pre.code { margin-top: 20px; background: var(--panel-2); padding: 18px 20px; font-size: .875rem; }
+.block .tabs { --inset: 20px; margin-top: 20px; background: var(--panel-2); }
 .aside { background: none; }
 .block h3::before, .events li::before { content: ""; display: inline-block; width: 16px; height: 7px; --notch: 4px; clip-path: var(--tail); background: var(--kind, var(--ink-3)); }
 .block h3::before { display: none; margin-right: 10px; vertical-align: .16em; }
@@ -70,7 +72,8 @@ pre.code { background: var(--panel); border-radius: 4px; padding: 24px 28px; ove
 /* Overview: the opening example */
 .example { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 4px; padding: 0 var(--pad) clamp(64px, 7vw, 120px); }
 .example-code { background: var(--panel); padding: 26px 28px 30px; min-width: 0; }
-.example-code pre.code { background: none; padding: 0; margin-top: 18px; font-size: clamp(.875rem, 1.05vw, 1.0625rem); }
+.example-code pre.code { background: none; padding: 0; font-size: clamp(.875rem, 1.05vw, 1.0625rem); }
+.example-code .tabs { --inset: 0px; background: none; }
 .feed { background: var(--blue-soft); padding: 26px 28px 30px; min-width: 0; }
 .events { margin-top: 18px; font-family: var(--mono); font-size: .9375rem; }
 .events li { display: grid; grid-template-columns: max-content 16px max-content minmax(0, 1fr); align-items: center; gap: 12px; min-height: 36px; transition: opacity .2s; }
@@ -180,6 +183,8 @@ pre.code { background: var(--panel); border-radius: 4px; padding: 24px 28px; ove
   pre.code { padding: 20px; font-size: .8125rem; }
   .split pre.code { padding: 20px; font-size: .8125rem; }
   .block pre.code { padding: 16px; font-size: .8125rem; }
+  .tabs { --inset: 20px; }
+  .block .tabs { --inset: 16px; }
   .example-code pre.code { margin-right: -20px; padding-right: 20px; font-size: .8125rem; }
   pre.shell { white-space: pre-wrap; overflow-wrap: anywhere; }
   .onward .plain { padding-left: 0; }

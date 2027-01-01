@@ -11,13 +11,24 @@ dotnet add package OpenTelemetry.Extensions.Hosting
 dotnet add package OpenTelemetry.Exporter.OpenTelemetryProtocol
 ```
 
-```csharp
+```csharp tab="C#"
 using OpenTelemetry;
 
 builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics.AddMeter("Legate"))
     .WithTracing(tracing => tracing.AddSource("Legate"))
     .UseOtlpExporter();
+```
+
+```fsharp tab="F#"
+open OpenTelemetry
+
+builder.Services
+    .AddOpenTelemetry()
+    .WithMetrics(fun metrics -> metrics.AddMeter "Legate" |> ignore)
+    .WithTracing(fun tracing -> tracing.AddSource "Legate" |> ignore)
+    .UseOtlpExporter()
+|> ignore
 ```
 
 ## Metrics
@@ -45,7 +56,7 @@ Spans you start inside a tool become children of `Legate.ToolCall`. Add the sess
 
 Wrap your model client with the instrumentation from the `Microsoft.Extensions.AI` package:
 
-```csharp
+```csharp tab="C#"
 using Microsoft.Extensions.AI;
 
 services.AddSingleton<IChatClient>(provider =>
@@ -56,16 +67,41 @@ services.AddSingleton<IChatClient>(provider =>
         .Build());
 ```
 
+```fsharp tab="F#"
+open Microsoft.Extensions.AI
+
+services.AddSingleton<IChatClient>(fun (provider: IServiceProvider) ->
+    provider
+        .GetRequiredService<ILlmProvider>()
+        .CreateChatClient(ModelReference.Parse "openai/gpt-4o-mini", null)
+        .AsBuilder()
+        .UseOpenTelemetry(sourceName = "MyApp.Models")
+        .Build())
+|> ignore
+```
+
 Then add `MyApp.Models` as a meter and as a source. This records the duration and token count of each call.
 
 ## Record token use
 
 `TurnResult.Usage` has the input and output tokens of the whole turn. Record it where you wait for the result:
 
-```csharp
+```csharp tab="C#"
 var result = await client.PromptAndWaitAsync(session.Id, text, cancellationToken);
 logger.LogInformation("Session {SessionId}: {Status}, {Input} input and {Output} output tokens",
     session.Id, result.Status, result.Usage.InputTokens, result.Usage.OutputTokens);
+```
+
+```fsharp tab="F#"
+let! result = client.PromptAndWaitAsync(session.Id, text, cancellationToken)
+
+logger.LogInformation(
+    "Session {SessionId}: {Status}, {Input} input and {Output} output tokens",
+    session.Id,
+    result.Status,
+    result.Usage.InputTokens,
+    result.Usage.OutputTokens
+)
 ```
 
 If nobody waits, use a [webhook](headless-sessions.md#get-notified-by-webhook), which carries the same numbers. Do not add up `UsageEvent` entries. They repeat a running total, and the last call of a turn has none.
@@ -78,8 +114,13 @@ Warnings come from the background services, in categories that start with `Legat
 
 ## Health checks
 
-```csharp
+```csharp tab="C#"
 builder.Services.AddHealthChecks();
+// AddLegate comes after this line.
+```
+
+```fsharp tab="F#"
+builder.Services.AddHealthChecks() |> ignore
 // AddLegate comes after this line.
 ```
 
@@ -94,9 +135,17 @@ Neither looks at the database or the model provider. Add checks of your own for 
 
 The journal is the most complete record of what happened. This prints all of it:
 
-```csharp
+```csharp tab="C#"
 foreach (var evt in await client.ReadEventsAsync(sessionId, 0, 1000, cancellationToken))
     Console.WriteLine($"{evt.Sequence} {evt.Timestamp:O} {JsonSerializer.Serialize<SessionEvent>(evt)}");
+```
+
+```fsharp tab="F#"
+let! events = client.ReadEventsAsync(sessionId, 0L, 1000, cancellationToken)
+
+for evt in events do
+    let json = JsonSerializer.Serialize<SessionEvent> evt
+    printfn $"{evt.Sequence} {evt.Timestamp:O} {json}"
 ```
 
 It can contain whatever users and tools wrote, so treat it as sensitive data.

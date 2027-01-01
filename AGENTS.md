@@ -165,7 +165,12 @@ Page format, beyond standard GitHub Markdown:
 - One `# Title`, then a plain opening paragraph. It is shown as the introduction
   and used as the search description.
 - Fence options: `title="Program.cs"` names the file, and consecutive fences that
-  each have a `tab="C#"` merge into one tabbed block.
+  each have a `tab="C#"` merge into one tabbed block, until a name repeats. Two
+  choices in one block are written `tab="OpenAI, C#"`.
+- Every C# sample has an F# sample beside it, and the `Docs` target fails without
+  one. Write the F# against the API as F# sees it instead of translating the C#, and
+  compile both before you publish them. `site/tabs.js` is the switch, shared with
+  the showcase.
 - Inline code that exactly names a public type or `Type.Member` links to its API
   page. Extension methods go under the type they extend.
 - `> [!NOTE]`, `> [!TIP]` and `> [!WARNING]` are callouts. A list after

@@ -56,17 +56,11 @@ h2:hover .anchor, h3:hover .anchor, .anchor:focus-visible { opacity: 1; }
 .onward { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: 24px; }
 
 /* Code */
-figure.code, .tabs, pre.sig { position: relative; background: var(--panel); border-radius: 4px; margin: 22px 0; }
+figure.code, .doc .tabs, pre.sig { position: relative; background: var(--panel); border-radius: 4px; margin: 22px 0; }
 figure.code pre, pre.sig { overflow-x: auto; padding: 20px 24px; font-size: .9375rem; line-height: 1.65; border-radius: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 figure.code figcaption { padding: 14px 72px 0 24px; font-size: .9375rem; font-weight: 560; color: var(--ink-3); }
 figure.code figcaption + pre { padding-top: 12px; }
 .tabs figure.code { margin: 0; background: none; }
-.tab-name { padding: 16px 24px 0; font-size: 1rem; font-weight: 600; }
-.tab-row { display: flex; gap: 24px; padding: 8px 24px 0; }
-.tab-row button { padding: 8px 0; background: none; border: 0; color: var(--ink-3); font-size: 1rem; font-weight: 600; }
-.tab-row button:hover { color: var(--ink); }
-.tab-row [aria-selected="true"] { color: var(--ink); text-decoration: underline var(--cobalt) 3px; text-underline-offset: 7px; }
-.tab-row ~ .tab .tab-name { display: none; }
 .tab-row ~ .tab pre { padding-top: 14px; }
 .copy { position: absolute; top: 9px; right: 10px; padding: 6px 12px; background: var(--panel); border: 0; border-radius: 4px; color: var(--ink-3); font-size: .9375rem; font-weight: 560; }
 .copy:hover { color: var(--ink); background: var(--tint); }
@@ -178,8 +172,7 @@ figure.code figcaption + pre { padding-top: 12px; }
   figure.code figcaption { padding: 12px 64px 0 18px; }
   figure.code > pre:first-child ~ .copy, figure.code > .copy:has(+ pre):not(figcaption ~ .copy) { display: none; }
   .doc .cards { grid-template-columns: minmax(0, 1fr); }
-  .tab-row { padding: 6px 18px 0; }
-  .tab-name { padding: 14px 18px 0; }
+  .tabs { --inset: 18px; }
   .markdown-alert { padding: 16px 18px 18px; }
   .doc table, .doc tbody, .doc tr, .doc td { display: block; }
   .doc thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

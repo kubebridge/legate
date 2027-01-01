@@ -34,38 +34,57 @@ module OrderTools
 
 open System
 open System.Collections.Generic
+open System.Threading
 open System.Threading.Tasks
 open Legate
 open Microsoft.Extensions.AI
 
-let findOrder (orderId: string) = $"Order {orderId}: shipped on Monday."
+let findOrder (orderId: string) (cancellationToken: CancellationToken) =
+    task {
+        do! Task.Delay(10, cancellationToken) // Your database call goes here.
+        return $"Order {orderId}: shipped on Monday."
+    }
 
 type OrderTools() =
+    let findOrderTool =
+        AIFunctionFactory.Create(
+            Func<string, CancellationToken, Task<string>>(findOrder),
+            "find_order",
+            "Looks up an order by its number, for example A-100."
+        )
+
     interface IToolSource with
         member _.GetTools(_, _) =
-            let tool =
-                AIFunctionFactory.Create(Func<string, string>(findOrder), "find_order", "Looks up an order by its number.")
-
-            Task.FromResult<IReadOnlyList<AITool>>([| tool :> AITool |])
+            Task.FromResult<IReadOnlyList<AITool>>([ findOrderTool :> AITool ])
 ```
 
 Register the source:
 
-```csharp
+```csharp tab="C#"
 legate.Tools.AddSource(new OrderTools());
 ```
 
+```fsharp tab="F#"
+legate.Tools.AddSource(OrderTools()) |> ignore
+```
+
 The method name, parameter names and descriptions are what the model reads, so write them for the model. A `CancellationToken` parameter is filled in for you and is not shown to it.
+
+In F#, a delegate keeps the parameter names of the function you give it, but not `[<Description>]` attributes. Explain each argument in the tool's description. Partially applied functions lose their parameter names as well, so wrap them in a lambda.
 
 ## Use your own services
 
 Register the source by type and its constructor parameters are resolved from the container:
 
-```csharp
+```csharp tab="C#"
 legate.Tools.AddSource<CustomerTools>();
 ```
 
-```csharp
+```fsharp tab="F#"
+legate.Tools.AddSource<CustomerTools>() |> ignore
+```
+
+```csharp tab="C#"
 public sealed class CustomerTools(IHttpClientFactory http) : IToolSource
 {
     public Task<IReadOnlyList<AITool>> GetTools(ToolSourceContext context, CancellationToken cancellationToken) =>
@@ -80,13 +99,29 @@ public sealed class CustomerTools(IHttpClientFactory http) : IToolSource
 }
 ```
 
+```fsharp tab="F#"
+type CustomerTools(http: IHttpClientFactory) =
+    let findCustomer =
+        AIFunctionFactory.Create(
+            Func<string, CancellationToken, Task<string>>(fun email cancellationToken ->
+                let address = $"customers?email={Uri.EscapeDataString email}"
+                http.CreateClient("crm").GetStringAsync(address, cancellationToken)),
+            "find_customer",
+            "Finds a customer by email address."
+        )
+
+    interface IToolSource with
+        member _.GetTools(_, _) =
+            Task.FromResult<IReadOnlyList<AITool>>([ findCustomer :> AITool ])
+```
+
 The source is a singleton. For a scoped service, such as an Entity Framework context, inject `IServiceScopeFactory` and create a scope inside the tool.
 
 ## Offer different tools to different agents
 
 `GetTools` runs at the start of every turn and receives the tenant, agent and session. Return only what that session should have:
 
-```csharp
+```csharp tab="C#"
 public sealed class RefundTools(AgentId supportAgent) : IToolSource
 {
     public Task<IReadOnlyList<AITool>> GetTools(ToolSourceContext context, CancellationToken cancellationToken)
@@ -100,6 +135,21 @@ public sealed class RefundTools(AgentId supportAgent) : IToolSource
         ]);
     }
 }
+```
+
+```fsharp tab="F#"
+type RefundTools(supportAgent: AgentId) =
+    let refundOrder =
+        AIFunctionFactory.Create(
+            Func<string, string>(fun orderId -> $"Refunded {orderId}."),
+            "refund_order",
+            "Refunds an order."
+        )
+
+    interface IToolSource with
+        member _.GetTools(context, _) =
+            let tools: AITool list = if context.AgentId = supportAgent then [ refundOrder ] else []
+            Task.FromResult<IReadOnlyList<AITool>> tools
 ```
 
 This is the only way to limit tools per agent in 0.1.3, because `Agent.ToolSelection` has no effect on ordinary sessions. Take the tenant from `ToolSourceContext.Tenant` when a tool reads customer data. Never let the model supply it as an argument.
@@ -129,14 +179,23 @@ A name may contain letters, digits, `_` and `-`, up to 128 characters. When two 
 
 An `AgentCustomTool` describes an HTTP endpoint that acts as a tool for one agent. It is stored as data, so you can add one without deploying code. The agent itself must be [stored in the same database](schedules.md#store-the-agent-in-the-database); for one that exists only through `Agents.Add`, `UpsertCustomTool` throws `AgentNotFoundException`.
 
-```csharp
+```csharp tab="C#"
 using Legate.Storage.Postgres;
 
 IAgentCustomToolStore definitions = new PostgresAgentStore(new PostgresOptions { ConnectionString = connectionString });
 legate.Tools.AddCustomTools(definitions);
 ```
 
-```csharp
+```fsharp tab="F#"
+open Legate.Storage.Postgres
+
+let definitions: IAgentCustomToolStore =
+    PostgresAgentStore(PostgresOptions(ConnectionString = connectionString))
+
+legate.Tools.AddCustomTools definitions |> ignore
+```
+
+```csharp tab="C#"
 await definitions.UpsertCustomTool(TenantId.Default, agentId, new AgentCustomTool
 {
     Tenant = TenantId.Default,
@@ -150,12 +209,38 @@ await definitions.UpsertCustomTool(TenantId.Default, agentId, new AgentCustomToo
 }, cancellationToken);
 ```
 
+```fsharp tab="F#"
+let findStock: AgentCustomTool =
+    {
+        Tenant = TenantId.Default
+        AgentId = agentId
+        Name = "find_stock"
+        Description = "Returns the stock level for a product code."
+        Endpoint = Uri "https://inventory.example.com/tools/find-stock"
+        InputSchema = """{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}"""
+        Headers = null
+        SigningSecret = secret
+        Enabled = true
+        // The store sets the version and both times.
+        RowVersion = 0UL
+        CreatedAt = DateTimeOffset.MinValue
+        UpdatedAt = DateTimeOffset.MinValue
+    }
+
+let! stored = definitions.UpsertCustomTool(TenantId.Default, agentId, findStock, cancellationToken)
+```
+
 Legate sends the arguments as a JSON `POST` and expects `{"content": "...", "isError": false}` back within 30 seconds. Each request carries `X-Legate-Signature: sha256:<hex>`, an HMAC-SHA256 of the body made with your secret. Note the colon: [webhooks](headless-sessions.md#check-the-signature) use an equals sign.
 
 Private and loopback addresses are refused. To allow an internal host:
 
-```csharp
+```csharp tab="C#"
 legate.Tools.AddCustomTools(definitions, null, new SsrfGuardOptions { AllowList = ["inventory.internal"] });
+```
+
+```fsharp tab="F#"
+let guard = SsrfGuardOptions(AllowList = ResizeArray [ "inventory.internal" ])
+legate.Tools.AddCustomTools(definitions, null, guard) |> ignore
 ```
 
 ## Next steps

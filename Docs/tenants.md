@@ -10,7 +10,7 @@ For more, you build a service provider per tenant and bind it to the application
 
 ## Build the services for one tenant
 
-```csharp title="TenantServices.cs"
+```csharp title="TenantServices.cs" tab="C#"
 using Legate;
 using Legate.Llm.OpenAI;
 using Legate.Storage;
@@ -41,11 +41,50 @@ public static class TenantServices
 }
 ```
 
+```fsharp title="TenantServices.fs" tab="F#"
+module TenantServices
+
+open System
+open System.IO
+open Legate
+open Legate.Llm.OpenAI
+open Legate.Storage
+open Legate.Workspace.Process
+open Microsoft.Extensions.AI
+open Microsoft.Extensions.Configuration
+open Microsoft.Extensions.DependencyInjection
+open Microsoft.Extensions.Hosting
+open Microsoft.Extensions.Logging
+
+let create (tenant: TenantId) (configuration: IConfiguration) (environment: IHostEnvironment) =
+    let configure (legate: LegateBuilder) =
+        legate.UseConfiguration(configuration.GetSection "Legate") |> ignore
+        legate.UsePostgres(configuration) |> ignore
+        legate.Llm.AddOpenAI(configuration) |> ignore
+        let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
+        legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, environment, null)) |> ignore
+
+    let services = ServiceCollection()
+    services.AddLogging(fun logging -> logging.AddConsole() |> ignore) |> ignore
+    services.AddSingleton<IConfiguration>(configuration) |> ignore
+    services.AddSingleton<IHostEnvironment>(environment) |> ignore
+    services.AddSingleton(SessionClientOptions(Tenant = tenant)) |> ignore
+    services.AddLegate(Action<LegateBuilder> configure) |> ignore
+
+    services.AddSingleton<IChatClient>(fun (provider: IServiceProvider) ->
+        provider
+            .GetRequiredService<ILlmProvider>()
+            .CreateChatClient(ModelReference.Parse "openai/gpt-4o-mini", null))
+    |> ignore
+
+    services.BuildServiceProvider()
+```
+
 All tenants can share one database, because every row carries its tenant. You can also give each a connection string or a SQLite file of its own.
 
 ## Bind the tenants and choose per request
 
-```csharp title="Program.cs"
+```csharp title="Program.cs" tab="C#"
 using Legate;
 using Legate.AspNetCore;
 
@@ -76,6 +115,66 @@ app.MapGet("/sessions", async (SessionClient client, CancellationToken cancellat
 await app.RunAsync();
 ```
 
+```fsharp title="Program.fs" tab="F#"
+open System
+open System.Threading
+open System.Threading.Tasks
+open Microsoft.AspNetCore.Builder
+open Microsoft.AspNetCore.Http
+open Microsoft.Extensions.DependencyInjection
+open Legate
+open Legate.AspNetCore
+
+let resolveTenant (context: HttpContext) =
+    match context.User.FindFirst "tenant" with
+    | null -> failwith "The signed-in user has no tenant."
+    | claim -> TenantId.Create claim.Value
+
+[<EntryPoint>]
+let main args =
+    let builder = WebApplication.CreateBuilder(args)
+    builder.Services.AddAuthentication().AddJwtBearer() |> ignore
+    builder.Services.AddAuthorization() |> ignore
+
+    builder.Services.AddLegate(
+        builder.Configuration,
+        fun legate ->
+            legate.ConfigureAspNetCore(fun options -> options.ResolveTenant <- resolveTenant)
+            |> ignore
+    )
+    |> ignore
+
+    for name in [ "acme"; "globex" ] do
+        let tenant = TenantId.Create name
+        let provider = TenantServices.create tenant builder.Configuration builder.Environment
+        builder.Services.AddLegateSessionBinding(SessionHostBinding(tenant, fun _ -> provider)) |> ignore
+
+    let app = builder.Build()
+    app.UseAuthentication() |> ignore
+    app.UseAuthorization() |> ignore
+
+    app.UseWhen(
+        (fun context -> context.Request.Path.StartsWithSegments "/sessions"),
+        (fun branch -> branch.UseLegate() |> ignore)
+    )
+    |> ignore
+
+    app
+        .MapGet(
+            "/sessions",
+            Func<SessionClient, CancellationToken, Task<string list>>(fun client cancellationToken ->
+                task {
+                    let! page = client.ListSessionsAsync(SessionListOptions(), cancellationToken)
+                    return [ for session in page.Items -> string session.Id ]
+                })
+        )
+        .RequireAuthorization()
+    |> ignore
+
+    app.Run()
+    0
+```
+
 This uses the `Microsoft.AspNetCore.Authentication.JwtBearer` package. Any authentication works, as long as it runs before `UseLegate`.
 
 > [!WARNING]
@@ -89,7 +188,7 @@ A tenant that is not bound throws `SessionScopeRejectedException`. Tenants are f
 
 `Agents.Add` and `Agents.AddFromDirectory` only register agents for `TenantId.Default`. For any other tenant they are invisible, and a prompt then waits for ever. Store each tenant's agents in its database:
 
-```csharp
+```csharp tab="C#"
 var agents = provider.GetRequiredService<IAgentStore>();
 await agents.UpdateIfUnchanged(tenant, new Agent
 {
@@ -100,6 +199,32 @@ await agents.UpdateIfUnchanged(tenant, new Agent
     Model = ModelReference.Parse("openai/gpt-4o-mini"),
     Enabled = true,
 }, expectedRowVersion: 0, cancellationToken);
+```
+
+```fsharp tab="F#"
+let agents = provider.GetRequiredService<IAgentStore>()
+
+let assistant: Agent =
+    {
+        Id = agentId
+        Tenant = tenant
+        Name = "assistant"
+        Description = null
+        Model = ModelReference.Parse "openai/gpt-4o-mini"
+        SystemPrompt = ""
+        EnvironmentVariables = null
+        PermissionDefaults = null
+        ToolSelection = null
+        PackageReference = null
+        Enabled = true
+        Schedule = null
+        // The store sets the version and both times.
+        RowVersion = 0UL
+        CreatedAt = DateTimeOffset.MinValue
+        UpdatedAt = DateTimeOffset.MinValue
+    }
+
+let! outcome = agents.UpdateIfUnchanged(tenant, assistant, 0UL, cancellationToken)
 ```
 
 ## What is shared

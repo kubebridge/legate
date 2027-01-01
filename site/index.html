@@ -139,7 +139,10 @@
     </div>
   </div>
   <div class="lanes-foot">
-    <pre><code><b>await</b> client.PromptAsync(session.Id, <q>"Use banker's rounding."</q>, DeliveryMode.Inject, ct);</code></pre>
+    <div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre><code><b>await</b> client.PromptAsync(session.Id, <q>"Use banker's rounding."</q>, DeliveryMode.Inject, ct);</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre><code><b>let</b>! receipt = client.PromptAsync(session.Id, <q>"Use banker's rounding."</q>, DeliveryMode.Inject, ct)</code></pre></div>
+</div>
     <a href="sessions.html">Work with sessions</a>
   </div>
 </section>
@@ -194,15 +197,22 @@
 <section class="part tinted code-part" aria-labelledby="code-title">
   <div class="code-copy">
     <h2 id="code-title">One file, one&nbsp;agent.</h2>
-    <p>This is a complete <code>Program.cs</code>. Set your OpenAI key, run it, and post to <code>/ask</code>.</p>
-    <pre class="shell"><code>dotnet new web -n FirstAgent
+    <p>This is the complete program file. Set your OpenAI key, run it, and post to <code>/ask</code>.</p>
+    <div class="tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="shell"><code>dotnet new web -n FirstAgent
 cd FirstAgent
 dotnet add package Legate.AspNetCore
-dotnet add package Legate.Llm.OpenAI</code></pre>
+dotnet add package Legate.Llm.OpenAI</code></pre></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="shell"><code>dotnet new web -lang "F#" -n FirstAgent
+cd FirstAgent
+dotnet add package Legate.AspNetCore
+dotnet add package Legate.Llm.OpenAI</code></pre></div>
+</div>
     <p class="fine">Out of the box, sessions live in memory and tools run in your own process without a sandbox. Choose storage and a workspace before you go to production.</p>
     <a href="build.html">Read the full setup</a>
   </div>
-  <figure class="program">
+  <div class="program tabs">
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><figure>
     <figcaption>Program.cs<button class="quiet" type="button" data-copy-from="program">Copy</button></figcaption>
     <pre tabindex="0" aria-label="Program.cs"><code id="program"><b>using</b> Legate;
 <b>using</b> Legate.AspNetCore;
@@ -234,7 +244,58 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
 });
 
 <b>await</b> app.RunAsync();</code></pre>
-  </figure>
+  </figure></div>
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><figure>
+    <figcaption>Program.fs<button class="quiet" type="button" data-copy-from="program-fs">Copy</button></figcaption>
+    <pre tabindex="0" aria-label="Program.fs"><code id="program-fs"><b>open</b> System
+<b>open</b> System.Threading.Tasks
+<b>open</b> Microsoft.AspNetCore.Builder
+<b>open</b> Microsoft.AspNetCore.Http
+<b>open</b> Legate
+<b>open</b> Legate.AspNetCore
+<b>open</b> Legate.Llm.OpenAI
+
+[&lt;EntryPoint&gt;]
+<b>let</b> main args =
+    <b>let</b> builder = WebApplication.CreateBuilder(args)
+    <b>let</b> agentId = AgentId.Parse <q>"01ARZ3NDEKTSV4RRFFQ69G5FAV"</q>
+
+    builder.Services.<em>AddLegate</em>(
+        builder.Configuration,
+        <b>fun</b> legate -&gt;
+            legate.Llm.AddOpenAI(builder.Configuration) |&gt; ignore
+
+            legate.Agents.Add(
+                <q>"assistant"</q>,
+                <b>fun</b> agent -&gt;
+                    { agent <b>with</b>
+                        Id = agentId
+                        Model = ModelReference.Parse <q>"openai/gpt-4o-mini"</q>
+                    }
+            )
+            |&gt; ignore
+    )
+    |&gt; ignore
+
+    <b>let</b> app = builder.Build()
+    app.<em>UseLegate</em>() |&gt; ignore
+
+    app.MapPost(
+        <q>"/ask"</q>,
+        Func&lt;SessionClient, Task&lt;IResult&gt;&gt;(<b>fun</b> client -&gt;
+            <b>task</b> {
+                <b>let</b>! session = client.<em>OpenSessionAsync</em>(agentId)
+                <b>let</b>! result =
+                    client.<em>PromptAndWaitAsync</em>(session.Id, <q>"Hello, Legate!"</q>)
+                <b>return</b> Results.Ok(result.AssistantText)
+            })
+    )
+    |&gt; ignore
+
+    app.Run()
+    0</code></pre>
+  </figure></div>
+</div>
 </section>
 
 <section class="last" aria-labelledby="last-title">
@@ -259,6 +320,7 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
   </nav>
 </footer>
 <script src="theme.js"></script>
+<script src="tabs.js"></script>
 <script src="home-scenes.js"></script>
 <script src="home.js"></script>
 </body>

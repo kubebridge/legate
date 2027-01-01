@@ -6,8 +6,15 @@ This page lists every setting Legate reads, with its default and the values it a
 
 `Legate.AspNetCore` reads the section by itself. With the core package, pass it in:
 
-```csharp
+```csharp tab="C#"
 services.AddLegate(legate => legate.UseConfiguration(configuration.GetSection("Legate")));
+```
+
+```fsharp tab="F#"
+let configure (legate: LegateBuilder) =
+    legate.UseConfiguration(configuration.GetSection "Legate") |> ignore
+
+services.AddLegate(Action<LegateBuilder> configure) |> ignore
 ```
 
 ```json title="appsettings.json"
@@ -26,8 +33,14 @@ export Legate__Turns__DefaultTimeout=10m
 
 You can also set it in code. Placed after `AddLegate`, this wins over the configuration:
 
-```csharp
+```csharp tab="C#"
 services.Configure<LegateOptions>(options => options.Turns.DefaultTimeout = TimeSpan.FromMinutes(10));
+```
+
+```fsharp tab="F#"
+services.Configure<LegateOptions>(fun (options: LegateOptions) ->
+    options.Turns.DefaultTimeout <- TimeSpan.FromMinutes 10.0)
+|> ignore
 ```
 
 An invalid value stops the application at start-up and names the setting. A setting that is **misspelled** is ignored without a message.

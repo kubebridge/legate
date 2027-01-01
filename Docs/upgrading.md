@@ -24,13 +24,19 @@ With Postgres, run this step yourself before you start the application. Several 
 
 This console program creates or updates the tables and exits:
 
-```bash
+```bash tab="C#"
 dotnet new console -o migrate
 cd migrate
 dotnet add package Legate.Storage.Postgres
 ```
 
-```csharp title="Program.cs"
+```bash tab="F#"
+dotnet new console -lang "F#" -o migrate
+cd migrate
+dotnet add package Legate.Storage.Postgres
+```
+
+```csharp title="Program.cs" tab="C#"
 using FluentMigrator.Runner;
 using Legate.Storage.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +54,36 @@ services.ConfigureRunner(runner => runner
 using var provider = services.BuildServiceProvider();
 using var scope = provider.CreateScope();
 scope.ServiceProvider.GetRequiredService<IMigrationRunner>().MigrateUp();
+```
+
+```fsharp title="Program.fs" tab="F#"
+open System
+open FluentMigrator.Runner
+open Legate.Storage.Migrations
+open Microsoft.Extensions.DependencyInjection
+
+[<EntryPoint>]
+let main _ =
+    let connectionString = Environment.GetEnvironmentVariable "Legate__Storage__Postgres__ConnectionString"
+    let services = ServiceCollection()
+    services.AddLogging(fun logging -> logging.AddFluentMigratorConsole() |> ignore) |> ignore
+
+    services.AddLegateMigrations(Action<MigrationOptions>(fun options -> options.Schema <- "legate"))
+    |> ignore
+
+    services.ConfigureRunner(fun runner ->
+        runner
+            .AddPostgres()
+            .WithGlobalConnectionString(connectionString)
+            .ScanIn(typeof<MigrationOptions>.Assembly)
+            .For.Migrations()
+        |> ignore)
+    |> ignore
+
+    use provider = services.BuildServiceProvider()
+    use scope = provider.CreateScope()
+    scope.ServiceProvider.GetRequiredService<IMigrationRunner>().MigrateUp()
+    0
 ```
 
 Run one copy at a time, before the application starts. On Kubernetes, a Job does this well. Running it again when there is nothing to do is safe.

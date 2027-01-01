@@ -4,7 +4,7 @@ This page builds a server-sent events (SSE) endpoint that a browser can follow, 
 
 ## Add the endpoint
 
-```csharp
+```csharp tab="C#"
 using System.Text.Json;
 
 app.MapGet("/sessions/{id}/events", async (string id, SessionClient client, HttpContext context) =>
@@ -48,7 +48,53 @@ app.MapGet("/sessions/{id}/events", async (string id, SessionClient client, Http
 });
 ```
 
-Serialise as `SessionEvent`, not as the concrete type. That adds the `$type` property the browser needs to tell events apart.
+```fsharp tab="F#"
+open System.Text.Json
+open FSharp.Control
+
+let streamEvents (sessionId: SessionId) (client: SessionClient) (context: HttpContext) =
+    task {
+        let response = context.Response
+        let token = context.RequestAborted
+
+        let lastSeen =
+            match Int64.TryParse(context.Request.Headers["Last-Event-ID"].ToString()) with
+            | true, sequence -> sequence
+            | _ -> 0L
+
+        try
+            // Fails with a clear error before the response starts.
+            let! _ = client.ReadEventsAsync(sessionId, lastSeen, 1, token)
+
+            response.ContentType <- "text/event-stream"
+            response.Headers.CacheControl <- "no-cache"
+            do! response.WriteAsync(": connected\n\n", token)
+            do! response.Body.FlushAsync(token)
+
+            for evt in client.Subscribe(sessionId, lastSeen, token) do
+                let json = JsonSerializer.Serialize<SessionEvent>(evt, JsonSerializerOptions.Web)
+                do! response.WriteAsync($"id: {evt.Sequence}\ndata: {json}\n\n", token)
+                do! response.Body.FlushAsync(token)
+        with
+        | :? SessionNotFoundException when not response.HasStarted ->
+            response.StatusCode <- StatusCodes.Status404NotFound
+        | :? OperationCanceledException -> () // The client went away.
+        | :? SessionSubscriptionLaggedException -> () // The client was too slow and will reconnect.
+    }
+
+app.MapGet(
+    "/sessions/{id}/events",
+    Func<string, SessionClient, HttpContext, Task>(fun id client context ->
+        match SessionId.TryParse id with
+        | true, sessionId -> streamEvents sessionId client context
+        | _ ->
+            context.Response.StatusCode <- StatusCodes.Status400BadRequest
+            Task.CompletedTask)
+)
+|> ignore
+```
+
+Serialise as `SessionEvent`, not as the concrete type. That adds the `$type` property the browser needs to tell events apart. The F# loop uses the [FSharp.Control.TaskSeq](events-and-journal.md#follow-a-session) package.
 
 `Legate.AspNetCore` does not add this endpoint for you, and it does not check who is asking. A session ID is hard to guess but it is not a password. Protect the route, and check that the caller may read this session.
 
@@ -78,7 +124,7 @@ Legate groups text into large pieces by default. For a chat page, set `Legate:Tu
 
 ## Answer approvals
 
-```csharp
+```csharp tab="C#"
 app.MapPost("/sessions/{id}/approvals/{requestId}", async (
     string id, string requestId, bool allow, SessionClient client, HttpContext context) =>
 {
@@ -93,6 +139,24 @@ app.MapPost("/sessions/{id}/approvals/{requestId}", async (
         return Results.Conflict();
     }
 });
+```
+
+```fsharp tab="F#"
+app.MapPost(
+    "/sessions/{id}/approvals/{requestId}",
+    Func<string, string, bool, SessionClient, HttpContext, Task<IResult>>(fun id requestId allow client context ->
+        task {
+            let kind = if allow then PermissionDecisionKind.AllowOnce else PermissionDecisionKind.Deny
+            let decision = PermissionDecision(requestId, kind)
+
+            try
+                let! _ = client.ReplyAsync(SessionId.Parse id, decision, context.RequestAborted)
+                return Results.NoContent()
+            with :? ReplyMismatchException ->
+                return Results.Conflict()
+        })
+)
+|> ignore
 ```
 
 The browser gets the `requestId` from a `permissionRequested` event. A conflict means that somebody else answered first, or that the request expired.

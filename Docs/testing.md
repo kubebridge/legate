@@ -6,7 +6,7 @@ This page shows how to test your tools, policy and session code without a model 
 
 The client returns one prepared answer per call and remembers what it was sent:
 
-```csharp title="ScriptedModel.cs"
+```csharp title="ScriptedModel.cs" tab="C#"
 using Legate;
 using Microsoft.Extensions.AI;
 
@@ -40,11 +40,48 @@ public sealed class ScriptedModel(params ChatMessage[] replies) : IChatClient, I
 }
 ```
 
+```fsharp title="ScriptedModel.fs" tab="F#"
+module ScriptedModel
+
+open System
+open System.Collections.Generic
+open System.Threading.Tasks
+open Legate
+open Microsoft.Extensions.AI
+
+let say (text: string) = ChatMessage(ChatRole.Assistant, text)
+
+let call (tool: string) (arguments: (string * obj) list) =
+    let content = FunctionCallContent(Guid.NewGuid().ToString "N", tool, dict arguments)
+    ChatMessage(ChatRole.Assistant, [| content :> AIContent |])
+
+type ScriptedModel(replies: ChatMessage list) =
+    let replies = Queue replies
+    let received = ResizeArray<ChatMessage array>()
+
+    member _.Received = received
+
+    interface ILlmProvider with
+        member _.Id = "scripted"
+        member _.DefaultModel = "test"
+        member _.Capabilities = { Streaming = false; Reasoning = false; ToolCalling = true }
+        member this.CreateChatClient(_, _) = this
+
+    interface IChatClient with
+        member _.GetResponseAsync(messages, _, _) =
+            received.Add(Array.ofSeq messages)
+            Task.FromResult(ChatResponse(replies.Dequeue()))
+
+        member _.GetStreamingResponseAsync(_, _, _) = raise (NotSupportedException())
+        member _.GetService(_, _) = null
+        member _.Dispose() = ()
+```
+
 ## Start a host for each test
 
 In-memory storage keeps tests independent of each other. Add `Legate.Storage.InMemory`, `Legate.Workspace.Process` and `Microsoft.Extensions.Hosting` to the test project:
 
-```csharp title="TestHost.cs"
+```csharp title="TestHost.cs" tab="C#"
 using Legate;
 using Legate.Storage.InMemory;
 using Legate.Workspace.Process;
@@ -83,11 +120,49 @@ public static class TestHost
 }
 ```
 
+```fsharp title="TestHost.fs" tab="F#"
+module TestHost
+
+open System
+open System.IO
+open Legate
+open Legate.Storage.InMemory
+open Legate.Workspace.Process
+open Microsoft.Extensions.AI
+open Microsoft.Extensions.DependencyInjection
+open Microsoft.Extensions.Hosting
+open ScriptedModel
+
+let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+
+let start (model: ScriptedModel) (configure: LegateBuilder -> unit) =
+    let configureTest (legate: LegateBuilder) =
+        legate.Llm.AddProvider model |> ignore
+        legate.Agents.Add("test", fun agent -> { agent with Id = agentId }) |> ignore
+        let root = Path.Combine(Path.GetTempPath(), "legate-tests")
+        let options = ProcessWorkspaceRuntimeOptions(Root = root)
+        legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null)) |> ignore
+        configure legate
+
+    task {
+        let builder = Host.CreateApplicationBuilder()
+        let database = InMemoryDatabase()
+        builder.Services.AddSingleton<ISessionStore>(InMemorySessionStore database) |> ignore
+        builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore database) |> ignore
+        builder.Services.AddSingleton<IChatClient>(model) |> ignore
+        builder.Services.AddLegate(Action<LegateBuilder> configureTest) |> ignore
+
+        let host = builder.Build()
+        do! host.StartAsync()
+        return host
+    }
+```
+
 ## Test a tool
 
 This test uses xUnit and the `OrderTools` source from [Give an agent tools](tools.md#turn-a-method-into-a-tool):
 
-```csharp title="OrderToolTests.cs"
+```csharp title="OrderToolTests.cs" tab="C#"
 using Legate;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -114,11 +189,52 @@ public class OrderToolTests
 }
 ```
 
+```fsharp title="OrderToolTests.fs" tab="F#"
+module OrderToolTests
+
+open Legate
+open Microsoft.Extensions.AI
+open Microsoft.Extensions.DependencyInjection
+open OrderTools
+open ScriptedModel
+open Xunit
+
+[<Fact>]
+let ``The model receives the order`` () =
+    task {
+        let model =
+            new ScriptedModel(
+                [
+                    call "find_order" [ "orderId", "A-100" ]
+                    say "It shipped on Monday."
+                ]
+            )
+
+        use! host = TestHost.start model (fun legate -> legate.Tools.AddSource(OrderTools()) |> ignore)
+        let client = host.Services.GetRequiredService<SessionClient>()
+
+        let! session = client.OpenSessionAsync(TestHost.agentId)
+        let! result = client.PromptAndWaitAsync(session.Id, "Where is order A-100?")
+
+        let toolResult =
+            model.Received[1]
+            |> Seq.collect _.Contents
+            |> Seq.pick (function
+                | :? FunctionResultContent as content -> Some(string content.Result)
+                | _ -> None)
+
+        Assert.Equal(TurnStatus.Completed, result.Status)
+        Assert.Contains("shipped on Monday", toolResult)
+    }
+```
+
 `Received[1]` is the second model call, which contains the tool's result. That is what the real model would see.
+
+F# compiles files in the order the project lists them: `OrderTools.fs`, `ScriptedModel.fs`, `TestHost.fs`, then the tests.
 
 ## Test an approval
 
-```csharp title="ApprovalTests.cs"
+```csharp title="ApprovalTests.cs" tab="C#"
 using Legate;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -162,6 +278,70 @@ public class ApprovalTests
             Task.FromResult<IReadOnlyList<AITool>>([tool]);
     }
 }
+```
+
+```fsharp title="ApprovalTests.fs" tab="F#"
+module ApprovalTests
+
+open System
+open System.Collections.Generic
+open System.Threading.Tasks
+open Legate
+open Microsoft.Extensions.AI
+open Microsoft.Extensions.DependencyInjection
+open ScriptedModel
+open Xunit
+
+type AlwaysAsk() =
+    interface IPermissionPolicy with
+        member _.Evaluate(_) = PermissionVerdict.Ask
+
+type OneTool(tool: AITool) =
+    interface IToolSource with
+        member _.GetTools(_, _) = Task.FromResult<IReadOnlyList<AITool>>([ tool ])
+
+[<Fact>]
+let ``A refund does not run when refused`` () =
+    task {
+        let refunded = ResizeArray<string>()
+
+        let refundOrder =
+            AIFunctionFactory.Create(
+                Func<string, string>(fun orderId ->
+                    refunded.Add orderId
+                    $"Refunded {orderId}."),
+                "refund_order",
+                "Refunds an order."
+            )
+
+        let model =
+            new ScriptedModel(
+                [
+                    call "refund_order" [ "orderId", "A-100" ]
+                    say "I did not refund the order."
+                ]
+            )
+
+        use! host =
+            TestHost.start model (fun legate ->
+                legate.Tools.AddSource(OneTool refundOrder) |> ignore
+                legate.Permissions.UsePolicy(AlwaysAsk()) |> ignore)
+
+        let client = host.Services.GetRequiredService<SessionClient>()
+        let! session = client.OpenSessionAsync(TestHost.agentId)
+
+        let! request =
+            Assert.ThrowsAsync<PermissionApprovalRequiredException>(fun () ->
+                client.PromptAndWaitAsync(session.Id, "Refund A-100."))
+
+        let settled = client.WaitForSettleAsync(session.Id, TimeSpan.FromSeconds 10.0)
+        let refusal = PermissionDecision(request.RequestId, PermissionDecisionKind.Deny)
+        let! _ = client.ReplyAsync(session.Id, refusal)
+        let! result = settled
+
+        Assert.Equal(TurnStatus.Completed, result.Status)
+        Assert.Empty refunded
+    }
 ```
 
 Start `SessionClient.WaitForSettleAsync` before you reply. It only sees turns that settle while it is waiting.

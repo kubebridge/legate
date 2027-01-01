@@ -14,8 +14,12 @@ This page lists the events you can receive from `SessionClient.Subscribe` and `S
 
 The names are those you get with `JsonSerializerOptions.Web`:
 
-```csharp
+```csharp tab="C#"
 var json = JsonSerializer.Serialize<SessionEvent>(evt, JsonSerializerOptions.Web);
+```
+
+```fsharp tab="F#"
+let json = JsonSerializer.Serialize<SessionEvent>(evt, JsonSerializerOptions.Web)
 ```
 
 ```json

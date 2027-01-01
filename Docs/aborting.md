@@ -4,7 +4,7 @@ This page shows how to abort a running turn, how to tell whether it stopped, and
 
 ## Ask the current turn to stop
 
-```csharp
+```csharp tab="C#"
 var target = await client.ReadAbortTargetAsync(session.Id, cancellationToken);
 if (target is not null)
 {
@@ -12,6 +12,15 @@ if (target is not null)
         session.Id, target.TurnId, StopCause.ExplicitAbort, "The user pressed stop.", cancellationToken);
     Console.WriteLine(stop.Outcome);
 }
+```
+
+```fsharp tab="F#"
+match! client.ReadAbortTargetAsync(session.Id, cancellationToken) with
+| null -> ()
+| target ->
+    let cause, reason = StopCause.ExplicitAbort, "The user pressed stop."
+    let! stop = client.AbortAsync(session.Id, target.TurnId, cause, reason, cancellationToken)
+    printfn $"{stop.Outcome}"
 ```
 
 You name the turn you want to stop. That way, a click that arrives late cannot stop the next turn by accident. `SessionClient.ReadAbortTargetAsync` returns null when nothing is running.
@@ -25,10 +34,21 @@ The reason is stored and may be shown to users. It can be up to 512 characters. 
 
 `SessionClient.AbortAsync` returns as soon as the request is stored. To wait until the turn has stopped, use the receipt of the prompt that started it:
 
-```csharp
+```csharp tab="C#"
 var settled = await client.WaitForOperationAsync(receipt, TimeSpan.FromMinutes(1), cancellationToken);
 if (settled.Result?.Outcome is TurnAborted aborted)
     Console.WriteLine($"Stopped: {aborted.Reason}");
+```
+
+```fsharp tab="F#"
+let! settled = client.WaitForOperationAsync(receipt, TimeSpan.FromMinutes 1.0, cancellationToken)
+
+match settled.Result with
+| null -> ()
+| result ->
+    match result.Outcome with
+    | :? TurnAborted as aborted -> printfn $"Stopped: {aborted.Reason}"
+    | _ -> ()
 ```
 
 Subscribers see a `TurnAbortedEvent`. Prompts that were queued behind the turn still run. Work a tool has already done is not undone.
@@ -53,8 +73,13 @@ If the call fails and you do not know whether it arrived, repeat it with the **s
 
 `AbortAsync` throws `InvalidSessionStateException` while the session is `WaitingForInput`. Refuse the pending request instead:
 
-```csharp
+```csharp tab="C#"
 await client.ReplyAsync(session.Id, new PermissionDecision(requestId, PermissionDecisionKind.Deny));
+```
+
+```fsharp tab="F#"
+let refusal = PermissionDecision(requestId, PermissionDecisionKind.Deny)
+let! receipt = client.ReplyAsync(session.Id, refusal)
 ```
 
 The model then gets one more call to respond to the refusal. You can stop the turn at that point.

@@ -38,8 +38,12 @@ type SupportPolicy() =
             | _ -> PermissionVerdict.Deny "This tool is not enabled."
 ```
 
-```csharp
+```csharp tab="C#"
 legate.Permissions.UsePolicy(new SupportPolicy());
+```
+
+```fsharp tab="F#"
+legate.Permissions.UsePolicy(SupportPolicy()) |> ignore
 ```
 
 `Evaluate` is synchronous and runs before every call, so keep it fast. After a refusal the model is told that the call was denied, and the turn goes on.
@@ -50,7 +54,7 @@ In 0.1.3 the policy receives the session, turn and tool name. `PermissionRequest
 
 `RuleBasedPermissionPolicy` reads patterns from options:
 
-```csharp
+```csharp tab="C#"
 legate.Permissions.UsePolicy(new RuleBasedPermissionPolicy(new PermissionsOptions
 {
     DefaultDecision = PermissionDecisionKind.Deny,
@@ -62,6 +66,19 @@ legate.Permissions.UsePolicy(new RuleBasedPermissionPolicy(new PermissionsOption
 }));
 ```
 
+```fsharp tab="F#"
+let allow pattern =
+    PermissionRuleOptions(ToolPattern = pattern, Decision = PermissionDecisionKind.AllowOnce)
+
+let options =
+    PermissionsOptions(
+        DefaultDecision = PermissionDecisionKind.Deny,
+        Rules = ResizeArray [ allow "find_*"; allow "tickets_*" ]
+    )
+
+legate.Permissions.UsePolicy(RuleBasedPermissionPolicy options) |> ignore
+```
+
 The first matching rule wins. `*` matches any text and `?` one character. Rules can allow or deny. They cannot ask a person, which needs a policy of your own.
 
 Two more policies are included. `AllowAllPermissionPolicy` allows everything. `AskForWritesAndExecPermissionPolicy` asks for tools named `write_file`, `write_binary_base64`, `edit_file` and `exec`, and allows the rest.
@@ -70,7 +87,7 @@ Two more policies are included. `AllowAllPermissionPolicy` allows everything. `A
 
 When the verdict is `Ask`, the session moves to `WaitingForInput` and records a `PermissionRequestedEvent`. Answer with `SessionClient.ReplyAsync`:
 
-```csharp
+```csharp tab="C#"
 await client.PromptAsync(session.Id, "Refund order A-100.");
 
 await foreach (var evt in client.Subscribe(session.Id, 0L, cancellationToken))
@@ -87,11 +104,39 @@ await foreach (var evt in client.Subscribe(session.Id, 0L, cancellationToken))
 }
 ```
 
+```fsharp tab="F#"
+open FSharp.Control
+
+let endsTurn (evt: SessionEvent) =
+    match evt with
+    | :? TurnCompletedEvent
+    | :? TurnFailedEvent
+    | :? TurnAbortedEvent -> true
+    | _ -> false
+
+let! receipt = client.PromptAsync(session.Id, "Refund order A-100.")
+
+let events =
+    client.Subscribe(session.Id, 0L, cancellationToken)
+    |> TaskSeq.takeWhileInclusive (endsTurn >> not)
+
+for evt in events do
+    match evt with
+    | :? PermissionRequestedEvent as request ->
+        printf $"Run {request.ToolName}? [y/N] "
+        let allowed = Console.ReadLine() = "y"
+        let decision = if allowed then PermissionDecisionKind.AllowOnce else PermissionDecisionKind.Deny
+        do! client.ReplyAsync(session.Id, PermissionDecision(request.RequestId, decision)) :> Task
+    | _ -> ()
+```
+
 | Decision | Effect |
 |---|---|
 | `AllowOnce` | Runs this call. The next one asks again. |
 | `AllowForSession` | Runs it, and stops asking about this tool in this session. |
 | `Deny` | Refuses this call. The next one asks again. |
+
+The F# loop uses the [FSharp.Control.TaskSeq](events-and-journal.md#follow-a-session) package.
 
 A reply with the wrong `RequestId`, or one that arrives when nothing is waiting, throws `ReplyMismatchException`.
 

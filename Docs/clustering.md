@@ -68,12 +68,20 @@ Do not give the first server several seed nodes for its first start. In 0.1.3 a 
 
 ## Check that a node is ready
 
-```csharp
+```csharp tab="C#"
 builder.Services.AddHealthChecks();
 builder.Services.AddLegate(builder.Configuration, legate => { /* ... */ });
 
 var app = builder.Build();
 app.MapHealthChecks("/ready");
+```
+
+```fsharp tab="F#"
+builder.Services.AddHealthChecks() |> ignore
+builder.Services.AddLegate(builder.Configuration, fun legate -> (* ... *) ()) |> ignore
+
+let app = builder.Build()
+app.MapHealthChecks "/ready" |> ignore
 ```
 
 Call `AddHealthChecks` before `AddLegate`. Otherwise Legate's check is not added, and `/ready` always reports healthy.

@@ -4,7 +4,7 @@ A headless session does one piece of work with nobody watching, closes itself, a
 
 ## Open a session that closes itself
 
-```csharp
+```csharp tab="C#"
 var session = await client.OpenSessionAsync(agentId, new SessionOptions
 {
     Title = "Weekly report",
@@ -15,11 +15,24 @@ var session = await client.OpenSessionAsync(agentId, new SessionOptions
 await client.PromptAsync(session.Id, "Write the weekly report.");
 ```
 
+```fsharp tab="F#"
+let options =
+    SessionOptions(
+        Title = "Weekly report",
+        AutoClose = true,
+        Outcome = SessionOutcomeMode.Structured,
+        Timeout = TimeSpan.FromMinutes 15.0
+    )
+
+let! session = client.OpenSessionAsync(agentId, options)
+let! receipt = client.PromptAsync(session.Id, "Write the weekly report.")
+```
+
 `AutoClose` closes the session after a turn completes. If the turn fails or is stopped, the session stays open so that you can look at it or try again.
 
 `SessionOutcomeMode.Structured` gives the agent two extra tools, `finish` and `fail`, so it can say whether it reached the goal. The result is in `TurnResult.Outcome`:
 
-```csharp
+```csharp tab="C#"
 switch (result.Outcome)
 {
     case TurnFinished { IsImplicit: false } finished:
@@ -34,13 +47,21 @@ switch (result.Outcome)
 }
 ```
 
+```fsharp tab="F#"
+match result.Outcome with
+| :? TurnFinished as finished when not finished.IsImplicit -> printfn $"Done: {finished.Summary}"
+| :? TurnFinished -> printfn "The agent stopped without saying whether it was done."
+| :? TurnFailed as failed -> printfn $"Not done: {failed.Reason}"
+| _ -> ()
+```
+
 Nobody is there to approve anything, so use a [policy](approvals.md) that allows or denies and never asks.
 
 ## Get notified by webhook
 
 Register a destination under a name of your choice:
 
-```csharp
+```csharp tab="C#"
 legate.AddCompletionDestination(TenantId.Default, "reports", _ => new WebhookCompletionSink(
     new WebhookCompletionSinkOptions
     {
@@ -51,14 +72,32 @@ legate.AddCompletionDestination(TenantId.Default, "reports", _ => new WebhookCom
     new SsrfGuardOptions()));
 ```
 
+```fsharp tab="F#"
+let reports (_: IServiceProvider) : ISessionCompletionSink =
+    let options =
+        WebhookCompletionSinkOptions(
+            Endpoint = Uri "https://example.com/hooks/legate",
+            SigningSecret = secret
+        )
+
+    new WebhookCompletionSink(options, SystemHostAddressResolver(), SsrfGuardOptions())
+
+legate.AddCompletionDestination(TenantId.Default, "reports", reports) |> ignore
+```
+
 Then name it when you open the session:
 
-```csharp
+```csharp tab="C#"
 var session = await client.OpenSessionAsync(agentId, new SessionOptions
 {
     AutoClose = true,
     CompletionDestinationId = "reports",
 });
+```
+
+```fsharp tab="F#"
+let options = SessionOptions(AutoClose = true, CompletionDestinationId = "reports")
+let! session = client.OpenSessionAsync(agentId, options)
 ```
 
 A name that is not registered throws `CompletionRoutingException`. In a cluster, register the same names on every node.
@@ -89,8 +128,10 @@ Every turn of the session that settles is reported, whether it completed, failed
 
 Each request has an `X-Legate-Signature` header with the value `sha256=<hex>`: an HMAC-SHA256 of the raw request body, made with your secret. Check it before you parse the body:
 
-```csharp
+```csharp tab="C#"
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 app.MapPost("/hooks/legate", async (HttpRequest request) =>
 {
@@ -110,6 +151,38 @@ app.MapPost("/hooks/legate", async (HttpRequest request) =>
 });
 ```
 
+```fsharp tab="F#"
+open System.IO
+open System.Security.Cryptography
+open System.Text
+open System.Text.Json
+
+app.MapPost(
+    "/hooks/legate",
+    Func<HttpRequest, Task<IResult>>(fun request ->
+        task {
+            use buffer = new MemoryStream()
+            do! request.Body.CopyToAsync(buffer)
+            let body = buffer.ToArray()
+
+            let hash = Convert.ToHexStringLower(HMACSHA256.HashData(secret, body))
+            let expected = Encoding.UTF8.GetBytes $"sha256={hash}"
+            let actual = Encoding.UTF8.GetBytes(request.Headers["X-Legate-Signature"].ToString())
+
+            if CryptographicOperations.FixedTimeEquals(expected, actual) then
+                let completion =
+                    JsonSerializer.Deserialize<WebhookCompletionPayload>(body, JsonSerializerOptions.Web)
+
+                let key = request.Headers["Idempotency-Key"].ToString()
+                // Skip the message if you have already handled this key.
+                return Results.Ok()
+            else
+                return Results.Unauthorized()
+        })
+)
+|> ignore
+```
+
 ## Handle retries
 
 - A delivery that does not get a 2xx answer is repeated about once a minute **with no maximum**. `Legate:Completion:MaxDeliveryAttempts` has no effect in 0.1.3.
@@ -120,8 +193,12 @@ app.MapPost("/hooks/legate", async (HttpRequest request) =>
 
 Webhooks to private and loopback addresses are refused. Allow a host by name or address:
 
-```csharp
+```csharp tab="C#"
 var guard = new SsrfGuardOptions { AllowList = ["hooks.internal.example.com"] };
+```
+
+```fsharp tab="F#"
+let guard = SsrfGuardOptions(AllowList = ResizeArray [ "hooks.internal.example.com" ])
 ```
 
 ## Deliver somewhere else
