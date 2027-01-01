@@ -88,14 +88,12 @@ let private createServices (chatClient: ScriptedChatClient) (tools: StaticToolSo
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                builder.Tools.AddSource(tools) |> ignore)
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+            builder.Tools.AddSource(tools))
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore
@@ -212,29 +210,14 @@ let ``SetAgent switches the actual provider client on the next prompt`` () : Tas
 
         services.AddLegate(
             Action<LegateBuilder>(fun builder ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+                builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+                builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
-                builder.Agents.Add(
-                    "first",
-                    Func<Agent, Agent>(fun agent ->
-                        { agent with
-                            Model = ModelReference.Parse("switch-test/first")
-                        })
-                )
-                |> ignore
+                builder.Agents.Add("first", fun agent -> agent.Model <- ModelReference.Parse("switch-test/first"))
 
-                builder.Agents.Add(
-                    "second",
-                    Func<Agent, Agent>(fun agent ->
-                        { agent with
-                            Model = ModelReference.Parse("switch-test/second")
-                        })
-                )
-                |> ignore)
+                builder.Agents.Add("second", fun agent -> agent.Model <- ModelReference.Parse("switch-test/second")))
         )
-        |> ignore
 
         services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
         |> ignore
@@ -309,20 +292,12 @@ let ``Registered providers do not bypass the host chat pipeline without opt-in``
 
         services.AddLegate(
             Action<LegateBuilder>(fun builder ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+                builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+                builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
-                builder.Agents.Add(
-                    "host",
-                    Func<Agent, Agent>(fun agent ->
-                        { agent with
-                            Model = ModelReference.Parse("switch-test/first")
-                        })
-                )
-                |> ignore)
+                builder.Agents.Add("host", fun agent -> agent.Model <- ModelReference.Parse("switch-test/first")))
         )
-        |> ignore
 
         services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
         |> ignore
@@ -406,22 +381,18 @@ let ``Facade runs a delegated sub-agent and returns to its parent`` () : Task =
 
         services.AddLegate(
             Action<LegateBuilder>(fun builder ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Agents.Add("parent", Func<Agent, Agent>(id)) |> ignore
+                builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+                builder.Storage.UseSessionStore(InMemorySessionStore(database))
+                builder.Agents.Add("parent", ignore)
 
                 builder.Agents.Add(
                     "explore",
-                    Func<Agent, Agent>(fun agent ->
-                        { agent with
-                            Description = "Read-only explorer"
-                            SystemPrompt = "Report findings."
-                        })
-                )
-                |> ignore)
+                    fun agent ->
+                        agent.Description <- "Read-only explorer"
+                        agent.SystemPrompt <- "Report findings."
+                ))
         )
-        |> ignore
 
         services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
         |> ignore
@@ -1517,13 +1488,11 @@ let ``Without a chat client startup fails explicitly`` () =
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore)
+        (fun (builder: LegateBuilder) ->
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()))
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore
@@ -1563,15 +1532,13 @@ let private createServicesWithAgents
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                builder.Tools.AddSource(tools) |> ignore
-                builder.Agents.UseStore(agents) |> ignore)
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+            builder.Tools.AddSource(tools)
+            builder.Agents.UseStore(agents))
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore

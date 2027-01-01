@@ -19,7 +19,7 @@ legate.Llm.AddOpenAI(builder.Configuration);
 ```fsharp tab="OpenAI, F#"
 open Legate.Llm.OpenAI
 
-legate.Llm.AddOpenAI(builder.Configuration) |> ignore
+legate.Llm.AddOpenAI(builder.Configuration)
 ```
 
 ```csharp tab="Anthropic, C#"
@@ -31,7 +31,7 @@ legate.Llm.AddAnthropic(builder.Configuration);
 ```fsharp tab="Anthropic, F#"
 open Legate.Llm
 
-legate.Llm.AddAnthropic(builder.Configuration) |> ignore
+legate.Llm.AddAnthropic(builder.Configuration)
 ```
 
 ```csharp tab="Google, C#"
@@ -43,7 +43,7 @@ legate.Services.AddGoogle(builder.Configuration);
 ```fsharp tab="Google, F#"
 open Legate.Llm
 
-legate.Services.AddGoogle(builder.Configuration) |> ignore
+legate.Services.AddGoogle(builder.Configuration)
 ```
 
 Each reads its section under `Legate:Llm:Providers`:
@@ -108,7 +108,7 @@ legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhos
 ```fsharp tab="F#"
 open Legate.Llm.OpenAI
 
-legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhost:11434/v1") |> ignore
+legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhost:11434/v1")
 ```
 
 ```json title="appsettings.json"

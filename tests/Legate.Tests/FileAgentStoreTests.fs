@@ -401,19 +401,11 @@ let ``AddLegate composes file layers over the backing store`` () =
         LegateServiceCollectionExtensions.AddLegate(
             services,
             Action<LegateBuilder>(fun builder ->
-                builder.Agents.UseStore(backing) |> ignore
-                builder.Agents.AddFromDirectory(dir) |> ignore
+                builder.Agents.UseStore(backing)
+                builder.Agents.AddFromDirectory(dir)
 
-                builder.Agents.Add(
-                    "code-agent",
-                    Func<Agent, Agent>(fun agent ->
-                        { agent with
-                            SystemPrompt = "Code prompt."
-                        })
-                )
-                |> ignore)
+                builder.Agents.Add("code-agent", fun agent -> agent.SystemPrompt <- "Code prompt."))
         )
-        |> ignore
 
         use provider = services.BuildServiceProvider()
         let store = provider.GetRequiredService<IAgentStore>()
@@ -426,6 +418,67 @@ let ``AddLegate composes file layers over the backing store`` () =
         Directory.Delete(dir, true)
 
 [<Fact>]
+let ``An agent registered in code keeps every option`` () =
+    let id = AgentId.New()
+    let variables = Dictionary<string, string>()
+    let permissions = PermissionDefaults()
+    let tools = ToolSelection()
+
+    let schedule =
+        {
+            Cron = "0 9 * * 1-5"
+            TimeZone = "Europe/Berlin"
+            Message = "Standup"
+            Enabled = true
+        }
+
+    let services = ServiceCollection()
+
+    services.AddLegate(fun builder ->
+        builder.Agents.UseStore(InMemoryStoreFactory.agentStore (InMemoryDatabase()))
+        builder.Agents.Add(" plain ", ignore)
+
+        builder.Agents.Add(
+            "full",
+            fun agent ->
+                agent.Id <- id
+                agent.Description <- "Reviews drafts."
+                agent.Model <- ModelReference.Parse "test/model"
+                agent.SystemPrompt <- "Review."
+                agent.EnvironmentVariables <- variables
+                agent.PermissionDefaults <- permissions
+                agent.ToolSelection <- tools
+                agent.PackageReference <- "package-1"
+                agent.Enabled <- false
+                agent.Schedule <- schedule
+        ))
+
+    use provider = services.BuildServiceProvider()
+    let store = provider.GetRequiredService<IAgentStore>()
+
+    let agents =
+        store.ListAgents(TenantId.Default, CancellationToken.None).GetAwaiter().GetResult()
+
+    let plain = agents |> Seq.find (fun agent -> agent.Name = "plain")
+    plain.Tenant |> should equal TenantId.Default
+    plain.Enabled |> should equal true
+    plain.SystemPrompt |> should equal ""
+    Assert.Null plain.Description
+    Assert.Null plain.Schedule
+
+    let full = agents |> Seq.find (fun agent -> agent.Name = "full")
+    full.Id |> should equal id
+    full.Description |> should equal "Reviews drafts."
+    full.Model |> should equal (ModelReference.Parse "test/model")
+    full.SystemPrompt |> should equal "Review."
+    Assert.Same(variables, full.EnvironmentVariables)
+    Assert.Same(permissions, full.PermissionDefaults)
+    Assert.Same(tools, full.ToolSelection)
+    full.PackageReference |> should equal "package-1"
+    full.Enabled |> should equal false
+    full.Schedule |> should equal schedule
+
+[<Fact>]
 let ``AddLegate without file layers keeps the backing registration`` () =
     let database = InMemoryDatabase()
     let backing = InMemoryStoreFactory.agentStore database
@@ -434,9 +487,8 @@ let ``AddLegate without file layers keeps the backing registration`` () =
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        Action<LegateBuilder>(fun builder -> builder.Agents.UseStore(backing) |> ignore)
+        Action<LegateBuilder>(fun builder -> builder.Agents.UseStore(backing))
     )
-    |> ignore
 
     use provider = services.BuildServiceProvider()
     let store = provider.GetRequiredService<IAgentStore>()

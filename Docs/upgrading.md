@@ -14,6 +14,14 @@ Legate is at version 0.1, and its API can still change between releases. Keep al
 
 Turns that were interrupted are [recovered](durability.md) by the new version.
 
+## Change code written for 0.1.3
+
+The registration methods became simpler after 0.1.3. The compiler points at every line you have to change:
+
+- Registration methods such as `AddLegate`, `UseLegate`, `AddOpenAI` and `UseSqlite` return nothing. Write one statement per call instead of a chain, and delete `|> ignore` after them in F#.
+- `Agents.Add` gives you an `AgentOptions` to set instead of an `Agent` to return. Delete `return agent;` in C#. In F#, replace `{ agent with Id = agentId }` with `agent.Id <- agentId`.
+- `AddLegate`, `UseSqlite` and `AddLegateMigrations` take a plain F# function. Delete wrappers such as `Action<LegateBuilder>`, and pass the function itself where you wrote `?configure = Some`.
+
 ## How tables are created
 
 By default Legate creates and updates its tables the first time it uses the database. With SQLite this needs no attention.
@@ -45,7 +53,7 @@ var connectionString = Environment.GetEnvironmentVariable("Legate__Storage__Post
 
 var services = new ServiceCollection();
 services.AddLogging(logging => logging.AddFluentMigratorConsole());
-services.AddLegateMigrations((MigrationOptions options) => options.Schema = "legate");
+services.AddLegateMigrations(options => options.Schema = "legate");
 services.ConfigureRunner(runner => runner
     .AddPostgres()
     .WithGlobalConnectionString(connectionString)
@@ -68,8 +76,7 @@ let main _ =
     let services = ServiceCollection()
     services.AddLogging(fun logging -> logging.AddFluentMigratorConsole() |> ignore) |> ignore
 
-    services.AddLegateMigrations(Action<MigrationOptions>(fun options -> options.Schema <- "legate"))
-    |> ignore
+    services.AddLegateMigrations(fun options -> options.Schema <- "legate")
 
     services.ConfigureRunner(fun runner ->
         runner

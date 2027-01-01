@@ -22,9 +22,8 @@ type GoogleServiceCollectionExtensions =
     /// ILlmProvider singleton.
     /// <param name="services">The container to add the provider to.</param>
     /// <param name="section">The <c>Legate:Llm:Providers:Google</c> configuration section to bind.</param>
-    /// <returns>The same container, for call chaining.</returns>
     [<Extension>]
-    static member AddGoogle(services: IServiceCollection, section: IConfigurationSection) : IServiceCollection =
+    static member AddGoogle(services: IServiceCollection, section: IConfigurationSection) : unit =
         ArgumentNullException.ThrowIfNull(services)
         ArgumentNullException.ThrowIfNull(section)
 
@@ -37,7 +36,6 @@ type GoogleServiceCollectionExtensions =
 
         services.AddSingleton<GoogleLlmOptions>(options) |> ignore
         services.AddSingleton<ILlmProvider, GoogleProvider>() |> ignore
-        services
 
     /// Registers the Google Gemini provider from the application
     /// configuration: reads the
@@ -45,9 +43,8 @@ type GoogleServiceCollectionExtensions =
     /// section overload.
     /// <param name="services">The container to add the provider to.</param>
     /// <param name="configuration">The application configuration holding the provider section.</param>
-    /// <returns>The same container, for call chaining.</returns>
     [<Extension>]
-    static member AddGoogle(services: IServiceCollection, configuration: IConfiguration) : IServiceCollection =
+    static member AddGoogle(services: IServiceCollection, configuration: IConfiguration) : unit =
         ArgumentNullException.ThrowIfNull(services)
         ArgumentNullException.ThrowIfNull(configuration)
 

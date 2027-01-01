@@ -37,16 +37,14 @@ let private createSqliteServices (path: string) (chatClient: ScriptedChatClient)
     // Dot's composition: one UseSqlite file plus the stores over it, then
     // AddLegate without Storage builder calls (the facade resolves
     // ISessionStore from the container, like the sample host).
-    SqliteServiceCollectionExtensions.UseSqlite(services, path) |> ignore
+    SqliteServiceCollectionExtensions.UseSqlite(services, path)
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore)
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()))
     )
-    |> ignore
 
     services.AddSingleton<IChatClient>(chatClient) |> ignore
     services

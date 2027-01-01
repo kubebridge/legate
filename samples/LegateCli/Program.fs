@@ -6,6 +6,7 @@ open System.Collections.Generic
 open System.Threading
 open System.Threading.Tasks
 open Legate
+open Legate.Llm
 open Legate.Llm.OpenAI
 open Legate.Mcp
 open Legate.Storage.InMemory
@@ -182,43 +183,35 @@ let private buildServices
     (database: InMemoryDatabase)
     (start: CliStart)
     : unit =
-    LegateServiceCollectionExtensions.AddLegate(
-        services,
-        Action<LegateBuilder>(fun builder ->
-            builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+    services.AddLegate(fun builder ->
+        builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
-            let workspaceOptions = ProcessWorkspaceRuntimeOptions()
-            workspaceOptions.Root <- Environment.CurrentDirectory
+        let workspaceOptions = ProcessWorkspaceRuntimeOptions()
+        workspaceOptions.Root <- Environment.CurrentDirectory
 
-            builder.Workspace.UseRuntime(ProcessWorkspaceRuntime(workspaceOptions, null, null))
-            |> ignore
+        builder.Workspace.UseRuntime(ProcessWorkspaceRuntime(workspaceOptions, null, null))
 
-            if start.Scripted then
-                builder.Tools.AddSource(StaticSource(ResizeArray<AITool>([| scriptedEchoTool () |])))
-                |> ignore
-            else
-                match start.Provider.ToLowerInvariant() with
-                | "anthropic" -> builder.Llm.AddAnthropicCompatible(configuration) |> ignore
-                | "openai" -> builder.Llm.AddOpenAI(configuration) |> ignore
-                | "google" ->
-                    Legate.Llm.GoogleServiceCollectionExtensions.AddGoogle(builder.Services, configuration)
-                    |> ignore
-                | unknown ->
-                    raise (
-                        InvalidOperationException(
-                            $"Unknown --provider '{unknown}': expected anthropic, openai, or google."
-                        )
+        if start.Scripted then
+            builder.Tools.AddSource(StaticSource(ResizeArray<AITool>([| scriptedEchoTool () |])))
+        else
+            match start.Provider.ToLowerInvariant() with
+            | "anthropic" -> builder.Llm.AddAnthropicCompatible(configuration)
+            | "openai" -> builder.Llm.AddOpenAI(configuration)
+            | "google" -> builder.Services.AddGoogle(configuration)
+            | unknown ->
+                raise (
+                    InvalidOperationException(
+                        $"Unknown --provider '{unknown}': expected anthropic, openai, or google."
                     )
+                )
 
-            match start.McpPath with
-            | null -> ()
-            | path ->
-                if System.IO.File.Exists(path) then
-                    builder.Tools.AddMcpServersFromConfig(path) |> ignore
-                else
-                    raise (InvalidOperationException($"The --mcp path '{path}' does not exist.")))
-    )
-    |> ignore
+        match start.McpPath with
+        | null -> ()
+        | path ->
+            if System.IO.File.Exists(path) then
+                builder.Tools.AddMcpServersFromConfig(path)
+            else
+                raise (InvalidOperationException($"The --mcp path '{path}' does not exist.")))
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore

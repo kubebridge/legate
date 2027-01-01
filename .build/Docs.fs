@@ -1312,6 +1312,12 @@ let private frame (version: string) (nav: NavGroup list) (page: Page) =
     let search =
         "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m15.5 15.5 5 5\"/></svg>"
 
+    let language =
+        if content.Contains "data-tab=\"C#\"" || content.Contains ", C#\"" then
+            "<div class=\"language\" role=\"group\" aria-label=\"Language of the samples\"><button type=\"button\" aria-pressed=\"true\">C#</button><button type=\"button\" aria-pressed=\"false\">F#</button></div>"
+        else
+            ""
+
     $"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1338,6 +1344,7 @@ let private frame (version: string) (nav: NavGroup list) (page: Page) =
   <a class="brand" href="{site}index.html" aria-label="Legate home"><svg width="26" height="33" aria-hidden="true"><use href="#standard"/></svg>Legate</a>
   <nav class="top-links" aria-label="Main navigation">{siteLinks}{docsLink}</nav>
   <button class="find" type="button" hidden>{search}<span>Search</span><kbd>/</kbd></button>
+  {language}
   <button class="theme-btn" type="button" aria-label="Switch color theme"></button>
   <a class="top-github" href="{repository}">GitHub</a>
   <details class="menu">

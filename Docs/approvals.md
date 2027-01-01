@@ -43,7 +43,7 @@ legate.Permissions.UsePolicy(new SupportPolicy());
 ```
 
 ```fsharp tab="F#"
-legate.Permissions.UsePolicy(SupportPolicy()) |> ignore
+legate.Permissions.UsePolicy(SupportPolicy())
 ```
 
 `Evaluate` is synchronous and runs before every call, so keep it fast. After a refusal the model is told that the call was denied, and the turn goes on.
@@ -76,7 +76,7 @@ let options =
         Rules = ResizeArray [ allow "find_*"; allow "tickets_*" ]
     )
 
-legate.Permissions.UsePolicy(RuleBasedPermissionPolicy options) |> ignore
+legate.Permissions.UsePolicy(RuleBasedPermissionPolicy options)
 ```
 
 The first matching rule wins. `*` matches any text and `?` one character. Rules can allow or deny. They cannot ask a person, which needs a policy of your own.

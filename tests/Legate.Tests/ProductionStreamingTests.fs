@@ -90,14 +90,12 @@ let private createServices
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                builder.Tools.AddSource(tools) |> ignore)
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+            builder.Tools.AddSource(tools))
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(journal) |> ignore
     // These test journals decorate append/replay over this same database.

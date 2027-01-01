@@ -132,22 +132,19 @@ type LegateAspNetCoreExtensions =
     /// Configures trusted tenant selection after configuration binding.
     /// <param name="builder">The existing runtime builder.</param>
     /// <param name="configure">Code overrides, including an optional trusted request resolver.</param>
-    /// <returns>The same builder.</returns>
     [<Extension>]
-    static member ConfigureAspNetCore(builder: LegateBuilder, configure: Action<LegateAspNetCoreOptions>) =
+    static member ConfigureAspNetCore(builder: LegateBuilder, configure: Action<LegateAspNetCoreOptions>) : unit =
         ArgumentNullException.ThrowIfNull(builder)
         ArgumentNullException.ThrowIfNull(configure)
         builder.Services.Configure<LegateAspNetCoreOptions>(configure) |> ignore
-        builder
 
     /// Registers the runtime using the Legate configuration section and local defaults.
     /// Session metadata and events are process-local and lost on restart. Process workspace is not a sandbox.
     /// A provider/model remains explicit; cluster mode requires explicit execution providers.
     /// <param name="services">Application services.</param>
     /// <param name="configuration">Application configuration.</param>
-    /// <returns>The same services.</returns>
     [<Extension>]
-    static member AddLegate(services: IServiceCollection, configuration: IConfiguration) =
+    static member AddLegate(services: IServiceCollection, configuration: IConfiguration) : unit =
         LegateAspNetCoreExtensions.AddLegate(services, configuration, Action<LegateBuilder>(ignore))
 
     /// Binds configuration first, then applies code overrides on the existing runtime builder.
@@ -156,11 +153,10 @@ type LegateAspNetCoreExtensions =
     /// <param name="services">Application services.</param>
     /// <param name="configuration">Application configuration.</param>
     /// <param name="configure">Runtime and adapter code overrides.</param>
-    /// <returns>The same services.</returns>
     [<Extension>]
     static member AddLegate
         (services: IServiceCollection, configuration: IConfiguration, configure: Action<LegateBuilder>)
-        =
+        : unit =
         ArgumentNullException.ThrowIfNull(services)
         ArgumentNullException.ThrowIfNull(configuration)
         ArgumentNullException.ThrowIfNull(configure)
@@ -197,20 +193,13 @@ type LegateAspNetCoreExtensions =
             )
             |> ignore
 
-            LegateServiceCollectionExtensions.AddLegate(
-                services,
-                Action<LegateBuilder>(fun builder ->
-                    builder.UseConfiguration(section) |> ignore
-                    configure.Invoke(builder)
+            services.AddLegate(fun builder ->
+                builder.UseConfiguration(section)
+                configure.Invoke(builder)
 
-                    builder.AddExecutionValidation(
-                        Action<IServiceProvider, ClusterMode>(fun provider mode ->
-                            registration.ValidateClient()
-                            Composition.validate provider mode)
-                    )
-                    |> ignore)
-            )
-            |> ignore
+                builder.AddExecutionValidation(fun provider mode ->
+                    registration.ValidateClient()
+                    Composition.validate provider mode))
 
             services.TryAddSingleton<InMemoryDatabase>() |> ignore
 
@@ -326,15 +315,12 @@ type LegateAspNetCoreExtensions =
             services.Add(scoped)
             registration.ClientDescriptor <- scoped
 
-        services
-
     /// Installs trusted tenant resolution and immutable request-client binding, not endpoints or authentication.
     /// Place after routing and application authentication/authorization, before session-using endpoints.
     /// Request completion/cancellation never aborts an accepted turn; hosted services own startup and drain.
     /// <param name="app">The application pipeline.</param>
-    /// <returns>The same pipeline.</returns>
     [<Extension>]
-    static member UseLegate(app: IApplicationBuilder) =
+    static member UseLegate(app: IApplicationBuilder) : unit =
         ArgumentNullException.ThrowIfNull(app)
 
         match app.ApplicationServices.GetService<AdapterRegistration>() with
@@ -391,5 +377,3 @@ type LegateAspNetCoreExtensions =
                     :> Task))
         )
         |> ignore
-
-        app

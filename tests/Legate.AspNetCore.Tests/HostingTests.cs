@@ -90,7 +90,7 @@ public sealed class HostingTests
     private static readonly AgentId Agent = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
     private static WebApplicationBuilder Builder() => WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
     private static void RegisterAgent(LegateBuilder legate, string model = "test/model") => legate.Agents.Add("test", agent =>
-    { agent.Id = Agent; agent.Model = ModelReference.Parse(model); return agent; });
+    { agent.Id = Agent; agent.Model = ModelReference.Parse(model); });
     private static WebApplication Create(ControlledChat chat, Action<WebApplicationBuilder>? extra = null, bool middleware = true)
     {
         var builder = Builder();

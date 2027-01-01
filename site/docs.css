@@ -64,8 +64,7 @@ figure.code figcaption + pre { padding-top: 12px; }
 .tab-row ~ .tab pre { padding-top: 14px; }
 .copy { position: absolute; top: 9px; right: 10px; padding: 6px 12px; background: var(--panel); border: 0; border-radius: 4px; color: var(--ink-3); font-size: .9375rem; font-weight: 560; }
 .copy:hover { color: var(--ink); background: var(--tint); }
-.tabs .copy { top: -43px; }
-.doc pre .c { color: var(--ink-3); }
+.tab-row ~ .tab .copy { top: -43px; }
 
 /* Callouts: blue to know, green to use, amber to watch out for */
 .markdown-alert { --kind: var(--field-work); --soft: var(--blue-soft); position: relative; margin: 26px 0; padding: 18px 24px 20px; background: var(--soft); border-radius: 4px; }
@@ -130,6 +129,11 @@ figure.code figcaption + pre { padding-top: 12px; }
 .find svg, .docbar svg { width: 18px; height: 18px; flex: none; }
 .find span { margin-right: 36px; }
 .find kbd { font: 500 .875rem var(--mono); color: var(--ink-3); }
+@media (min-width: 961px) and (max-width: 1060px) {
+  .top { --gap: 20px; }
+  .find span { margin-right: 0; }
+  .find kbd { display: none; }
+}
 .search { width: min(44rem, calc(100vw - 32px)); max-height: min(38rem, calc(100dvh - 96px)); margin: 80px auto auto; padding: 0; border: 0; border-radius: 8px; background: var(--panel); color: var(--ink); overflow: hidden; }
 .search[open] { display: flex; flex-direction: column; }
 .search::backdrop { background: color-mix(in srgb, var(--bg) 78%, transparent); }

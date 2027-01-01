@@ -7,17 +7,13 @@ An agent is a named definition that sessions refer to by ID. This page shows how
 ```csharp tab="C#"
 var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
 
-legate.Agents.Add("support", agent =>
-{
-    agent.Id = agentId;
-    return agent;
-});
+legate.Agents.Add("support", agent => agent.Id = agentId);
 ```
 
 ```fsharp tab="F#"
 let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
-legate.Agents.Add("support", fun agent -> { agent with Id = agentId }) |> ignore
+legate.Agents.Add("support", fun agent -> agent.Id <- agentId)
 ```
 
 Generate the ID once with `AgentId.New()` and keep it in your source or configuration. Stored sessions point to it. If you leave it out, the agent gets a new ID each time the process starts, and older sessions can no longer run.
@@ -60,7 +56,6 @@ legate.Agents.Add("researcher", agent =>
 {
     agent.Id = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAW");
     agent.Model = ModelReference.Parse("anthropic/claude-sonnet-5");
-    return agent;
 });
 
 services.AddSingleton<Func<ModelReference, IChatClient>>(provider => model =>
@@ -70,18 +65,12 @@ services.AddSingleton<Func<ModelReference, IChatClient>>(provider => model =>
 ```
 
 ```fsharp tab="F#"
-legate.Agents.Add(
-    "researcher",
-    fun agent ->
-        { agent with
-            Id = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAW"
-            Model = ModelReference.Parse "anthropic/claude-sonnet-5"
-        }
-)
-|> ignore
+legate.Agents.Add("researcher", fun agent ->
+    agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAW"
+    agent.Model <- ModelReference.Parse "anthropic/claude-sonnet-5")
 
 let clientFor (provider: IServiceProvider) =
-    Func<ModelReference, IChatClient>(fun model ->
+    Func<_, _>(fun (model: ModelReference) ->
         provider.GetServices<ILlmProvider>()
         |> Seq.find (fun candidate -> candidate.Id = model.Provider)
         |> _.CreateChatClient(model, null))
@@ -101,21 +90,14 @@ legate.Agents.Add("reviewer", agent =>
     agent.Id = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAX");
     agent.Description = "Checks a draft reply for tone and factual errors.";
     agent.SystemPrompt = "You review customer replies. List problems only.";
-    return agent;
 });
 ```
 
 ```fsharp tab="F#"
-legate.Agents.Add(
-    "reviewer",
-    fun agent ->
-        { agent with
-            Id = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAX"
-            Description = "Checks a draft reply for tone and factual errors."
-            SystemPrompt = "You review customer replies. List problems only."
-        }
-)
-|> ignore
+legate.Agents.Add("reviewer", fun agent ->
+    agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAX"
+    agent.Description <- "Checks a draft reply for tone and factual errors."
+    agent.SystemPrompt <- "You review customer replies. List problems only.")
 ```
 
 The sub-agent runs inside the same turn, with its own `SystemPrompt` and a fresh conversation that contains only the task. It sees the same tools as the session, and its answer goes back to the calling agent as a tool result. Its token use counts towards the turn.
@@ -134,7 +116,7 @@ legate.Agents.AddFromDirectory("agents");
 ```
 
 ```fsharp tab="F#"
-legate.Agents.AddFromDirectory "agents" |> ignore
+legate.Agents.AddFromDirectory "agents"
 ```
 
 Each `.md` file in the folder is one agent. The text below the second `---` is its system prompt:

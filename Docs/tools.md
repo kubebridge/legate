@@ -48,7 +48,7 @@ let findOrder (orderId: string) (cancellationToken: CancellationToken) =
 type OrderTools() =
     let findOrderTool =
         AIFunctionFactory.Create(
-            Func<string, CancellationToken, Task<string>>(findOrder),
+            Func<_, _, _> findOrder,
             "find_order",
             "Looks up an order by its number, for example A-100."
         )
@@ -65,12 +65,12 @@ legate.Tools.AddSource(new OrderTools());
 ```
 
 ```fsharp tab="F#"
-legate.Tools.AddSource(OrderTools()) |> ignore
+legate.Tools.AddSource(OrderTools())
 ```
 
 The method name, parameter names and descriptions are what the model reads, so write them for the model. A `CancellationToken` parameter is filled in for you and is not shown to it.
 
-In F#, a delegate keeps the parameter names of the function you give it, but not `[<Description>]` attributes. Explain each argument in the tool's description. Partially applied functions lose their parameter names as well, so wrap them in a lambda.
+In F#, a delegate keeps the parameter names of the function you give it, but not `[<Description>]` attributes. Explain each argument in the tool's description. The names are lost when you apply a function partially, or when a parameter is an interface or a class that others can inherit from. Wrap those functions in a lambda.
 
 ## Use your own services
 
@@ -81,7 +81,7 @@ legate.Tools.AddSource<CustomerTools>();
 ```
 
 ```fsharp tab="F#"
-legate.Tools.AddSource<CustomerTools>() |> ignore
+legate.Tools.AddSource<CustomerTools>()
 ```
 
 ```csharp tab="C#"
@@ -192,7 +192,7 @@ open Legate.Storage.Postgres
 let definitions: IAgentCustomToolStore =
     PostgresAgentStore(PostgresOptions(ConnectionString = connectionString))
 
-legate.Tools.AddCustomTools definitions |> ignore
+legate.Tools.AddCustomTools definitions
 ```
 
 ```csharp tab="C#"
@@ -240,7 +240,7 @@ legate.Tools.AddCustomTools(definitions, null, new SsrfGuardOptions { AllowList 
 
 ```fsharp tab="F#"
 let guard = SsrfGuardOptions(AllowList = ResizeArray [ "inventory.internal" ])
-legate.Tools.AddCustomTools(definitions, null, guard) |> ignore
+legate.Tools.AddCustomTools(definitions, null, guard)
 ```
 
 ## Next steps

@@ -46,8 +46,7 @@ let ``AddAnthropic registers the native provider bound from configuration`` () =
                 "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
             ]
 
-    let provider =
-        registerSingle (fun builder -> builder.Llm.AddAnthropic(config) |> ignore)
+    let provider = registerSingle (fun builder -> builder.Llm.AddAnthropic(config))
 
     provider.Id |> should equal "anthropic"
     provider.DefaultModel |> should equal AnthropicLlmOptions.DefaultModel
@@ -64,8 +63,7 @@ let ``AddAnthropic honours configuration overrides`` () =
                 "Legate:Llm:Providers:anthropic:Model", "claude-sonnet-4-5-20250929"
             ]
 
-    let provider =
-        registerSingle (fun builder -> builder.Llm.AddAnthropic(config) |> ignore)
+    let provider = registerSingle (fun builder -> builder.Llm.AddAnthropic(config))
 
     provider.DefaultModel |> should equal "claude-sonnet-4-5-20250929"
 
@@ -82,8 +80,7 @@ let ``AddAnthropic honours the configure callback`` () =
             builder.Llm.AddAnthropic(
                 config,
                 Action<AnthropicLlmOptions>(fun options -> options.Model <- "claude-sonnet-4-5-20250929")
-            )
-            |> ignore)
+            ))
 
     provider.DefaultModel |> should equal "claude-sonnet-4-5-20250929"
 
@@ -99,11 +96,11 @@ let ``AddAnthropic without a model fails validation`` () =
     let services = ServiceCollection()
     let builder = LegateBuilder(services)
 
-    Assert.Throws<InvalidOperationException>(fun () -> builder.Llm.AddAnthropic(config) |> ignore)
+    Assert.Throws<InvalidOperationException>(fun () -> builder.Llm.AddAnthropic(config))
     |> ignore
 
 [<Fact>]
-let ``Registration chains on the same builder`` () =
+let ``Registration takes an F# function for the options`` () =
     let config =
         buildConfig
             [
@@ -113,13 +110,7 @@ let ``Registration chains on the same builder`` () =
     let services = ServiceCollection()
     let builder = LegateBuilder(services)
 
-    let chained =
-        builder.Llm.AddAnthropic(
-            config,
-            Action<AnthropicLlmOptions>(fun options -> options.Model <- "claude-sonnet-4-5-20250929")
-        )
-
-    Object.ReferenceEquals(chained, builder.Llm) |> should equal true
+    builder.Llm.AddAnthropic(config, (fun options -> options.Model <- "claude-sonnet-4-5-20250929"))
 
     use provider = services.BuildServiceProvider()
 

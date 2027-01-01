@@ -142,7 +142,8 @@ let ``SystemLlmRandom different seeds produce different sequences`` () =
 [<Fact>]
 let ``AddLegate resolves the seams as singletons`` () =
     let services = ServiceCollection()
-    let provider = AddLegate(services).BuildServiceProvider()
+    services.AddLegate()
+    let provider = services.BuildServiceProvider()
 
     let clock = provider.GetService<TimeProvider>()
     let delay = provider.GetService<ILlmDelay>()
@@ -164,7 +165,8 @@ let ``AddLegate does not override host-registered seams`` () =
     services.AddSingleton<TimeProvider>(fake) |> ignore
     services.AddSingleton<ILlmDelay>(RecordingDelay() :> ILlmDelay) |> ignore
 
-    let provider = AddLegate(services).BuildServiceProvider()
+    services.AddLegate()
+    let provider = services.BuildServiceProvider()
 
     provider.GetService<TimeProvider>() |> should equal fake
     let delay = provider.GetService<ILlmDelay>()
@@ -175,7 +177,8 @@ let ``AddLegate delay composes with the registered clock`` () =
     let fake = FakeTimeProvider()
     let services = ServiceCollection()
     services.AddSingleton<TimeProvider>(fake) |> ignore
-    let provider = AddLegate(services).BuildServiceProvider()
+    services.AddLegate()
+    let provider = services.BuildServiceProvider()
 
     let delay = provider.GetService<ILlmDelay>() |> nonNull
     let task = delay.Delay(TimeSpan.FromMinutes 1., CancellationToken.None)

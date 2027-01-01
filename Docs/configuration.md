@@ -11,10 +11,7 @@ services.AddLegate(legate => legate.UseConfiguration(configuration.GetSection("L
 ```
 
 ```fsharp tab="F#"
-let configure (legate: LegateBuilder) =
-    legate.UseConfiguration(configuration.GetSection "Legate") |> ignore
-
-services.AddLegate(Action<LegateBuilder> configure) |> ignore
+services.AddLegate(fun legate -> legate.UseConfiguration(configuration.GetSection "Legate"))
 ```
 
 ```json title="appsettings.json"

@@ -7,6 +7,7 @@ open System.IO
 open System.Threading
 open System.Threading.Tasks
 open Legate
+open Legate.Llm
 open Legate.Llm.OpenAI
 open Legate.Mcp
 open Legate.Storage.Sqlite
@@ -687,124 +688,115 @@ let private buildServices
     : unit =
     ArgumentNullException.ThrowIfNull(configuration)
 
-    SqliteServiceCollectionExtensions.UseSqlite(services, dbPath) |> ignore
+    services.UseSqlite(dbPath)
 
-    LegateServiceCollectionExtensions.AddLegate(
-        services,
-        Action<LegateBuilder>(fun builder ->
-            builder.UseConfiguration(configuration.GetSection("Legate")) |> ignore
+    services.AddLegate(fun builder ->
+        builder.UseConfiguration(configuration.GetSection("Legate"))
 
-            let workspaceOptions = HostDirectoryWorkspaceRuntimeOptions()
-            workspaceOptions.Root <- DotConfig.resolveWorkspaceRoot configuration
+        let workspaceOptions = HostDirectoryWorkspaceRuntimeOptions()
+        workspaceOptions.Root <- DotConfig.resolveWorkspaceRoot configuration
 
-            builder.Workspace.UseRuntime(HostDirectoryWorkspaceRuntime(workspaceOptions, null, null))
-            |> ignore
+        builder.Workspace.UseRuntime(HostDirectoryWorkspaceRuntime(workspaceOptions, null, null))
 
-            if start.Ask then
-                builder.Permissions.UsePolicy(AskAllPolicy()) |> ignore
-            else
-                builder.Permissions.UsePolicy(AllowAllPermissionPolicy()) |> ignore
+        if start.Ask then
+            builder.Permissions.UsePolicy(AskAllPolicy())
+        else
+            builder.Permissions.UsePolicy(AllowAllPermissionPolicy())
 
-            builder.Tools.AddSource(
-                StaticSource(
-                    ResizeArray<AITool>(
-                        [|
-                            scriptedEchoTool ()
-                            slowEchoTool ()
-                        |]
-                    )
+        builder.Tools.AddSource(
+            StaticSource(
+                ResizeArray<AITool>(
+                    [|
+                        scriptedEchoTool ()
+                        slowEchoTool ()
+                    |]
                 )
             )
-            |> ignore
+        )
 
-            builder.Tools.AddSource<CodingTools.CodingToolSource>() |> ignore
+        builder.Tools.AddSource<CodingTools.CodingToolSource>()
 
-            builder.Tools.AddSource<DotSkills.SkillToolSource>() |> ignore
+        builder.Tools.AddSource<DotSkills.SkillToolSource>()
 
-            if not useScripted then
-                if DotConfig.hasProviderKey configuration "anthropic" then
-                    builder.Llm.AddAnthropicCompatible(configuration) |> ignore
+        if not useScripted then
+            if DotConfig.hasProviderKey configuration "anthropic" then
+                builder.Llm.AddAnthropicCompatible(configuration)
 
-                if DotConfig.hasProviderKey configuration "openai" then
-                    builder.Llm.AddOpenAI(configuration) |> ignore
+            if DotConfig.hasProviderKey configuration "openai" then
+                builder.Llm.AddOpenAI(configuration)
 
-                if DotConfig.hasProviderKey configuration "google" then
-                    Legate.Llm.GoogleServiceCollectionExtensions.AddGoogle(builder.Services, configuration)
-                    |> ignore
+            if DotConfig.hasProviderKey configuration "google" then
+                builder.Services.AddGoogle(configuration)
 
-                if DotConfig.hasProviderKey configuration "ollamacloud" then
-                    builder.Llm.AddOllamaCloud(configuration) |> ignore
+            if DotConfig.hasProviderKey configuration "ollamacloud" then
+                builder.Llm.AddOllamaCloud(configuration)
 
-            // MCP servers (issue 336): the --mcp file loads first (CLI
-            // strongest), then the Dot:Mcp:Servers YAML section appends
-            // through AddMcp, so the Legate:Tools:Mcp section, the YAML
-            // section, and the file compose through the deferred Configure
-            // path. A same-name YAML entry loses to the file with a logged
-            // skip. Startup logs server names plus the winning source on
-            // stderr, never values; a server that will not start keeps the
-            // whole-source degrade (zero MCP tools with a logged reason
-            // naming it) and dot continues.
-            let fileKeys, hasFile =
-                match start.McpPath with
-                | null -> Set.empty, false
-                | path ->
-                    if File.Exists(path) then
-                        builder.Tools.AddMcpServersFromConfig(path) |> ignore
-                        let keys = DotMcp.fileServerKeys path
+        // MCP servers (issue 336): the --mcp file loads first (CLI
+        // strongest), then the Dot:Mcp:Servers YAML section appends
+        // through AddMcp, so the Legate:Tools:Mcp section, the YAML
+        // section, and the file compose through the deferred Configure
+        // path. A same-name YAML entry loses to the file with a logged
+        // skip. Startup logs server names plus the winning source on
+        // stderr, never values; a server that will not start keeps the
+        // whole-source degrade (zero MCP tools with a logged reason
+        // naming it) and dot continues.
+        let fileKeys, hasFile =
+            match start.McpPath with
+            | null -> Set.empty, false
+            | path ->
+                if File.Exists(path) then
+                    builder.Tools.AddMcpServersFromConfig(path)
+                    let keys = DotMcp.fileServerKeys path
 
-                        for name in keys do
-                            Console.Error.WriteLine($"dot: MCP server '{name}' attached from --mcp file.")
+                    for name in keys do
+                        Console.Error.WriteLine($"dot: MCP server '{name}' attached from --mcp file.")
 
-                        keys, true
+                    keys, true
+                else
+                    raise (InvalidOperationException($"The --mcp path '{path}' does not exist."))
+
+        let yamlServers = DotMcp.loadYamlServers configuration
+
+        let freshYaml =
+            yamlServers
+            |> List.filter (fun server ->
+                // loadYamlServers validates names non-empty, so the
+                // fallback keeps a server rather than dropping it.
+                match box server.Name with
+                | :? string as raw when not (String.IsNullOrWhiteSpace raw) ->
+                    if fileKeys.Contains(raw) then
+                        Console.Error.WriteLine(
+                            $"dot: MCP server '{raw}' from Dot:Mcp:Servers shadowed by --mcp file (file wins)."
+                        )
+
+                        false
                     else
-                        raise (InvalidOperationException($"The --mcp path '{path}' does not exist."))
+                        true
+                | _ -> true)
 
-            let yamlServers = DotMcp.loadYamlServers configuration
+        for server in freshYaml do
+            Console.Error.WriteLine($"dot: MCP server '{server.Name}' attached from Dot:Mcp:Servers.")
 
-            let freshYaml =
-                yamlServers
-                |> List.filter (fun server ->
-                    // loadYamlServers validates names non-empty, so the
-                    // fallback keeps a server rather than dropping it.
-                    match box server.Name with
-                    | :? string as raw when not (String.IsNullOrWhiteSpace raw) ->
-                        if fileKeys.Contains(raw) then
-                            Console.Error.WriteLine(
-                                $"dot: MCP server '{raw}' from Dot:Mcp:Servers shadowed by --mcp file (file wins)."
-                            )
+        let legateServers =
+            configuration.GetSection(McpOptions.ConfigurationSectionPath + ":Servers")
 
-                            false
-                        else
-                            true
-                    | _ -> true)
+        for child in legateServers.GetChildren() do
+            match Option.ofObj child["Name"] with
+            | None -> ()
+            | Some raw when String.IsNullOrWhiteSpace raw -> ()
+            | Some raw -> Console.Error.WriteLine($"dot: MCP server '{raw.Trim()}' attached from Legate:Tools:Mcp.")
 
-            for server in freshYaml do
-                Console.Error.WriteLine($"dot: MCP server '{server.Name}' attached from Dot:Mcp:Servers.")
-
-            let legateServers =
-                configuration.GetSection(McpOptions.ConfigurationSectionPath + ":Servers")
-
-            for child in legateServers.GetChildren() do
-                match Option.ofObj child["Name"] with
-                | None -> ()
-                | Some raw when String.IsNullOrWhiteSpace raw -> ()
-                | Some raw ->
-                    Console.Error.WriteLine($"dot: MCP server '{raw.Trim()}' attached from Legate:Tools:Mcp.")
-
-            if
-                hasFile
-                || not freshYaml.IsEmpty
-                || not (Seq.isEmpty (legateServers.GetChildren()))
-            then
-                builder.AddMcp(
-                    configuration,
-                    Action<McpOptions>(fun options ->
-                        for server in freshYaml do
-                            options.Servers.Add(server))
-                )
-                |> ignore)
-    )
-    |> ignore
+        if
+            hasFile
+            || not freshYaml.IsEmpty
+            || not (Seq.isEmpty (legateServers.GetChildren()))
+        then
+            builder.AddMcp(
+                configuration,
+                Action<McpOptions>(fun options ->
+                    for server in freshYaml do
+                        options.Servers.Add(server))
+            ))
 
     if useScripted then
         let client = scriptedClient ()

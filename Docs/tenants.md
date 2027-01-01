@@ -57,19 +57,18 @@ open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
 
 let create (tenant: TenantId) (configuration: IConfiguration) (environment: IHostEnvironment) =
-    let configure (legate: LegateBuilder) =
-        legate.UseConfiguration(configuration.GetSection "Legate") |> ignore
-        legate.UsePostgres(configuration) |> ignore
-        legate.Llm.AddOpenAI(configuration) |> ignore
-        let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
-        legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, environment, null)) |> ignore
-
     let services = ServiceCollection()
     services.AddLogging(fun logging -> logging.AddConsole() |> ignore) |> ignore
     services.AddSingleton<IConfiguration>(configuration) |> ignore
     services.AddSingleton<IHostEnvironment>(environment) |> ignore
     services.AddSingleton(SessionClientOptions(Tenant = tenant)) |> ignore
-    services.AddLegate(Action<LegateBuilder> configure) |> ignore
+
+    services.AddLegate(fun legate ->
+        legate.UseConfiguration(configuration.GetSection "Legate")
+        legate.UsePostgres(configuration)
+        legate.Llm.AddOpenAI(configuration)
+        let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
+        legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, environment, null)))
 
     services.AddSingleton<IChatClient>(fun (provider: IServiceProvider) ->
         provider
@@ -118,7 +117,6 @@ await app.RunAsync();
 ```fsharp title="Program.fs" tab="F#"
 open System
 open System.Threading
-open System.Threading.Tasks
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Http
 open Microsoft.Extensions.DependencyInjection
@@ -130,47 +128,33 @@ let resolveTenant (context: HttpContext) =
     | null -> failwith "The signed-in user has no tenant."
     | claim -> TenantId.Create claim.Value
 
+let listSessions (client: SessionClient) (cancellationToken: CancellationToken) = task {
+    let! page = client.ListSessionsAsync(SessionListOptions(), cancellationToken)
+    return [ for session in page.Items -> string session.Id ]
+}
+
 [<EntryPoint>]
 let main args =
     let builder = WebApplication.CreateBuilder(args)
     builder.Services.AddAuthentication().AddJwtBearer() |> ignore
     builder.Services.AddAuthorization() |> ignore
 
-    builder.Services.AddLegate(
-        builder.Configuration,
-        fun legate ->
-            legate.ConfigureAspNetCore(fun options -> options.ResolveTenant <- resolveTenant)
-            |> ignore
-    )
-    |> ignore
+    builder.Services.AddLegate(builder.Configuration, fun legate ->
+        legate.ConfigureAspNetCore(fun options -> options.ResolveTenant <- resolveTenant))
 
     for name in [ "acme"; "globex" ] do
         let tenant = TenantId.Create name
         let provider = TenantServices.create tenant builder.Configuration builder.Environment
-        builder.Services.AddLegateSessionBinding(SessionHostBinding(tenant, fun _ -> provider)) |> ignore
+        builder.Services.AddLegateSessionBinding(SessionHostBinding(tenant, fun _ -> provider))
 
     let app = builder.Build()
     app.UseAuthentication() |> ignore
     app.UseAuthorization() |> ignore
 
-    app.UseWhen(
-        (fun context -> context.Request.Path.StartsWithSegments "/sessions"),
-        (fun branch -> branch.UseLegate() |> ignore)
-    )
+    app.UseWhen(_.Request.Path.StartsWithSegments("/sessions"), fun branch -> branch.UseLegate())
     |> ignore
 
-    app
-        .MapGet(
-            "/sessions",
-            Func<SessionClient, CancellationToken, Task<string list>>(fun client cancellationToken ->
-                task {
-                    let! page = client.ListSessionsAsync(SessionListOptions(), cancellationToken)
-                    return [ for session in page.Items -> string session.Id ]
-                })
-        )
-        .RequireAuthorization()
-    |> ignore
-
+    app.MapGet("/sessions", Func<_, _, _> listSessions).RequireAuthorization() |> ignore
     app.Run()
     0
 ```

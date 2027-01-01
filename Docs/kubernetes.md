@@ -32,14 +32,11 @@ open Legate.Storage
 
 builder.Services.AddHealthChecks() |> ignore
 
-builder.Services.AddLegate(
-    builder.Configuration,
-    fun legate ->
-        legate.UsePostgres(builder.Configuration) |> ignore
-        legate.Cluster.UseKubernetes() |> ignore
-        // Agents, tools, a model provider and a workspace runtime as usual.
+builder.Services.AddLegate(builder.Configuration, fun legate ->
+    legate.UsePostgres(builder.Configuration)
+    legate.Cluster.UseKubernetes()
+    // Agents, tools, a model provider and a workspace runtime as usual.
 )
-|> ignore
 
 builder.Services.Configure<HostOptions>(fun (options: HostOptions) ->
     options.ShutdownTimeout <- TimeSpan.FromSeconds 75.0)
@@ -175,7 +172,7 @@ legate.Cluster.UseKubernetes(options => options.RequiredContactPoints = 3);
 ```
 
 ```fsharp tab="F#"
-legate.Cluster.UseKubernetes(fun options -> options.RequiredContactPoints <- 3) |> ignore
+legate.Cluster.UseKubernetes(fun options -> options.RequiredContactPoints <- 3)
 ```
 
 ## Check the result

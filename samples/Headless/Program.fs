@@ -8,6 +8,7 @@ open System.Threading
 open System.Threading.Tasks
 open Headless.Loopback
 open Legate
+open Legate.Llm
 open Legate.Llm.OpenAI
 open Legate.Storage.InMemory
 open Legate.Workspace.Process
@@ -230,43 +231,31 @@ let private buildServices
     (sink: WebhookCompletionSink)
     (start: HeadlessStart)
     : unit =
-    LegateServiceCollectionExtensions.AddLegate(
-        services,
-        Action<LegateBuilder>(fun builder ->
-            builder.Storage.UseSessionStore(store) |> ignore
+    services.AddLegate(fun builder ->
+        builder.Storage.UseSessionStore(store)
 
-            let workspaceOptions = ProcessWorkspaceRuntimeOptions()
-            workspaceOptions.Root <- Environment.CurrentDirectory
+        let workspaceOptions = ProcessWorkspaceRuntimeOptions()
+        workspaceOptions.Root <- Environment.CurrentDirectory
 
-            builder.Workspace.UseRuntime(ProcessWorkspaceRuntime(workspaceOptions, null, null))
-            |> ignore
+        builder.Workspace.UseRuntime(ProcessWorkspaceRuntime(workspaceOptions, null, null))
 
-            builder.Permissions.UsePolicy(AllowAllPermissionPolicy()) |> ignore
+        builder.Permissions.UsePolicy(AllowAllPermissionPolicy())
 
-            builder.AddCompletionDestination(
-                TenantId.Default,
-                "webhook",
-                Func<IServiceProvider, ISessionCompletionSink>(fun _ -> sink :> ISessionCompletionSink)
-            )
-            |> ignore
+        builder.AddCompletionDestination(TenantId.Default, "webhook", fun _ -> sink)
 
-            if start.Scripted then
-                ()
-            else
-                match start.Provider.ToLowerInvariant() with
-                | "anthropic" -> builder.Llm.AddAnthropicCompatible(configuration) |> ignore
-                | "openai" -> builder.Llm.AddOpenAI(configuration) |> ignore
-                | "google" ->
-                    Legate.Llm.GoogleServiceCollectionExtensions.AddGoogle(builder.Services, configuration)
-                    |> ignore
-                | unknown ->
-                    raise (
-                        InvalidOperationException(
-                            $"Unknown --provider '{unknown}': expected anthropic, openai, or google."
-                        )
-                    ))
-    )
-    |> ignore
+        if start.Scripted then
+            ()
+        else
+            match start.Provider.ToLowerInvariant() with
+            | "anthropic" -> builder.Llm.AddAnthropicCompatible(configuration)
+            | "openai" -> builder.Llm.AddOpenAI(configuration)
+            | "google" -> builder.Services.AddGoogle(configuration)
+            | unknown ->
+                raise (
+                    InvalidOperationException(
+                        $"Unknown --provider '{unknown}': expected anthropic, openai, or google."
+                    )
+                ))
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore

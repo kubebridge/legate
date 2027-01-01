@@ -43,14 +43,12 @@ let private createServices (chatClient: ScriptedChatClient) (tools: StaticToolSo
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                builder.Tools.AddSource(tools) |> ignore)
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+            builder.Tools.AddSource(tools))
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore
@@ -895,14 +893,12 @@ let ``Second client over the same store observes the committed winner`` () : Tas
 
             LegateServiceCollectionExtensions.AddLegate(
                 services,
-                ?configure =
-                    Some(fun (builder: LegateBuilder) ->
-                        builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                        builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                        builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                        builder.Tools.AddSource(sourced []) |> ignore)
+                (fun (builder: LegateBuilder) ->
+                    builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                    builder.Storage.UseSessionStore(InMemorySessionStore(database))
+                    builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+                    builder.Tools.AddSource(sourced []))
             )
-            |> ignore
 
             services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
             |> ignore

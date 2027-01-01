@@ -123,29 +123,23 @@ let private createServices
 
     LegateServiceCollectionExtensions.AddLegate(
         services,
-        ?configure =
-            Some(fun (builder: LegateBuilder) ->
-                builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
-                builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
+        (fun (builder: LegateBuilder) ->
+            builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+            builder.Storage.UseSessionStore(InMemorySessionStore(database))
+            builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
 
-                builder.Tools.AddSource(StaticToolSource(ResizeArray<AITool>(tools) :> IReadOnlyList<AITool>))
-                |> ignore
+            builder.Tools.AddSource(StaticToolSource(ResizeArray<AITool>(tools) :> IReadOnlyList<AITool>))
 
-                builder.Agents.Add(
-                    "smoke",
-                    Func<Agent, Agent>(fun template ->
-                        { template with
-                            Id = smokeAgentId
-                            Description = "Production compaction agent."
-                            Model = sessionModelRef
-                            SystemPrompt = "Answer briefly."
-                            ToolSelection = ToolSelection()
-                        })
-                )
-                |> ignore)
+            builder.Agents.Add(
+                "smoke",
+                fun agent ->
+                    agent.Id <- smokeAgentId
+                    agent.Description <- "Production compaction agent."
+                    agent.Model <- sessionModelRef
+                    agent.SystemPrompt <- "Answer briefly."
+                    agent.ToolSelection <- ToolSelection()
+            ))
     )
-    |> ignore
 
     services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
     |> ignore

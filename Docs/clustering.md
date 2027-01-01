@@ -78,7 +78,7 @@ app.MapHealthChecks("/ready");
 
 ```fsharp tab="F#"
 builder.Services.AddHealthChecks() |> ignore
-builder.Services.AddLegate(builder.Configuration, fun legate -> (* ... *) ()) |> ignore
+builder.Services.AddLegate(builder.Configuration, fun legate -> (* ... *) ())
 
 let app = builder.Build()
 app.MapHealthChecks "/ready" |> ignore

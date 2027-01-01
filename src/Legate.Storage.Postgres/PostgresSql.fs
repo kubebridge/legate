@@ -133,14 +133,9 @@ module internal PostgresMigrations =
                 fun _ ->
                     let services = ServiceCollection()
 
-                    LegateMigrationsServiceCollectionExtensions.AddLegateMigrations(
-                        services,
-                        ?configure =
-                            Some(fun (migration: MigrationOptions) ->
-                                migration.Schema <- options.Schema
-                                migration.TablePrefix <- options.TablePrefix)
-                    )
-                    |> ignore
+                    services.AddLegateMigrations(fun migration ->
+                        migration.Schema <- options.Schema
+                        migration.TablePrefix <- options.TablePrefix)
 
                     services.ConfigureRunner(fun builder ->
                         builder

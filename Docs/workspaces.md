@@ -167,9 +167,9 @@ legate.Permissions.UsePolicy(new AskForWritesAndExecPermissionPolicy());
 open Legate.Workspace.Process
 
 let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
-legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null)) |> ignore
-legate.Tools.AddSource<WorkspaceTools>() |> ignore
-legate.Permissions.UsePolicy(AskForWritesAndExecPermissionPolicy()) |> ignore
+legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
+legate.Tools.AddSource<WorkspaceTools>()
+legate.Permissions.UsePolicy(AskForWritesAndExecPermissionPolicy())
 ```
 
 This example keeps every workspace open until the application stops. In a long-running service, dispose of a workspace when its session is finished.
@@ -221,7 +221,7 @@ legate.Workspace.UseRuntime(new HostDirectoryWorkspaceRuntime(
 open Legate.Workspace.HostDirectory
 
 let options = HostDirectoryWorkspaceRuntimeOptions(Root = Directory.GetCurrentDirectory())
-legate.Workspace.UseRuntime(HostDirectoryWorkspaceRuntime(options, null, null)) |> ignore
+legate.Workspace.UseRuntime(HostDirectoryWorkspaceRuntime(options, null, null))
 ```
 
 All sessions share this folder and can overwrite each other's changes.
@@ -241,7 +241,7 @@ legate.UseDocker(builder.Configuration);
 ```fsharp tab="F#"
 open Legate.Workspace.Docker
 
-legate.UseDocker(builder.Configuration) |> ignore
+legate.UseDocker(builder.Configuration)
 ```
 
 ```json title="appsettings.json"

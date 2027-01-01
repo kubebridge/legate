@@ -20,7 +20,7 @@ let private emptyChat () =
 let ``production AddLegate without a binding fails with an explicit startup diagnostic`` () =
     task {
         let services = ServiceCollection()
-        LegateServiceCollectionExtensions.AddLegate(services) |> ignore
+        LegateServiceCollectionExtensions.AddLegate(services)
         use provider = services.BuildServiceProvider()
 
         let validation =
@@ -41,7 +41,7 @@ let ``declared binding validates its complete execution provider at initializati
         let tenant = TenantId.Create "production-validation"
         let database = InMemoryDatabase()
         let execution = ServiceCollection()
-        LegateServiceCollectionExtensions.AddLegate(execution) |> ignore
+        LegateServiceCollectionExtensions.AddLegate(execution)
         execution.AddSingleton<ISessionStore>(InMemorySessionStore(database)) |> ignore
 
         execution.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
@@ -58,8 +58,8 @@ let ``declared binding validates its complete execution provider at initializati
 
         let node = ServiceCollection()
 
-        LegateServiceCollectionExtensions.AddLegate(node).AddLegateSessionBinding(binding)
-        |> ignore
+        node.AddLegate()
+        node.AddLegateSessionBinding(binding)
 
         use nodeProvider = node.BuildServiceProvider()
         let contexts = nodeProvider.GetRequiredService<ISessionHostContexts>()

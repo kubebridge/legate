@@ -66,9 +66,8 @@ module PostgresRegistrationTests =
 
         LegateServiceCollectionExtensions.AddLegate(
             services,
-            ?configure = Some(fun (builder: LegateBuilder) -> builder.UsePostgres(configuration) |> ignore)
+            (fun (builder: LegateBuilder) -> builder.UsePostgres(configuration))
         )
-        |> ignore
 
         use provider = services.BuildServiceProvider()
 
@@ -103,9 +102,8 @@ module PostgresRegistrationTests =
         Assert.Throws<InvalidOperationException>(fun () ->
             LegateServiceCollectionExtensions.AddLegate(
                 services,
-                ?configure = Some(fun (builder: LegateBuilder) -> builder.UsePostgres(configuration) |> ignore)
-            )
-            |> ignore)
+                (fun (builder: LegateBuilder) -> builder.UsePostgres(configuration))
+            ))
         |> ignore
 
     [<Fact>]
@@ -120,15 +118,12 @@ module PostgresRegistrationTests =
 
         LegateServiceCollectionExtensions.AddLegate(
             services,
-            ?configure =
-                Some(fun (builder: LegateBuilder) ->
-                    builder.UsePostgres(
-                        configuration,
-                        Action<PostgresOptions>(fun options -> options.TablePrefix <- "pg_")
-                    )
-                    |> ignore)
+            (fun (builder: LegateBuilder) ->
+                builder.UsePostgres(
+                    configuration,
+                    Action<PostgresOptions>(fun options -> options.TablePrefix <- "pg_")
+                ))
         )
-        |> ignore
 
         use provider = services.BuildServiceProvider()
 

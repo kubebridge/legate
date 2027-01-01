@@ -39,8 +39,7 @@ let private buildProvider (connectionString: string) (configure: MigrationOption
 
     // The named optional argument pins the fun overload over the Action one,
     // the same convention BuilderTests uses for AddLegate.
-    LegateMigrationsServiceCollectionExtensions.AddLegateMigrations(services, ?configure = Some configure)
-    |> ignore
+    LegateMigrationsServiceCollectionExtensions.AddLegateMigrations(services, configure)
 
     services.ConfigureRunner(fun builder ->
         builder
@@ -145,9 +144,8 @@ let ``AddLegateMigrations rejects a null schema`` () =
     (fun () ->
         LegateMigrationsServiceCollectionExtensions.AddLegateMigrations(
             services,
-            ?configure = Some(fun (options: MigrationOptions) -> options.Schema <- Unchecked.defaultof<string>)
-        )
-        |> ignore)
+            (fun (options: MigrationOptions) -> options.Schema <- Unchecked.defaultof<string>)
+        ))
     |> should throw typeof<ArgumentException>
 
 [<Fact>]

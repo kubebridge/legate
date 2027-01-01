@@ -470,7 +470,7 @@ module PackageLeaseRegistrationTests =
             let clock = FakeClock()
             services.AddSingleton<TimeProvider>(clock) |> ignore
             services.AddSingleton<ILlmDelay>(RecordingDelay() :> ILlmDelay) |> ignore
-            PackageLeaseServiceExtensions.AddAgentPackageLeaseService(services) |> ignore
+            services.AddAgentPackageLeaseService()
 
             use provider = services.BuildServiceProvider()
             let service = provider.GetRequiredService<IAgentPackageLeaseService>()
@@ -491,7 +491,6 @@ module PackageLeaseRegistrationTests =
             let services = ServiceCollection()
 
             PackageLeaseServiceCollectionExtensions.AddAgentPackageLeaseService(services)
-            |> ignore
 
             use provider = services.BuildServiceProvider()
             let service = provider.GetRequiredService<IAgentPackageLeaseService>()

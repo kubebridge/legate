@@ -84,7 +84,7 @@ let streamEvents (sessionId: SessionId) (client: SessionClient) (context: HttpCo
 
 app.MapGet(
     "/sessions/{id}/events",
-    Func<string, SessionClient, HttpContext, Task>(fun id client context ->
+    Func<_, _, _, Task>(fun (id: string) (client: SessionClient) (context: HttpContext) ->
         match SessionId.TryParse id with
         | true, sessionId -> streamEvents sessionId client context
         | _ ->
@@ -126,12 +126,12 @@ Legate groups text into large pieces by default. For a chat page, set `Legate:Tu
 
 ```csharp tab="C#"
 app.MapPost("/sessions/{id}/approvals/{requestId}", async (
-    string id, string requestId, bool allow, SessionClient client, HttpContext context) =>
+    string id, string requestId, bool allow, SessionClient client, CancellationToken cancellationToken) =>
 {
     var decision = new PermissionDecision(requestId, allow ? PermissionDecisionKind.AllowOnce : PermissionDecisionKind.Deny);
     try
     {
-        await client.ReplyAsync(SessionId.Parse(id), decision, context.RequestAborted);
+        await client.ReplyAsync(SessionId.Parse(id), decision, cancellationToken);
         return Results.NoContent();
     }
     catch (ReplyMismatchException)
@@ -142,21 +142,18 @@ app.MapPost("/sessions/{id}/approvals/{requestId}", async (
 ```
 
 ```fsharp tab="F#"
-app.MapPost(
-    "/sessions/{id}/approvals/{requestId}",
-    Func<string, string, bool, SessionClient, HttpContext, Task<IResult>>(fun id requestId allow client context ->
-        task {
-            let kind = if allow then PermissionDecisionKind.AllowOnce else PermissionDecisionKind.Deny
-            let decision = PermissionDecision(requestId, kind)
+let answer (id: string) (requestId: string) (allow: bool) (client: SessionClient) (cancellationToken: CancellationToken) = task {
+    let kind = if allow then PermissionDecisionKind.AllowOnce else PermissionDecisionKind.Deny
+    let decision = PermissionDecision(requestId, kind)
 
-            try
-                let! _ = client.ReplyAsync(SessionId.Parse id, decision, context.RequestAborted)
-                return Results.NoContent()
-            with :? ReplyMismatchException ->
-                return Results.Conflict()
-        })
-)
-|> ignore
+    try
+        let! _ = client.ReplyAsync(SessionId.Parse id, decision, cancellationToken)
+        return Results.NoContent()
+    with :? ReplyMismatchException ->
+        return Results.Conflict()
+}
+
+app.MapPost("/sessions/{id}/approvals/{requestId}", Func<_, _, _, _, _, _> answer) |> ignore
 ```
 
 The browser gets the `requestId` from a `permissionRequested` event. A conflict means that somebody else answered first, or that the request expired.

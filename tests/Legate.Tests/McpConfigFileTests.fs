@@ -276,14 +276,14 @@ let ``Missing mcpServers map fails naming the requirement`` () =
 let ``AddMcpServersFromConfig rejects a null path`` () =
     let builder = LegateBuilder(ServiceCollection() :> IServiceCollection)
 
-    (fun () -> builder.Tools.AddMcpServersFromConfig(nullString) |> ignore)
+    (fun () -> builder.Tools.AddMcpServersFromConfig(nullString))
     |> should throw typeof<ArgumentNullException>
 
 [<Fact>]
 let ``AddMcpServersFromConfig rejects an empty path`` () =
     let builder = LegateBuilder(ServiceCollection() :> IServiceCollection)
 
-    (fun () -> builder.Tools.AddMcpServersFromConfig("") |> ignore)
+    (fun () -> builder.Tools.AddMcpServersFromConfig(""))
     |> should throw typeof<ArgumentException>
 
 [<Fact>]
@@ -297,7 +297,7 @@ let ``AddMcpServersFromConfig appends file servers onto section servers`` () =
 
     let services = ServiceCollection() :> IServiceCollection
     let builder = LegateBuilder(services)
-    builder.AddMcp(configuration) |> ignore
+    builder.AddMcp(configuration)
 
     let path =
         writeTempFile
@@ -306,7 +306,7 @@ let ``AddMcpServersFromConfig appends file servers onto section servers`` () =
                 "headers": { "Authorization": "Bearer file-token" } } } }"""
 
     try
-        builder.Tools.AddMcpServersFromConfig(path) |> ignore
+        builder.Tools.AddMcpServersFromConfig(path)
         use provider = services.BuildServiceProvider()
         let options = provider.GetRequiredService<IOptions<McpOptions>>().Value
         options.Servers.Count |> should equal 2
@@ -328,7 +328,7 @@ let ``AddMcpServersFromConfig alone registers options and the source`` () =
         writeTempFile """{ "mcpServers": { "solo": { "command": "npx", "args": ["--yes"] } } }"""
 
     try
-        builder.Tools.AddMcpServersFromConfig(path) |> ignore
+        builder.Tools.AddMcpServersFromConfig(path)
         use provider = services.BuildServiceProvider()
         let options = provider.GetRequiredService<IOptions<McpOptions>>().Value
         options.Servers.Count |> should equal 1

@@ -39,9 +39,8 @@ module DockerRegistrationTests =
 
         LegateServiceCollectionExtensions.AddLegate(
             services,
-            ?configure = Some(fun (builder: LegateBuilder) -> builder.UseDocker(configuration) |> ignore)
+            (fun (builder: LegateBuilder) -> builder.UseDocker(configuration))
         )
-        |> ignore
 
         use provider = services.BuildServiceProvider()
 
@@ -69,9 +68,8 @@ module DockerRegistrationTests =
         Assert.Throws<InvalidOperationException>(fun () ->
             LegateServiceCollectionExtensions.AddLegate(
                 services,
-                ?configure = Some(fun (builder: LegateBuilder) -> builder.UseDocker(configuration) |> ignore)
-            )
-            |> ignore)
+                (fun (builder: LegateBuilder) -> builder.UseDocker(configuration))
+            ))
         |> ignore
 
     [<Fact>]
@@ -87,15 +85,12 @@ module DockerRegistrationTests =
 
         LegateServiceCollectionExtensions.AddLegate(
             services,
-            ?configure =
-                Some(fun (builder: LegateBuilder) ->
-                    builder.UseDocker(
-                        configuration,
-                        Action<DockerWorkspaceOptions>(fun options -> options.Network <- "none")
-                    )
-                    |> ignore)
+            (fun (builder: LegateBuilder) ->
+                builder.UseDocker(
+                    configuration,
+                    Action<DockerWorkspaceOptions>(fun options -> options.Network <- "none")
+                ))
         )
-        |> ignore
 
         use provider = services.BuildServiceProvider()
 

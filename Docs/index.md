@@ -48,4 +48,4 @@ Legate is on the 0.x line and public APIs can change between releases. These pag
 
 The runtime is written in F# and its public API uses .NET tasks, delegates and async streams, so neither language needs special handling.
 
-Every example comes in C# and F#. The tabs above one example switch all of them, and your browser remembers the choice. Short F# examples with `let!` or `do!` belong inside a `task { }` expression, just as short C# examples with `await` belong inside an `async` method.
+Every example comes in C# and F#. The switch at the top of the page changes all of them, and your browser remembers your choice. Short F# examples with `let!` or `do!` belong inside a `task { }` expression, just as short C# examples with `await` belong inside an `async` method.

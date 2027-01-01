@@ -47,8 +47,7 @@ let ``AddOpenAI registers the OpenAI preset bound from configuration`` () =
                 "Legate:Llm:Providers:openai:ApiKey", "canned-key"
             ]
 
-    let provider =
-        registerSingle (fun builder -> builder.Llm.AddOpenAI(config) |> ignore)
+    let provider = registerSingle (fun builder -> builder.Llm.AddOpenAI(config))
 
     provider.Id |> should equal "openai"
     provider.DefaultModel |> should equal "gpt-4o-mini"
@@ -65,8 +64,7 @@ let ``AddOpenAI honours configuration overrides`` () =
                 "Legate:Llm:Providers:openai:Endpoint", "http://127.0.0.1:11434/v1"
             ]
 
-    let provider =
-        registerSingle (fun builder -> builder.Llm.AddOpenAI(config) |> ignore)
+    let provider = registerSingle (fun builder -> builder.Llm.AddOpenAI(config))
 
     provider.DefaultModel |> should equal "gpt-4o"
 
@@ -83,8 +81,7 @@ let ``AddOpenAI honours the configure callback`` () =
             builder.Llm.AddOpenAI(
                 config,
                 Action<OpenAICompatibleProviderOptions>(fun options -> options.DefaultModel <- "gpt-4o")
-            )
-            |> ignore)
+            ))
 
     provider.DefaultModel |> should equal "gpt-4o"
 
@@ -97,7 +94,7 @@ let ``AddAnthropicCompatible registers the Anthropic preset`` () =
             ]
 
     let provider =
-        registerSingle (fun builder -> builder.Llm.AddAnthropicCompatible(config) |> ignore)
+        registerSingle (fun builder -> builder.Llm.AddAnthropicCompatible(config))
 
     provider.Id |> should equal "anthropic"
     provider.DefaultModel |> should equal "claude-sonnet"
@@ -110,8 +107,7 @@ let ``AddOllamaCloud registers the cloud preset`` () =
                 "Legate:Llm:Providers:ollamacloud:ApiKey", "canned-key"
             ]
 
-    let provider =
-        registerSingle (fun builder -> builder.Llm.AddOllamaCloud(config) |> ignore)
+    let provider = registerSingle (fun builder -> builder.Llm.AddOllamaCloud(config))
 
     provider.Id |> should equal "ollamacloud"
     provider.DefaultModel |> should equal "gpt-oss:120b"
@@ -126,9 +122,7 @@ let ``AddOpenAICompatible registers a named endpoint`` () =
             ]
 
     let provider =
-        registerSingle (fun builder ->
-            builder.Llm.AddOpenAICompatible(config, "acme", "http://127.0.0.1:11434/v1")
-            |> ignore)
+        registerSingle (fun builder -> builder.Llm.AddOpenAICompatible(config, "acme", "http://127.0.0.1:11434/v1"))
 
     provider.Id |> should equal "acme"
     provider.DefaultModel |> should equal "acme-large"
@@ -148,8 +142,7 @@ let ``AddOpenAICompatible takes the model from the configure callback`` () =
                 "acme",
                 "http://127.0.0.1:11434/v1",
                 Action<OpenAICompatibleProviderOptions>(fun options -> options.DefaultModel <- "acme-large")
-            )
-            |> ignore)
+            ))
 
     provider.DefaultModel |> should equal "acme-large"
 
@@ -165,8 +158,7 @@ let ``AddOpenAICompatible without a model fails validation`` () =
     let builder = LegateBuilder(services)
 
     Assert.Throws<InvalidOperationException>(fun () ->
-        builder.Llm.AddOpenAICompatible(config, "acme", "http://127.0.0.1:11434/v1")
-        |> ignore)
+        builder.Llm.AddOpenAICompatible(config, "acme", "http://127.0.0.1:11434/v1"))
     |> ignore
 
 [<Theory>]
@@ -184,12 +176,11 @@ let ``AddOpenAICompatible rejects bad provider names`` (name: string) =
     let builder = LegateBuilder(services)
 
     Assert.Throws<ArgumentException>(fun () ->
-        builder.Llm.AddOpenAICompatible(config, name, "http://127.0.0.1:11434/v1")
-        |> ignore)
+        builder.Llm.AddOpenAICompatible(config, name, "http://127.0.0.1:11434/v1"))
     |> ignore
 
 [<Fact>]
-let ``Registration chains on the same builder`` () =
+let ``Two presets register side by side`` () =
     let config =
         buildConfig
             [
@@ -200,9 +191,8 @@ let ``Registration chains on the same builder`` () =
     let services = ServiceCollection()
     let builder = LegateBuilder(services)
 
-    let chained = builder.Llm.AddOpenAI(config).AddAnthropicCompatible(config)
-
-    Object.ReferenceEquals(chained, builder.Llm) |> should equal true
+    builder.Llm.AddOpenAI(config)
+    builder.Llm.AddAnthropicCompatible(config)
 
     use provider = services.BuildServiceProvider()
 

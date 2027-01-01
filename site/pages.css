@@ -31,7 +31,7 @@ main p code, main li code, main td code { font-size: .88em; color: var(--ink); o
 .show { display: grid; gap: 16px; min-width: 0; }
 pre.code { background: var(--panel); border-radius: 4px; padding: 24px 28px; overflow-x: auto; min-width: 0; font-size: .9375rem; line-height: 1.65; }
 .split pre.code { padding: 24px; font-size: clamp(.875rem, .85vw, 1rem); }
-.tabs .tab pre.code { background: none; margin-top: 0; padding-top: 14px; }
+.tabs .tab pre.code { background: none; margin-top: 0; }
 .after { margin-top: clamp(28px, 3vw, 48px); }
 .wide { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; gap: 20px clamp(32px, 5vw, 88px); align-items: start; }
 
@@ -73,7 +73,7 @@ pre.code { background: var(--panel); border-radius: 4px; padding: 24px 28px; ove
 .example { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 4px; padding: 0 var(--pad) clamp(64px, 7vw, 120px); }
 .example-code { background: var(--panel); padding: 26px 28px 30px; min-width: 0; }
 .example-code pre.code { background: none; padding: 0; font-size: clamp(.875rem, 1.05vw, 1.0625rem); }
-.example-code .tabs { --inset: 0px; background: none; }
+.example-code .tabs { --inset: 0px; margin-top: 18px; background: none; }
 .feed { background: var(--blue-soft); padding: 26px 28px 30px; min-width: 0; }
 .events { margin-top: 18px; font-family: var(--mono); font-size: .9375rem; }
 .events li { display: grid; grid-template-columns: max-content 16px max-content minmax(0, 1fr); align-items: center; gap: 12px; min-height: 36px; transition: opacity .2s; }

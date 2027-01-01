@@ -10,18 +10,13 @@ open Microsoft.Extensions.DependencyInjection.Extensions
 // Minimal service registration for hosts that build their own container.
 // Future hosting work extends this method; it does not re-register, so hosts
 // that call it twice keep their own overrides.
-// All overloads live on LegateServiceCollectionExtensions because F# let
-// bindings cannot overload and optional arguments are only permitted on type
-// members. The module below keeps the original single-argument function so
-// existing F# call sites are untouched. The type comes first: F# resolves
-// names top to bottom within a file.
 
 // ──────────────────────────────────────────────────────────────────────────
 // Overloads
 
-/// C# and F# entry points for the Legate builder:
-/// <c>services.AddLegate()</c>, <c>services.AddLegate(b =&gt; ...)</c>, and
-/// <c>LegateServiceCollectionExtensions.AddLegate(services, fun builder -&gt; ...)</c>.
+/// Entry points for the Legate builder: <c>services.AddLegate()</c> and
+/// <c>services.AddLegate(builder =&gt; ...)</c>, or
+/// <c>services.AddLegate(fun builder -&gt; ...)</c> in F#.
 /// Defaults (allow-all admission and model policy, unlimited artifact quota,
 /// no-op usage observer and audit sink, system clock, delay, and random)
 /// apply with <c>TryAdd</c> after the host configuration runs, so host
@@ -40,63 +35,37 @@ type LegateServiceCollectionExtensions =
     /// The callback returns an existing host-owned provider, never a request scope.
     /// <param name="services">The node's service collection.</param>
     /// <param name="binding">A descriptor retained by the host to access its bound client.</param>
-    /// <returns>The same service collection.</returns>
     [<Extension>]
-    static member AddLegateSessionBinding
-        (services: IServiceCollection, binding: SessionHostBinding)
-        : IServiceCollection =
+    static member AddLegateSessionBinding(services: IServiceCollection, binding: SessionHostBinding) : unit =
         ArgumentNullException.ThrowIfNull(services)
         ArgumentNullException.ThrowIfNull(binding)
         services.AddSingleton(binding) |> ignore
-        services
+
+    /// Registers the Legate runtime in <paramref name="services" /> with the
+    /// seams and defaults only.
+    /// <param name="services">The container to add Legate services to.</param>
+    [<Extension>]
+    static member AddLegate(services: IServiceCollection) : unit =
+        LegateServiceCollectionExtensions.AddLegate(services, Action<LegateBuilder>(ignore))
 
     /// Registers the Legate runtime in <paramref name="services" /> and
     /// applies the host's builder configuration: sub-builders for providers,
     /// storage, workspaces, tools, policies, agents, and permissions, plus
     /// <c>UseConfiguration</c> for the <c>Legate</c> section.
     /// <param name="services">The container to add Legate services to.</param>
-    /// <param name="configure">The host configuration over the Legate builder, or omitted for seams and defaults only.</param>
-    /// <returns>The same container, for call chaining.</returns>
-    [<Extension>]
-    static member AddLegate(services: IServiceCollection, ?configure: LegateBuilder -> unit) : IServiceCollection =
-        ArgumentNullException.ThrowIfNull(services)
-        LegateServiceCollectionExtensions.RegisterRuntime(services, configure)
-
-    /// Registers the Legate runtime in <paramref name="services" /> and
-    /// applies the host's builder configuration, the C# callable form of the
-    /// sibling overload: same defaults, configuration binding, and startup
-    /// validation.
-    /// <param name="services">The container to add Legate services to.</param>
     /// <param name="configure">The host configuration over the Legate builder.</param>
-    /// <returns>The same container, for call chaining.</returns>
     [<Extension>]
-    static member AddLegate(services: IServiceCollection, configure: Action<LegateBuilder>) : IServiceCollection =
+    static member AddLegate(services: IServiceCollection, configure: Action<LegateBuilder>) : unit =
         ArgumentNullException.ThrowIfNull(services)
         ArgumentNullException.ThrowIfNull(configure)
 
-        let hostConfigure: LegateBuilder -> unit = fun builder -> configure.Invoke(builder)
-
-        LegateServiceCollectionExtensions.RegisterRuntime(services, Some hostConfigure)
-
-    /// Shared registration both overloads delegate to: seams, the optional
-    /// host configuration, then the builder-owned defaults, options, and
-    /// startup checks.
-    /// <param name="services">The container to add Legate services to.</param>
-    /// <param name="configure">The host configuration over the Legate builder, or None for seams and defaults only.</param>
-    /// <returns>The same container, for call chaining.</returns>
-    static member private RegisterRuntime
-        (services: IServiceCollection, configure: (LegateBuilder -> unit) option)
-        : IServiceCollection =
         services.TryAddSingleton(TimeProvider.System) |> ignore
         services.TryAddSingleton<ILlmDelay, SystemLlmDelay>() |> ignore
         services.TryAddSingleton<ILlmRandom, SystemLlmRandom>() |> ignore
 
-        match configure with
-        | Some configureHost ->
-            let builder = LegateBuilder(services)
-            configureHost builder
-            FileAgentStoreRegistration.compose builder.Agents
-        | _ -> ()
+        let builder = LegateBuilder(services)
+        configure.Invoke(builder)
+        FileAgentStoreRegistration.compose builder.Agents
 
         LegateDefaultRegistration.register services
         services.TryAddSingleton<CompletionDestinations>() |> ignore
@@ -120,24 +89,3 @@ type LegateServiceCollectionExtensions =
         SessionExpiryRegistration.register services
         DispatcherRegistration.register services
         ScheduleEvaluatorRegistration.register services
-        services
-
-// ──────────────────────────────────────────────────────────────────────────
-// Original F# surface
-
-/// Extension methods that register the Legate runtime in a service container.
-[<AutoOpen>]
-module AddLegateExtensions =
-
-    /// Registers the Legate runtime seams in <paramref name="services" />:
-    /// the machine clock as <see cref="T:System.TimeProvider" /> plus the
-    /// system-backed delay and random defaults, each only when the host has
-    /// not already supplied its own, along with the builder-owned policy,
-    /// quota, and hook defaults, the options pipeline, and the startup
-    /// checks. Future Legate hosting work registers its remaining services on
-    /// top of this method.
-    /// <param name="services">The container to add Legate services to.</param>
-    /// <returns>The same container, for call chaining.</returns>
-    let AddLegate (services: IServiceCollection) : IServiceCollection =
-        ArgumentNullException.ThrowIfNull(services)
-        LegateServiceCollectionExtensions.AddLegate(services)

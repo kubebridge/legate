@@ -370,7 +370,7 @@ let private buildExecutionProviderAt
 
     let services = ServiceCollection()
     services.AddSingleton<TimeProvider>(clock) |> ignore
-    LegateServiceCollectionExtensions.AddLegate(services) |> ignore
+    LegateServiceCollectionExtensions.AddLegate(services)
 
     services.Configure<LegateOptions>(
         Action<LegateOptions>(fun options ->
@@ -454,7 +454,7 @@ let private buildNodeWithOptions
         )
 
     let services = ServiceCollection()
-    LegateServiceCollectionExtensions.AddLegate(services) |> ignore
+    LegateServiceCollectionExtensions.AddLegate(services)
 
     services.Configure<LegateOptions>(
         Action<LegateOptions>(fun options ->
@@ -466,11 +466,11 @@ let private buildNodeWithOptions
     )
     |> ignore
 
-    services.AddLegateSessionBinding(bindingA).AddLegateSessionBinding(bindingB)
-    |> ignore
+    services.AddLegateSessionBinding(bindingA)
+    services.AddLegateSessionBinding(bindingB)
 
     match extraBinding with
-    | Some binding -> services.AddLegateSessionBinding(binding) |> ignore
+    | Some binding -> services.AddLegateSessionBinding(binding)
     | None -> ()
 
     let provider =

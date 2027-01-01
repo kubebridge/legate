@@ -35,6 +35,11 @@ so the public boundary follows these rules; internal code stays idiomatic F#.
   object initialisers and `System.Text.Json` work.
 - Options bound through `IOptions<T>` are plain classes with mutable
   properties and defaults.
+- Registration methods (`Add*`, `Use*`, `Configure*`) return `unit`, so F# hosts
+  never need `|> ignore`.
+- Configuration callbacks are `Action<T>` over a class with settable properties.
+  Never add an overload that takes an F# function beside it: the two together
+  force F# callers to write the `Action<T>` wrapper.
 - Interfaces meant for hosts to implement stay small and use only BCL types.
 - Everything outside the contract is `internal`; `InternalsVisibleTo` is
   granted to `Legate.Tests` and `Legate.Testing` only.

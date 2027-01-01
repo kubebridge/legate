@@ -32,9 +32,8 @@ type PackageLeaseServiceCollectionExtensions =
     /// host registration when one already exists.
     /// </summary>
     /// <param name="services">The container to add the service to.</param>
-    /// <returns>The same container, for call chaining.</returns>
     [<Extension>]
-    static member AddAgentPackageLeaseService(services: IServiceCollection) : IServiceCollection =
+    static member AddAgentPackageLeaseService(services: IServiceCollection) : unit =
         ArgumentNullException.ThrowIfNull(services)
 
         services.TryAddSingleton<IAgentPackageLeaseService>(
@@ -52,15 +51,3 @@ type PackageLeaseServiceCollectionExtensions =
                 AgentPackageLeaseService(clock, delay) :> IAgentPackageLeaseService)
         )
         |> ignore
-
-        services
-
-/// The F# call-chain surface for the package lease service registration.
-module PackageLeaseServiceExtensions =
-
-    /// Registers the shared in-process package lease service, keeping a
-    /// host registration when one already exists.
-    /// <param name="services">The container to add the service to.</param>
-    /// <returns>The same container, for call chaining.</returns>
-    let AddAgentPackageLeaseService (services: IServiceCollection) : IServiceCollection =
-        PackageLeaseServiceCollectionExtensions.AddAgentPackageLeaseService(services)

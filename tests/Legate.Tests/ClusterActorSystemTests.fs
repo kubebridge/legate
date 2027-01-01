@@ -898,18 +898,15 @@ type ClusterRuntimeTests() =
 
             LegateServiceCollectionExtensions.AddLegate(
                 services,
-                ?configure =
-                    Some(fun (builder: LegateBuilder) ->
-                        builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                        builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                        builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+                (fun (builder: LegateBuilder) ->
+                    builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                    builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+                    builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
-                        builder.Tools.AddSource(new StaticToolSource(ResizeArray<AITool>([]) :> IReadOnlyList<AITool>))
-                        |> ignore
+                    builder.Tools.AddSource(new StaticToolSource(ResizeArray<AITool>([]) :> IReadOnlyList<AITool>))
 
-                        builder.UseConfiguration(section) |> ignore)
+                    builder.UseConfiguration(section))
             )
-            |> ignore
 
             services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
             |> ignore
@@ -1032,18 +1029,15 @@ type ClusterRuntimeTests() =
 
             LegateServiceCollectionExtensions.AddLegate(
                 services,
-                ?configure =
-                    Some(fun (builder: LegateBuilder) ->
-                        builder.Llm.AddProvider(BuilderTests.StubLlmProvider()) |> ignore
-                        builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime()) |> ignore
-                        builder.Storage.UseSessionStore(InMemorySessionStore(database)) |> ignore
+                (fun (builder: LegateBuilder) ->
+                    builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                    builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+                    builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
-                        builder.Tools.AddSource(new StaticToolSource(ResizeArray<AITool>([]) :> IReadOnlyList<AITool>))
-                        |> ignore
+                    builder.Tools.AddSource(new StaticToolSource(ResizeArray<AITool>([]) :> IReadOnlyList<AITool>))
 
-                        builder.UseConfiguration(section) |> ignore)
+                    builder.UseConfiguration(section))
             )
-            |> ignore
 
             services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
             |> ignore
@@ -1102,8 +1096,7 @@ type ClusterRuntimeTests() =
     member _.``AddLegate registers the cluster actor system hosted service``() =
         let services = ServiceCollection()
 
-        LegateServiceCollectionExtensions.AddLegate(services, ?configure = Some(fun _ -> ()))
-        |> ignore
+        LegateServiceCollectionExtensions.AddLegate(services, (fun _ -> ()))
 
         services
         |> Seq.exists (fun descriptor ->

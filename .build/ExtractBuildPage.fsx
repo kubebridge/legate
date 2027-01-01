@@ -11,14 +11,17 @@ let read attribute =
     |> Seq.map (fun m -> m.Groups[1].Value, WebUtility.HtmlDecode(Regex.Replace(m.Groups[2].Value, "<[^>]+>", "")))
     |> Map.ofSeq
 let snippets, fsharp = read "data-snippet", read "data-snippet-fs"
-if Set.ofSeq snippets.Keys <> Set.ofSeq fsharp.Keys then failwith "Every Build-page fragment needs both a C# and an F# version."
+// F# keeps the functions that main uses in fragments of their own.
+let functions = set ["agent"; "ask"]
+if Set.ofSeq snippets.Keys + functions <> Set.ofSeq fsharp.Keys then failwith "Every Build-page fragment needs both a C# and an F# version."
 let code name = snippets |> Map.find name
 let guide = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[0])), "..", "Docs", "getting-started-hosted.md"))
 let fence before language = Regex.Match(guide, $"{before}```{language}[^\\n]*\\n(.*?)```", RegexOptions.Singleline).Groups[1].Value
 let normalized text = Regex.Replace(text, "\\s+", " ").Trim()
 let progression = ["imports"; "register"; "pipeline"; "handler"; "run"] |> List.map code |> String.concat "\n"
 if normalized (fence "" "csharp") <> normalized progression then failwith "Hosted-guide progression differs from compiled Build-page fragments."
-let fsharpProgression = fsharp["imports"] :: "[<EntryPoint>] let main args =" :: List.map (fun name -> fsharp[name]) ["register"; "pipeline"; "handler"; "run"] |> String.concat "\n"
+let fsharpCode = List.map (fun name -> fsharp[name])
+let fsharpProgression = fsharpCode ["imports"; "agent"; "ask"] @ "[<EntryPoint>] let main args =" :: fsharpCode ["register"; "pipeline"; "handler"; "run"] |> String.concat "\n"
 if normalized (fence "" "fsharp") <> normalized fsharpProgression then failwith "Hosted-guide F# progression differs from the Build-page fragments."
 // Its using line cannot stay inside the class below, so the output opens the namespace instead.
 let deployment = Regex.Replace(fence "<!-- compile:deployment -->\\s*" "csharp", "(?m)^using .*;\\s*", "")

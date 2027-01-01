@@ -44,7 +44,6 @@ builder.Services.AddLegate(builder.Configuration, legate =>
     {
         agent.Id = agentId;
         agent.Model = ModelReference.Parse("openai/gpt-4o-mini");
-        return agent;
     });
 });
 
@@ -62,54 +61,42 @@ await app.RunAsync();
 
 ```fsharp title="Program.fs" tab="F#"
 open System
-open System.Threading.Tasks
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Http
 open Legate
 open Legate.AspNetCore
 open Legate.Llm.OpenAI
 
+let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+
+let assistant (agent: AgentOptions) =
+    agent.Id <- agentId
+    agent.Model <- ModelReference.Parse "openai/gpt-4o-mini"
+
+let ask (client: SessionClient) = task {
+    let! session = client.OpenSessionAsync(agentId)
+    let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
+    return Results.Ok(result.AssistantText)
+}
+
 [<EntryPoint>]
 let main args =
     let builder = WebApplication.CreateBuilder(args)
-    let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
-    builder.Services.AddLegate(
-        builder.Configuration,
-        fun legate ->
-            legate.Llm.AddOpenAI(builder.Configuration) |> ignore
-
-            legate.Agents.Add(
-                "assistant",
-                fun agent ->
-                    { agent with
-                        Id = agentId
-                        Model = ModelReference.Parse "openai/gpt-4o-mini"
-                    }
-            )
-            |> ignore
-    )
-    |> ignore
+    builder.Services.AddLegate(builder.Configuration, fun legate ->
+        legate.Llm.AddOpenAI(builder.Configuration)
+        legate.Agents.Add("assistant", assistant))
 
     let app = builder.Build()
-    app.UseLegate() |> ignore
-
-    app.MapPost(
-        "/ask",
-        Func<SessionClient, Task<IResult>>(fun client ->
-            task {
-                let! session = client.OpenSessionAsync(agentId)
-                let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
-                return Results.Ok(result.AssistantText)
-            })
-    )
-    |> ignore
-
+    app.UseLegate()
+    app.MapPost("/ask", Func<_, _> ask) |> ignore
     app.Run()
     0
 ```
 
 ASP.NET Core has its own `SessionOptions`. C# needs the alias on the fourth line to choose the right one. In F# the last `open` wins, so keep `open Legate` below the ASP.NET Core namespaces.
+
+In F#, `MapPost` needs the handler as a delegate. `Func<_, _>` is enough: the compiler fills in the types.
 
 Run the application on a fixed port:
 
@@ -160,7 +147,7 @@ builder.Services.UseSqlite(Path.Combine(builder.Environment.ContentRootPath, "le
 open System.IO
 open Legate.Storage.Sqlite
 
-builder.Services.UseSqlite(Path.Combine(builder.Environment.ContentRootPath, "legate.db")) |> ignore
+builder.Services.UseSqlite(Path.Combine(builder.Environment.ContentRootPath, "legate.db"))
 ```
 
 Only one process may use the file. For several servers use Postgres, as [Storage](storage.md#postgres) describes.
@@ -170,15 +157,15 @@ Only one process may use the file. For several servers use Postgres, as [Storage
 The `/ask` endpoint holds the request open until the turn ends. That suits short answers. For longer work, accept the prompt and return at once:
 
 ```csharp tab="C#"
-app.MapPost("/sessions", async (SessionClient client, HttpContext context) =>
+app.MapPost("/sessions", async (SessionClient client, CancellationToken cancellationToken) =>
 {
-    var session = await client.OpenSessionAsync(agentId, new SessionOptions(), context.RequestAborted);
+    var session = await client.OpenSessionAsync(agentId, cancellationToken);
     return Results.Ok(new { id = session.Id.ToString() });
 });
 
-app.MapPost("/sessions/{id}/prompt", async (string id, PromptBody body, SessionClient client, HttpContext context) =>
+app.MapPost("/sessions/{id}/prompt", async (string id, PromptBody body, SessionClient client, CancellationToken cancellationToken) =>
 {
-    var receipt = await client.PromptAsync(SessionId.Parse(id), body.Text, context.RequestAborted);
+    var receipt = await client.PromptAsync(SessionId.Parse(id), body.Text, cancellationToken);
     return Results.Accepted($"/sessions/{id}/events", new { position = receipt.Position });
 });
 
@@ -186,30 +173,27 @@ record PromptBody(string Text);
 ```
 
 ```fsharp tab="F#"
-type PromptBody = { Text: string } // Goes above main.
+type PromptBody = { Text: string }
 
-app.MapPost(
-    "/sessions",
-    Func<SessionClient, HttpContext, Task<IResult>>(fun client context ->
-        task {
-            let! session = client.OpenSessionAsync(agentId, context.RequestAborted)
-            return Results.Ok {| id = string session.Id |}
-        })
-)
-|> ignore
+let openSession (client: SessionClient) (cancellationToken: CancellationToken) = task {
+    let! session = client.OpenSessionAsync(agentId, cancellationToken)
+    return Results.Ok {| id = string session.Id |}
+}
 
-app.MapPost(
-    "/sessions/{id}/prompt",
-    Func<string, PromptBody, SessionClient, HttpContext, Task<IResult>>(fun id body client context ->
-        task {
-            let! receipt = client.PromptAsync(SessionId.Parse id, body.Text, context.RequestAborted)
-            return Results.Accepted($"/sessions/{id}/events", {| position = receipt.Position |})
-        })
-)
-|> ignore
+let prompt (id: string) (body: PromptBody) (client: SessionClient) (cancellationToken: CancellationToken) = task {
+    let! receipt = client.PromptAsync(SessionId.Parse id, body.Text, cancellationToken)
+    return Results.Accepted($"/sessions/{id}/events", {| position = receipt.Position |})
+}
+
+// In main:
+app.MapPost("/sessions", Func<_, _, _> openSession) |> ignore
+app.MapPost("/sessions/{id}/prompt", Func<_, _, _, _, _> prompt) |> ignore
 ```
 
-Once `PromptAsync` returns, the prompt is stored. The turn runs whether or not the caller stays connected, and passing `RequestAborted` cancels only the call it is given to. Clients follow progress with [server-sent events](streaming-over-http.md).
+Once `PromptAsync` returns, the prompt is stored. The turn runs whether or not the caller stays connected, and the cancellation token stops only the call it is given to. Clients follow progress with [server-sent events](streaming-over-http.md).
+
+> [!NOTE]
+> ASP.NET Core finds `{id}` by the name of the parameter. F# drops the parameter names of a function when one of them is an interface or a class that others can inherit from, such as `HttpContext`. Write the handler as a lambda in that case, like the endpoint in [Stream events over HTTP](streaming-over-http.md#add-the-endpoint).
 
 ## Use sessions outside a request
 
@@ -284,14 +268,10 @@ static void RegisterDistributed(WebApplicationBuilder builder, IWorkspaceRuntime
 open Legate.Storage
 
 let registerDistributed (builder: WebApplicationBuilder) (execution: IWorkspaceRuntime) =
-    builder.Services.AddLegate(
-        builder.Configuration,
-        fun legate ->
-            legate.Llm.AddOpenAI(builder.Configuration) |> ignore
-            legate.UsePostgres(builder.Configuration) |> ignore
-            legate.Workspace.UseRuntime(execution) |> ignore
-    )
-    |> ignore
+    builder.Services.AddLegate(builder.Configuration, fun legate ->
+        legate.Llm.AddOpenAI(builder.Configuration)
+        legate.UsePostgres(builder.Configuration)
+        legate.Workspace.UseRuntime(execution))
 ```
 
 This fragment also needs the `Legate.Storage.Postgres` package. [Clustering](clustering.md) covers the rest.

@@ -17,7 +17,7 @@ legate.Tools.AddMcpServersFromConfig("mcp.json");
 ```fsharp tab="F#"
 open Legate.Mcp
 
-legate.Tools.AddMcpServersFromConfig "mcp.json" |> ignore
+legate.Tools.AddMcpServersFromConfig "mcp.json"
 ```
 
 ```json title="mcp.json"
@@ -54,7 +54,7 @@ legate.AddMcp(builder.Configuration);
 ```fsharp tab="F#"
 open Legate.Mcp
 
-legate.AddMcp(builder.Configuration) |> ignore
+legate.AddMcp(builder.Configuration)
 ```
 
 ```json title="appsettings.json"

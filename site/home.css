@@ -137,7 +137,6 @@
 .code-copy p code { font-size: .88em; color: var(--ink); }
 .shell { width: 100%; font-size: .9375rem; line-height: 1.75; overflow-x: auto; }
 .code-copy .tabs, .lanes-foot .tabs { --inset: 0px; background: none; max-width: 100%; }
-.code-copy .tabs .shell, .lanes-foot .tabs pre { margin-top: 10px; }
 .program { --inset: 28px; background: var(--panel); border-radius: 4px; min-width: 0; }
 .program figcaption { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .program pre { padding: 24px 28px 28px; overflow-x: auto; font-size: clamp(.8125rem, .95vw, .9688rem); line-height: 1.62; }

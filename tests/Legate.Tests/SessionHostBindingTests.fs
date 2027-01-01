@@ -17,7 +17,7 @@ open Xunit
 
 let private executionServices tenant =
     let services = ServiceCollection()
-    services.AddLegate() |> ignore
+    services.AddLegate()
     let database = InMemoryDatabase()
     services.AddSingleton<ISessionStore>(InMemorySessionStore(database)) |> ignore
 
@@ -115,17 +115,15 @@ let ``issue415 receiving only root sweeps all initialized borrowed graphs withou
         use graphA = executionProvider a
         use graphB = executionProvider b
         let services = ServiceCollection()
-        services.AddLegate() |> ignore
+        services.AddLegate()
 
         services.AddLegateSessionBinding(
             SessionHostBinding(a, Func<IServiceProvider, IServiceProvider>(fun _ -> graphA))
         )
-        |> ignore
 
         services.AddLegateSessionBinding(
             SessionHostBinding(b, Func<IServiceProvider, IServiceProvider>(fun _ -> graphB))
         )
-        |> ignore
 
         use node =
             services.BuildServiceProvider(ServiceProviderOptions(ValidateScopes = true))
@@ -169,7 +167,8 @@ let ``issue395 initialization is single flight and client access is read only`` 
         |> ignore
 
         let services = ServiceCollection()
-        services.AddLegate().AddLegateSessionBinding(binding) |> ignore
+        services.AddLegate()
+        services.AddLegateSessionBinding(binding)
 
         use node =
             services.BuildServiceProvider(ServiceProviderOptions(ValidateScopes = true))
@@ -275,10 +274,8 @@ let ``issue415 factory lookup never rebinds validates or disposes graphs and clo
                         Assert.Equal(ClusterMode.Local, mode)
                         Assert.True(Object.ReferenceEquals(graph, graphA) || Object.ReferenceEquals(graph, graphB))
                         Interlocked.Increment(&checks) |> ignore)
-                )
-                |> ignore)
+                ))
         )
-        |> ignore
 
         for tenant, graph in [ a, graphA; b, graphB ] do
             services.AddLegateSessionBinding(
@@ -289,7 +286,6 @@ let ``issue415 factory lookup never rebinds validates or disposes graphs and clo
                         graph)
                 )
             )
-            |> ignore
 
         use node = services.BuildServiceProvider()
         let factory = node.GetRequiredService<ISessionClientFactory>()
@@ -346,8 +342,9 @@ let ``issue415 incompatible later graph publishes none and never assembles event
 
         let services = ServiceCollection()
 
-        services.AddLegate().AddLegateSessionBinding(first).AddLegateSessionBinding(second)
-        |> ignore
+        services.AddLegate()
+        services.AddLegateSessionBinding(first)
+        services.AddLegateSessionBinding(second)
 
         use node = services.BuildServiceProvider()
         let contexts = node.GetRequiredService<ISessionHostContexts>()
@@ -379,8 +376,9 @@ let ``issue395 duplicate bindings fail without published partial contexts`` () =
 
         let services = ServiceCollection()
 
-        services.AddLegate().AddLegateSessionBinding(first).AddLegateSessionBinding(second)
-        |> ignore
+        services.AddLegate()
+        services.AddLegateSessionBinding(first)
+        services.AddLegateSessionBinding(second)
 
         use node = services.BuildServiceProvider()
         let contexts = node.GetRequiredService<ISessionHostContexts>()
@@ -410,8 +408,9 @@ let ``issue395 receiving only local node eagerly serves authorized contexts and 
 
         let services = ServiceCollection()
 
-        services.AddLegate().AddLegateSessionBinding(bindingA).AddLegateSessionBinding(bindingB)
-        |> ignore
+        services.AddLegate()
+        services.AddLegateSessionBinding(bindingA)
+        services.AddLegateSessionBinding(bindingB)
 
         use node = services.BuildServiceProvider()
         let service = localService node

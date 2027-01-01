@@ -28,6 +28,7 @@
     <a href="build.html">Build</a>
     <a href="https://legate.kubebridge.com/docs/">Docs</a>
   </nav>
+  <div class="language" role="group" aria-label="Language of the samples"><button type="button" aria-pressed="true">C#</button><button type="button" aria-pressed="false">F#</button></div>
   <button class="theme-btn" type="button" aria-label="Switch color theme"></button>
   <a class="top-github" href="https://github.com/kubebridge/legate">GitHub</a>
   <details class="menu">
@@ -228,7 +229,6 @@ builder.Services.<em>AddLegate</em>(builder.Configuration, legate =&gt;
     {
         agent.Id = agentId;
         agent.Model = ModelReference.Parse(<q>"openai/gpt-4o-mini"</q>);
-        <b>return</b> agent;
     });
 });
 
@@ -248,50 +248,35 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
 <div class="tab" data-tab="F#"><p class="tab-name">F#</p><figure>
     <figcaption>Program.fs<button class="quiet" type="button" data-copy-from="program-fs">Copy</button></figcaption>
     <pre tabindex="0" aria-label="Program.fs"><code id="program-fs"><b>open</b> System
-<b>open</b> System.Threading.Tasks
 <b>open</b> Microsoft.AspNetCore.Builder
 <b>open</b> Microsoft.AspNetCore.Http
 <b>open</b> Legate
 <b>open</b> Legate.AspNetCore
 <b>open</b> Legate.Llm.OpenAI
 
+<b>let</b> agentId = AgentId.Parse <q>"01ARZ3NDEKTSV4RRFFQ69G5FAV"</q>
+
+<b>let</b> assistant (agent: AgentOptions) =
+    agent.Id &lt;- agentId
+    agent.Model &lt;- ModelReference.Parse <q>"openai/gpt-4o-mini"</q>
+
+<b>let</b> ask (client: SessionClient) = <b>task</b> {
+    <b>let</b>! session = client.<em>OpenSessionAsync</em>(agentId)
+    <b>let</b>! result = client.<em>PromptAndWaitAsync</em>(session.Id, <q>"Hello, Legate!"</q>)
+    <b>return</b> Results.Ok(result.AssistantText)
+}
+
 [&lt;EntryPoint&gt;]
 <b>let</b> main args =
     <b>let</b> builder = WebApplication.CreateBuilder(args)
-    <b>let</b> agentId = AgentId.Parse <q>"01ARZ3NDEKTSV4RRFFQ69G5FAV"</q>
 
-    builder.Services.<em>AddLegate</em>(
-        builder.Configuration,
-        <b>fun</b> legate -&gt;
-            legate.Llm.AddOpenAI(builder.Configuration) |&gt; ignore
-
-            legate.Agents.Add(
-                <q>"assistant"</q>,
-                <b>fun</b> agent -&gt;
-                    { agent <b>with</b>
-                        Id = agentId
-                        Model = ModelReference.Parse <q>"openai/gpt-4o-mini"</q>
-                    }
-            )
-            |&gt; ignore
-    )
-    |&gt; ignore
+    builder.Services.<em>AddLegate</em>(builder.Configuration, <b>fun</b> legate -&gt;
+        legate.Llm.AddOpenAI(builder.Configuration)
+        legate.Agents.Add(<q>"assistant"</q>, assistant))
 
     <b>let</b> app = builder.Build()
-    app.<em>UseLegate</em>() |&gt; ignore
-
-    app.MapPost(
-        <q>"/ask"</q>,
-        Func&lt;SessionClient, Task&lt;IResult&gt;&gt;(<b>fun</b> client -&gt;
-            <b>task</b> {
-                <b>let</b>! session = client.<em>OpenSessionAsync</em>(agentId)
-                <b>let</b>! result =
-                    client.<em>PromptAndWaitAsync</em>(session.Id, <q>"Hello, Legate!"</q>)
-                <b>return</b> Results.Ok(result.AssistantText)
-            })
-    )
-    |&gt; ignore
-
+    app.<em>UseLegate</em>()
+    app.MapPost(<q>"/ask"</q>, Func&lt;_, _&gt; ask) |&gt; ignore
     app.Run()
     0</code></pre>
   </figure></div>

@@ -82,7 +82,7 @@ let reports (_: IServiceProvider) : ISessionCompletionSink =
 
     new WebhookCompletionSink(options, SystemHostAddressResolver(), SsrfGuardOptions())
 
-legate.AddCompletionDestination(TenantId.Default, "reports", reports) |> ignore
+legate.AddCompletionDestination(TenantId.Default, "reports", reports)
 ```
 
 Then name it when you open the session:
@@ -157,30 +157,25 @@ open System.Security.Cryptography
 open System.Text
 open System.Text.Json
 
-app.MapPost(
-    "/hooks/legate",
-    Func<HttpRequest, Task<IResult>>(fun request ->
-        task {
-            use buffer = new MemoryStream()
-            do! request.Body.CopyToAsync(buffer)
-            let body = buffer.ToArray()
+let receive (request: HttpRequest) = task {
+    use buffer = new MemoryStream()
+    do! request.Body.CopyToAsync(buffer)
+    let body = buffer.ToArray()
 
-            let hash = Convert.ToHexStringLower(HMACSHA256.HashData(secret, body))
-            let expected = Encoding.UTF8.GetBytes $"sha256={hash}"
-            let actual = Encoding.UTF8.GetBytes(request.Headers["X-Legate-Signature"].ToString())
+    let hash = Convert.ToHexStringLower(HMACSHA256.HashData(secret, body))
+    let expected = Encoding.UTF8.GetBytes $"sha256={hash}"
+    let actual = Encoding.UTF8.GetBytes(request.Headers["X-Legate-Signature"].ToString())
 
-            if CryptographicOperations.FixedTimeEquals(expected, actual) then
-                let completion =
-                    JsonSerializer.Deserialize<WebhookCompletionPayload>(body, JsonSerializerOptions.Web)
+    if CryptographicOperations.FixedTimeEquals(expected, actual) then
+        let completion = JsonSerializer.Deserialize<WebhookCompletionPayload>(body, JsonSerializerOptions.Web)
+        let key = request.Headers["Idempotency-Key"].ToString()
+        // Skip the message if you have already handled this key.
+        return Results.Ok()
+    else
+        return Results.Unauthorized()
+}
 
-                let key = request.Headers["Idempotency-Key"].ToString()
-                // Skip the message if you have already handled this key.
-                return Results.Ok()
-            else
-                return Results.Unauthorized()
-        })
-)
-|> ignore
+app.MapPost("/hooks/legate", Func<_, _> receive) |> ignore
 ```
 
 ## Handle retries
