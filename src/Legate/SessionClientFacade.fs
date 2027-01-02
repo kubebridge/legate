@@ -545,7 +545,16 @@ type SessionClientOperations =
             QuestionAnsweredEvent(sessionId, turnId, noSequence, timestamp, source.QuestionId, source.Answer)
             :> SessionEvent
         | :? UsageEvent as source ->
-            UsageEvent(sessionId, turnId, noSequence, timestamp, source.InputTokens, source.OutputTokens)
+            UsageEvent(
+                sessionId,
+                turnId,
+                noSequence,
+                timestamp,
+                source.InputTokens,
+                source.OutputTokens,
+                source.CachedInputTokens,
+                source.CacheWriteInputTokens
+            )
             :> SessionEvent
         | :? CompactedEvent as source ->
             CompactedEvent(

@@ -153,6 +153,7 @@ These bound the memory used for waiting callers. There is rarely a reason to cha
 | `Model` | `claude-sonnet-5`, `gemini-3.8-flash` | Anthropic, Google | Model name. |
 | `ThinkingMode` | `Adaptive` | Anthropic | A value of `AnthropicThinkingMode`. |
 | `MaxOutputTokens` | none | Anthropic | Longest answer. |
+| `PromptCaching` | `true` | Anthropic | [Caches the start of each request](model-providers.md#prompt-caching-with-anthropic). |
 
 ## MCP
 

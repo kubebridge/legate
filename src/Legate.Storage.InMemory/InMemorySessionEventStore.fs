@@ -105,7 +105,17 @@ type InMemorySessionEventStore(database: InMemoryDatabase) =
             QuestionAnsweredEvent(sessionId, turnId, stamped, timestamp, source.QuestionId, source.Answer)
             :> SessionEvent
         | :? UsageEvent as source ->
-            UsageEvent(sessionId, turnId, stamped, timestamp, source.InputTokens, source.OutputTokens) :> SessionEvent
+            UsageEvent(
+                sessionId,
+                turnId,
+                stamped,
+                timestamp,
+                source.InputTokens,
+                source.OutputTokens,
+                source.CachedInputTokens,
+                source.CacheWriteInputTokens
+            )
+            :> SessionEvent
         | :? CompactedEvent as source ->
             CompactedEvent(
                 sessionId,
@@ -356,7 +366,9 @@ type InMemorySessionEventStore(database: InMemoryDatabase) =
                                         sequence,
                                         timestamp,
                                         source.InputTokens,
-                                        source.OutputTokens
+                                        source.OutputTokens,
+                                        source.CachedInputTokens,
+                                        source.CacheWriteInputTokens
                                     )
                                     :> SessionEvent
                                 | :? CompactedEvent as source ->

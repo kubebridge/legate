@@ -16,9 +16,11 @@ Turns that were interrupted are [recovered](durability.md) by the new version.
 
 ## Change code written for 0.2.0
 
-Except for `Agents.AddFromDirectory`, code written for 0.2.0 still compiles. Check these differences:
+Except for the first two points, code written for 0.2.0 still compiles. Check these differences:
 
 - **`Agents.AddFromBundle` replaces `Agents.AddFromDirectory`.** The old method read each `.md` file in a folder as an agent. The new one loads a single agent, with its skills and sub-agents. [Move those files](#move-agent-files-to-folders).
+- **`UsageSummary` has two more counts**, `CachedInputTokens` and `CacheWriteInputTokens`. Code that creates a `UsageSummary`, such as a test, has to set them. Turns that are already stored show 0.
+- **`AddAnthropic` caches prompts.** Conversations with several model calls cost less. Sessions that make a single call pay up to a quarter more for input, so [turn it off](model-providers.md#prompt-caching-with-anthropic) for those.
 - **`Agents.Add` gives an agent the same ID at every start.** Legate makes it from the name. In 0.2.0 an agent without an `Id` got a new one each time. Keep the IDs that you already set, because stored sessions refer to them.
 - **`Agent.SystemPrompt` is sent in every session.** In 0.2.0 only sub-agents got it. It comes before the files in `SessionOptions.HostInstructionFiles`. If both contain the same text, remove it from one of them.
 - **Agents run on the model they name.** In 0.2.0, `Agent.Model` was ignored unless you registered a function that creates clients. Now it is used, unless you register your own `IChatClient` without such a function. If the agent's provider is not registered, its turns fail.

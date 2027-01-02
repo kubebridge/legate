@@ -338,7 +338,7 @@ let private completed text =
         AssistantText = text
         Status = TurnStatus.Completed
         Iterations = 1
-        Usage = { InputTokens = 0L; OutputTokens = 0L }
+        Usage = TokenUsage.zero
         Outcome = null
     }
 
@@ -423,8 +423,11 @@ let private suspendCursor (requestId: string) (toolName: string) : TurnLoop.Turn
         QuestionText = ""
         QuestionOptions = []
         HistorySnapshot = ResizeArray<ChatMessage>() :> IList<ChatMessage>
-        InputTokens = 3L
-        OutputTokens = 5L
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 3L
+                OutputTokens = 5L
+            }
         Iterations = 1
         PendingCall = pendingCall
         Nested = None
@@ -438,11 +441,7 @@ let private suspendedCompletion (cursor: TurnLoop.TurnLoopSuspension) : TurnLoop
                 AssistantText = ""
                 Status = TurnStatus.Suspended
                 Iterations = cursor.Iterations
-                Usage =
-                    {
-                        InputTokens = cursor.InputTokens
-                        OutputTokens = cursor.OutputTokens
-                    }
+                Usage = cursor.Usage
                 Outcome = null
             }
         TurnId = cursor.OriginTurnId

@@ -493,7 +493,7 @@ type SessionHarness
                         AssistantText = "unused"
                         Status = TurnStatus.Completed
                         Iterations = 0
-                        Usage = { InputTokens = 0L; OutputTokens = 0L }
+                        Usage = TokenUsage.zero
                         Outcome = null
                     }
 

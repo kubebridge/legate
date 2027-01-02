@@ -844,8 +844,8 @@ type SessionStoreConformance(store: ISessionStore, clock: TestClock, tenant: Ten
             Assert.True(renewLost :? TurnLeaseLost || renewLost :? TurnLeaseMissing)
 
             let usage =
-                {
-                    UsageSummary.InputTokens = 1L
+                { TokenUsage.zero with
+                    InputTokens = 1L
                     OutputTokens = 2L
                 }
 
@@ -1690,7 +1690,11 @@ type SessionStoreConformance(store: ISessionStore, clock: TestClock, tenant: Ten
                     AssistantText = "done"
                     Status = TurnStatus.Completed
                     Iterations = 1
-                    Usage = { InputTokens = 1L; OutputTokens = 2L }
+                    Usage =
+                        { TokenUsage.zero with
+                            InputTokens = 1L
+                            OutputTokens = 2L
+                        }
                     Outcome = null
                 }
             Metadata = null

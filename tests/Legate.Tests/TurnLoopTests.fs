@@ -2184,8 +2184,8 @@ let ``Usage checkpoints fire cumulative totals at iteration boundaries and settl
     let options =
         { TurnLoop.TurnLoopOptions.Default with
             OnUsageCheckpoint =
-                Some(fun input output _ ->
-                    seen.Add((input, output))
+                Some(fun usage _ ->
+                    seen.Add((usage.InputTokens, usage.OutputTokens))
                     Task.FromResult(()))
         }
 
@@ -2225,8 +2225,8 @@ let ``Usage checkpoints skip when the turn spends nothing`` () =
     let options =
         { TurnLoop.TurnLoopOptions.Default with
             OnUsageCheckpoint =
-                Some(fun input output _ ->
-                    seen.Add((input, output))
+                Some(fun usage _ ->
+                    seen.Add((usage.InputTokens, usage.OutputTokens))
                     Task.FromResult(()))
         }
 

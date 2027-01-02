@@ -67,6 +67,21 @@ let ``AddAnthropic honours configuration overrides`` () =
 
     provider.DefaultModel |> should equal "claude-sonnet-4-5-20250929"
 
+[<Theory>]
+[<InlineData("true", true)>]
+[<InlineData("false", false)>]
+let ``PromptCaching can be set in the configuration`` (value: string) (expected: bool) =
+    let options = AnthropicLlmOptions()
+    options.PromptCaching |> should equal true
+
+    buildConfig
+        [
+            "Legate:Llm:Providers:Anthropic:PromptCaching", value
+        ]
+    |> fun config -> config.GetSection(AnthropicLlmOptions.ConfigurationSectionPath).Bind options
+
+    options.PromptCaching |> should equal expected
+
 [<Fact>]
 let ``AddAnthropic honours the configure callback`` () =
     let config =

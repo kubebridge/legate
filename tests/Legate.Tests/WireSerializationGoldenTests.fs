@@ -66,7 +66,11 @@ let private goldenResult () : TurnResult =
         AssistantText = "done"
         Status = TurnStatus.Completed
         Iterations = 1
-        Usage = { InputTokens = 10L; OutputTokens = 5L }
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 10L
+                OutputTokens = 5L
+            }
         Outcome = TurnFinished("done") :> TurnOutcome
     }
 
@@ -95,8 +99,11 @@ let private goldenCursor () : TurnLoop.TurnLoopSuspension =
         QuestionText = ""
         QuestionOptions = []
         HistorySnapshot = history
-        InputTokens = 3L
-        OutputTokens = 7L
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 3L
+                OutputTokens = 7L
+            }
         Iterations = 2
         PendingCall = FunctionCallContent("call-1", "probe-tool", args)
         Nested = None

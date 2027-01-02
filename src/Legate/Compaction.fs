@@ -105,10 +105,8 @@ module internal Compaction =
             TurnId: TurnId
             /// The 1-based attempt the turn runs under.
             Attempt: int
-            /// Input tokens the turn spent before this boundary.
-            InputTokens: int64
-            /// Output tokens the turn spent before this boundary.
-            OutputTokens: int64
+            /// The tokens the turn spent before this boundary.
+            Usage: UsageSummary
             /// Journals one event under the claim fence.
             JournalAsync: SessionEvent -> Task<JournalWriter.JournalWriteResult>
             /// The last-moment claim fence the journal write checks.
@@ -124,11 +122,11 @@ module internal Compaction =
         | NotNeeded
         /// Summarised and rewritten: carries the before/after estimates plus
         /// the turn totals with the summariser usage folded in.
-        | Compacted of beforeEstimate: int64 * afterEstimate: int64 * inputTokens: int64 * outputTokens: int64
+        | Compacted of beforeEstimate: int64 * afterEstimate: int64 * usage: UsageSummary
         /// A denied model, provider error, or empty summary: carries the
         /// client-safe reason plus the unchanged turn totals. The failure
         /// event is journaled; the turn continues uncompacted.
-        | FailedContinue of reason: string * inputTokens: int64 * outputTokens: int64
+        | FailedContinue of reason: string * usage: UsageSummary
 
     /// Everything createHook fixes per turn; the boundary supplies the
     /// history, usage totals, and cancellation token per iteration.
@@ -567,7 +565,7 @@ module internal Compaction =
         (client: IChatClient)
         (history: IList<ChatMessage>)
         (cancellationToken: CancellationToken)
-        : Task<string * int64 * int64> =
+        : Task<string * UsageSummary> =
         ArgumentNullException.ThrowIfNull(client)
         ArgumentNullException.ThrowIfNull(history)
 
@@ -575,7 +573,8 @@ module internal Compaction =
             let request = ResizeArray<ChatMessage>(history)
             request.Add(ChatMessage(ChatRole.User, SummarizeInstruction))
 
-            let! response = client.GetResponseAsync(request :> IList<ChatMessage>, ChatOptions(), cancellationToken)
+            let! response =
+                client.GetResponseAsync(request :> IList<ChatMessage>, SingleCall.options (), cancellationToken)
 
             if isNull (box response) then
                 return raise (InvalidOperationException("The compaction summarizer returned no response."))
@@ -585,17 +584,7 @@ module internal Compaction =
                 if String.IsNullOrWhiteSpace summary then
                     return raise (InvalidOperationException("The compaction summarizer returned an empty summary."))
                 else
-                    let mutable inputTokens = 0L
-                    let mutable outputTokens = 0L
-
-                    if not (isNull response.Usage) then
-                        if response.Usage.InputTokenCount.HasValue then
-                            inputTokens <- inputTokens + response.Usage.InputTokenCount.Value
-
-                        if response.Usage.OutputTokenCount.HasValue then
-                            outputTokens <- outputTokens + response.Usage.OutputTokenCount.Value
-
-                    return (summary, inputTokens, outputTokens)
+                    return (summary, TokenUsage.ofDetails response.Usage)
         }
 
     /// Journals one compaction event under the last-moment claim fence: a
@@ -638,8 +627,7 @@ module internal Compaction =
         (turnId: TurnId)
         (attempt: int)
         (reference: ModelReference)
-        (inputTokens: int64)
-        (outputTokens: int64)
+        (usage: UsageSummary)
         : unit =
         if not (isNull (box observer)) then
             match box observer with
@@ -653,8 +641,8 @@ module internal Compaction =
                             Attempt = attempt
                             Provider = reference.Provider
                             Model = reference.Model
-                            InputTokens = inputTokens
-                            OutputTokens = outputTokens
+                            InputTokens = usage.InputTokens
+                            OutputTokens = usage.OutputTokens
                             IdempotencyKey = Guid.NewGuid().ToString("N")
                         }
                 with _ ->
@@ -677,7 +665,7 @@ module internal Compaction =
 
             do! journalOrFence request.JournalAsync request.IsLeaseValid failure
 
-            return FailedContinue(safe, request.InputTokens, request.OutputTokens)
+            return FailedContinue(safe, request.Usage)
         }
 
     /// A one-shot on-demand compaction request shared between a session
@@ -769,7 +757,7 @@ module internal Compaction =
 
                 if not (isNull (box failure)) then
                     match failure with
-                    | null -> return FailedContinue("Compaction failed without a reason.", 0L, 0L)
+                    | null -> return FailedContinue("Compaction failed without a reason.", request.Usage)
                     | reason -> return! journalFailureAsync request reason
                 else
                     let! summaryResult =
@@ -779,13 +767,13 @@ module internal Compaction =
                                 return Ok summary
                             with
                             | :? OperationCanceledException as canceled ->
-                                return! Task.FromException<Result<string * int64 * int64, string>>(canceled)
+                                return! Task.FromException<Result<string * UsageSummary, string>>(canceled)
                             | ex -> return Error(summarizeErrorToString ex)
                         }
 
                     match summaryResult with
                     | Error reason -> return! journalFailureAsync request reason
-                    | Ok(summary, summaryInput, summaryOutput) ->
+                    | Ok(summary, summaryUsage) ->
                         match planRewrite request.History summary request.KeepMessages with
                         | None -> return NotNeeded
                         | Some planned ->
@@ -866,8 +854,7 @@ module internal Compaction =
                                 | JournalWriter.JournalAppended _ ->
                                     applyRewrite request.History planned
 
-                                    let totalInput = request.InputTokens + summaryInput
-                                    let totalOutput = request.OutputTokens + summaryOutput
+                                    let totalUsage = TokenUsage.add request.Usage summaryUsage
 
                                     reportCheckpoint
                                         request.Observer
@@ -876,10 +863,9 @@ module internal Compaction =
                                         request.TurnId
                                         request.Attempt
                                         compactionRef
-                                        totalInput
-                                        totalOutput
+                                        totalUsage
 
-                                    return Compacted(beforeEstimate, afterEstimate, totalInput, totalOutput)
+                                    return Compacted(beforeEstimate, afterEstimate, totalUsage)
                                 | JournalWriter.JournalRejected _ ->
                                     let lost = TurnLoop.TurnLeaseLostException()
                                     return raise lost
@@ -922,7 +908,7 @@ module internal Compaction =
         if isNull (box deps.IsLeaseValid) then
             raise (ArgumentNullException(nameof deps))
 
-        fun history inputTokens outputTokens cancellationToken ->
+        fun history usage cancellationToken ->
             task {
                 let forced = takeForce ()
 
@@ -941,8 +927,7 @@ module internal Compaction =
                         SessionId = deps.SessionId
                         TurnId = deps.TurnId
                         Attempt = deps.Attempt
-                        InputTokens = inputTokens
-                        OutputTokens = outputTokens
+                        Usage = usage
                         JournalAsync = deps.JournalAsync
                         IsLeaseValid = deps.IsLeaseValid
                         CancellationToken = cancellationToken
@@ -951,9 +936,9 @@ module internal Compaction =
                 let! outcome = tryCompactCoreAsync forced request
 
                 match outcome with
-                | NotNeeded -> return (inputTokens, outputTokens)
-                | Compacted(_, _, totalInput, totalOutput) -> return (totalInput, totalOutput)
-                | FailedContinue(_, totalInput, totalOutput) -> return (totalInput, totalOutput)
+                | NotNeeded -> return usage
+                | Compacted(_, _, totalUsage)
+                | FailedContinue(_, totalUsage) -> return totalUsage
             }
 
     /// Adapts one attempt's fixed dependencies to the TurnLoop boundary

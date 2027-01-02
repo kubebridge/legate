@@ -28,7 +28,7 @@ let sampleTurnResult: TurnResult =
         Status = TurnStatus.Completed
         Iterations = 3
         Usage =
-            {
+            { TokenUsage.zero with
                 InputTokens = 120L
                 OutputTokens = 45L
             }

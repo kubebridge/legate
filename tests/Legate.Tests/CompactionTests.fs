@@ -165,8 +165,11 @@ let private baseRequest
         SessionId = deps.SessionId
         TurnId = deps.TurnId
         Attempt = deps.Attempt
-        InputTokens = 0L
-        OutputTokens = 0L
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 0L
+                OutputTokens = 0L
+            }
         JournalAsync = deps.JournalAsync
         IsLeaseValid = deps.IsLeaseValid
         CancellationToken = CancellationToken.None
@@ -383,11 +386,11 @@ let ``Over-threshold transcript compacts, journals CompactedEvent, and folds usa
         }
 
     match runRequest request with
-    | Compaction.Compacted(beforeEstimate, afterEstimate, inputTokens, outputTokens) ->
+    | Compaction.Compacted(beforeEstimate, afterEstimate, usage) ->
         beforeEstimate |> should equal before
         (afterEstimate < beforeEstimate) |> should equal true
-        inputTokens |> should equal 30L
-        outputTokens |> should equal 12L
+        usage.InputTokens |> should equal 30L
+        usage.OutputTokens |> should equal 12L
 
         afterEstimate
         |> should equal (Compaction.estimateHistory history sessionId turnId)
@@ -449,9 +452,9 @@ let ``Override model authorises and reports under the override`` () =
         }
 
     match runRequest request with
-    | Compaction.Compacted(_, _, inputTokens, outputTokens) ->
-        inputTokens |> should equal 3L
-        outputTokens |> should equal 4L
+    | Compaction.Compacted(_, _, usage) ->
+        usage.InputTokens |> should equal 3L
+        usage.OutputTokens |> should equal 4L
         policy.Calls |> Seq.toList |> should equal [ ("other", "compact-model") ]
         observer.Checkpoints.Count |> should equal 1
         observer.Checkpoints[0].Provider |> should equal "other"
@@ -473,10 +476,9 @@ let ``Model denial emits CompactionFailedEvent and continues uncompacted`` () =
         }
 
     match runRequest request with
-    | Compaction.FailedContinue(reason, inputTokens, outputTokens) ->
+    | Compaction.FailedContinue(reason, usage) ->
         reason |> should equal "quota spent"
-        inputTokens |> should equal 0L
-        outputTokens |> should equal 0L
+        usage |> should equal TokenUsage.zero
 
         // No provider call ran; the history is untouched.
         client.Calls |> should equal 0
@@ -500,7 +502,7 @@ let ``Provider error emits CompactionFailedEvent and continues uncompacted`` () 
     let history = overHistory ()
 
     match runRequest (baseRequest (client :> IChatClient) history journal) with
-    | Compaction.FailedContinue(reason, _, _) ->
+    | Compaction.FailedContinue(reason, _) ->
         (reason.Contains("boom")) |> should equal true
         history.Count |> should equal 7
 
@@ -516,7 +518,7 @@ let ``Empty summary emits CompactionFailedEvent and continues uncompacted`` () =
     let history = overHistory ()
 
     match runRequest (baseRequest (client :> IChatClient) history journal) with
-    | Compaction.FailedContinue(reason, _, _) ->
+    | Compaction.FailedContinue(reason, _) ->
         (reason.Contains("empty summary")) |> should equal true
         history.Count |> should equal 7
         journal.Count |> should equal 1
@@ -535,7 +537,7 @@ let ``Invalid override emits CompactionFailedEvent without calling the provider`
         }
 
     match runRequest request with
-    | Compaction.FailedContinue(reason, _, _) ->
+    | Compaction.FailedContinue(reason, _) ->
         (reason.Contains("not a valid model reference")) |> should equal true
         client.Calls |> should equal 0
         history.Count |> should equal 7
@@ -560,6 +562,27 @@ let ``Cancellation propagates instead of failing over to continue`` () =
     |> should throw typeof<OperationCanceledException>
 
     journal.Count |> should equal 0
+
+/// Counts the calls that are marked as single ones.
+type SingleCallCounter(inner: IChatClient) =
+    inherit DelegatingChatClient(inner)
+
+    member val SingleCalls = 0 with get, set
+
+    override this.GetResponseAsync(messages, options, cancellationToken) =
+        if SingleCall.isSingle options then
+            this.SingleCalls <- this.SingleCalls + 1
+
+        base.GetResponseAsync(messages, options, cancellationToken)
+
+[<Fact>]
+let ``The summary is a single call`` () =
+    let journal = ResizeArray<SessionEvent>()
+    let client = new SingleCallCounter(scripted [ ScriptStep.Text "the gist" ])
+
+    match runRequest (baseRequest client (overHistory ()) journal) with
+    | Compaction.Compacted _ -> client.SingleCalls |> should equal 1
+    | outcome -> failwith $"Expected Compacted, observed %A{outcome}."
 
 /// Flips the lease the first time the provider is touched: the boundary
 /// check passed, then the takeover landed before the journal write.
@@ -868,12 +891,12 @@ let ``createForceHook compacts an armed request once at the next boundary`` () =
 
     force.Request()
 
-    let firstInput, firstOutput =
-        hook history 0L 0L CancellationToken.None
+    let first =
+        hook history TokenUsage.zero CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
 
-    let secondInput, secondOutput =
-        hook history 0L 0L CancellationToken.None
+    let second =
+        hook history TokenUsage.zero CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
 
     // The armed boundary compacted past the threshold gate; the next
@@ -883,8 +906,8 @@ let ``createForceHook compacts an armed request once at the next boundary`` () =
     journal.Count |> should equal 1
     (journal[0] :? CompactedEvent) |> should equal true
     history.Count |> should equal 3
-    (firstInput, firstOutput) |> should equal (0L, 0L)
-    (secondInput, secondOutput) |> should equal (firstInput, firstOutput)
+    first |> should equal TokenUsage.zero
+    second |> should equal first
 
 [<Fact>]
 let ``createForceHook without an armed request behaves like createHook`` () =
@@ -894,10 +917,17 @@ let ``createForceHook without an armed request behaves like createHook`` () =
     let hook =
         Compaction.createForceHook (Compaction.CompactForce()) (baseDeps (client :> IChatClient) journal)
 
-    let inputTokens, outputTokens =
-        hook (smallHistory ()) 3L 4L CancellationToken.None
+    let spent =
+        { TokenUsage.zero with
+            InputTokens = 3L
+            OutputTokens = 4L
+            CachedInputTokens = 2L
+        }
+
+    let usage =
+        hook (smallHistory ()) spent CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
 
-    (inputTokens, outputTokens) |> should equal (3L, 4L)
+    usage |> should equal spent
     client.Calls |> should equal 0
     journal.Count |> should equal 0

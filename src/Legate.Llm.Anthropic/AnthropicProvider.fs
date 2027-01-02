@@ -13,10 +13,10 @@ open Microsoft.Extensions.AI
 // Error mapping and the chat-client wrapper for the native Anthropic
 // provider. The SDK's own MEAI adapter (AnthropicClientExtensions
 // .AsIChatClient) owns the wire format: thinking blocks surface as
-// TextReasoningContent, caller-applied prompt-cache breakpoints pass
-// through, and tool shapes travel on the adapter's round-trip, so no thin
-// adapter is needed. What the provider adds is failure shaping: the SDK
-// throws AnthropicApiException carrying the backend status, which the
+// TextReasoningContent, and tool shapes travel on the adapter's round-trip,
+// so no thin adapter is needed. What the provider adds is the prompt cache
+// marks (PromptCacheMarks) and failure shaping: the SDK throws
+// AnthropicApiException carrying the backend status, which the
 // coordinator would otherwise mistake for an unshaped failure, so the
 // wrapper maps exactly that to ProviderException with the backend status
 // and a secret-free message. The exception carries no response headers, so
@@ -57,21 +57,28 @@ module internal AnthropicErrors =
         | _ -> failure
 
 /// The IChatClient the Anthropic provider hands out: the SDK's own MEAI
-/// adapter with failure shaping. Response and streaming shapes pass through
-/// untouched (thinking blocks survive as TextReasoningContent); only
-/// failures are rewritten through
+/// adapter with failure shaping and prompt cache marks. Response and
+/// streaming shapes pass through untouched (thinking blocks survive as
+/// TextReasoningContent); only failures are rewritten through
 /// <see cref="M:Legate.Llm.AnthropicErrors.mapError(System.Exception)" />.
-type internal AnthropicChatClient(inner: IChatClient, sdkClient: IDisposable) =
+type internal AnthropicChatClient(inner: IChatClient, sdkClient: IDisposable, promptCaching: bool) =
 
     do
         ArgumentNullException.ThrowIfNull(inner)
         ArgumentNullException.ThrowIfNull(sdkClient)
 
+    let prepare (history: IEnumerable<ChatMessage>) (options: ChatOptions | null) =
+        if promptCaching then
+            PromptCacheMarks.apply inner history options
+        else
+            struct (history, options)
+
     interface IChatClient with
         member _.GetResponseAsync(history, options, cancellationToken) =
             task {
                 try
-                    return! inner.GetResponseAsync(history, options, cancellationToken)
+                    let struct (messages, options) = prepare history options
+                    return! inner.GetResponseAsync(messages, options, cancellationToken)
                 with failure ->
                     return raise (AnthropicErrors.mapError failure)
             }
@@ -79,7 +86,8 @@ type internal AnthropicChatClient(inner: IChatClient, sdkClient: IDisposable) =
         member _.GetStreamingResponseAsync(history, options, cancellationToken) =
             let updates =
                 try
-                    inner.GetStreamingResponseAsync(history, options, cancellationToken)
+                    let struct (messages, options) = prepare history options
+                    inner.GetStreamingResponseAsync(messages, options, cancellationToken)
                 with failure ->
                     raise (AnthropicErrors.mapError failure)
 
@@ -133,6 +141,7 @@ type AnthropicProvider(configured: AnthropicLlmOptions) =
     let snapshotTimeout = configured.Timeout
     let snapshotThinking = configured.ThinkingMode
     let snapshotMaxOutput = configured.MaxOutputTokens
+    let snapshotCaching = configured.PromptCaching
 
     let snapshotKey: string | null = configured.ApiKey
     let mutable testHandler: HttpMessageHandler | null = null
@@ -264,7 +273,7 @@ type AnthropicProvider(configured: AnthropicLlmOptions) =
         let inner =
             AnthropicClientExtensions.AsIChatClient(sdkClient, model.Model, snapshotMaxOutput, snapshotThinking)
 
-        new AnthropicChatClient(inner, sdkClient) :> IChatClient
+        new AnthropicChatClient(inner, sdkClient, snapshotCaching) :> IChatClient
 
     interface ILlmProvider with
         member this.Id = this.Id

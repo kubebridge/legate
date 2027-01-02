@@ -104,7 +104,9 @@ logger.LogInformation(
 )
 ```
 
-If nobody waits, use a [webhook](headless-sessions.md#get-notified-by-webhook), which carries the same numbers. Do not add up `UsageEvent` entries. They repeat a running total, and the last call of a turn has none.
+`InputTokens` includes what the provider read from or wrote to its prompt cache. These tokens have a different price, so `CachedInputTokens` and `CacheWriteInputTokens` also show them separately. The rest, `InputTokens - CachedInputTokens - CacheWriteInputTokens`, costs the normal input price. Both are 0 if the provider does not report them.
+
+If nobody waits, use a [webhook](headless-sessions.md#get-notified-by-webhook), which carries the same numbers. Do not add up `UsageEvent` entries, because they repeat a running total.
 
 ## Logs
 

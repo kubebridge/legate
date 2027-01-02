@@ -90,10 +90,17 @@ type StopCause =
 [<CLIMutable>]
 type UsageSummary =
     {
-        /// The number of input tokens the turn consumed.
+        /// The number of input tokens the turn consumed. Includes the tokens
+        /// read from and written to the provider's prompt cache.
         InputTokens: int64
         /// The number of output tokens the turn produced.
         OutputTokens: int64
+        /// The input tokens the provider read from its prompt cache, or 0
+        /// when it reports none. Providers charge less for these.
+        CachedInputTokens: int64
+        /// The input tokens the provider wrote to its prompt cache, or 0 when
+        /// it reports none. Anthropic charges more for these.
+        CacheWriteInputTokens: int64
     }
 
 /// One run of the ReAct loop in one session: the lease and claim unit of

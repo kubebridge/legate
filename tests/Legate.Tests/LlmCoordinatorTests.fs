@@ -159,7 +159,7 @@ let private hangingInvoke (tracker: ParallelTracker) =
                 let late: StringOutcome =
                     {
                         Value = "late"
-                        Usage = { InputTokens = 0L; OutputTokens = 0L }
+                        Usage = TokenUsage.zero
                     }
 
                 return late
@@ -179,7 +179,7 @@ let tenantA = TenantId.Create "tenant-a"
 let tenantB = TenantId.Create "tenant-b"
 
 let usageOf (inputTokens: int64) (outputTokens: int64) : UsageSummary =
-    {
+    { TokenUsage.zero with
         InputTokens = inputTokens
         OutputTokens = outputTokens
     }

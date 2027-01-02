@@ -46,7 +46,7 @@ Each turn that starts ends with exactly one of the last three. If a turn is run 
 |---|---|---|
 | `textDelta` | `TextDeltaEvent` | `text` |
 | `reasoningDelta` | `ReasoningDeltaEvent` | `text` |
-| `usage` | `UsageEvent` | `inputTokens`, `outputTokens`: totals for the turn so far |
+| `usage` | `UsageEvent` | `inputTokens`, `outputTokens`, `cachedInputTokens`, `cacheWriteInputTokens`: totals for the turn so far |
 
 `reasoningDelta` is sent only by models that return their reasoning.
 

@@ -629,7 +629,7 @@ module internal SessionAutoTitle =
                                                 :> IList<ChatMessage>
 
                                             let! response =
-                                                chat.GetResponseAsync(history, ChatOptions(), cancellationToken)
+                                                chat.GetResponseAsync(history, SingleCall.options (), cancellationToken)
 
                                             let raw =
                                                 if isNull (box response) || isNull (box response.Text) then

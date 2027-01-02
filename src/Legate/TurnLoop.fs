@@ -64,7 +64,7 @@ module internal TurnLoop =
     /// iteration's linked token, runs at most one compaction pass, and
     /// returns the totals with any summariser usage folded in. Built by
     /// Compaction.createHook; None on TurnLoopOptions disables compaction.
-    type CompactionHook = IList<ChatMessage> -> int64 -> int64 -> CancellationToken -> Task<int64 * int64>
+    type CompactionHook = IList<ChatMessage> -> UsageSummary -> CancellationToken -> Task<UsageSummary>
 
     /// Provider-call-entry hook (issue 284): invoked once before the first
     /// provider call of a fresh turn run, carrying the turn id and the
@@ -77,7 +77,7 @@ module internal TurnLoop =
     type TurnStartedHook = TurnId -> CancellationToken -> Task<unit>
 
     /// Cumulative usage-checkpoint hook (issue 321): invoked with the turn's
-    /// accumulated input/output totals at iteration boundaries and at settle,
+    /// accumulated token totals at iteration boundaries and at settle,
     /// carrying the iteration's linked token for cancellation. The session
     /// actor journals a fenced UsageEvent here, so journal replay alone
     /// yields real token totals after a simulated resume in a fresh process;
@@ -90,7 +90,7 @@ module internal TurnLoop =
     /// Resume and post-nested continuations carry it (unlike OnTurnStarted,
     /// which never refires), so post-resume work checkpoints; nested runs
     /// inherit it and fold their spend into the parent's totals.
-    type UsageCheckpointHook = int64 -> int64 -> CancellationToken -> Task<unit>
+    type UsageCheckpointHook = UsageSummary -> CancellationToken -> Task<unit>
 
     /// Skill-load journal hook (issue 321): the fenced journal callback the
     /// runner binds as SkillTool's onLoaded, so each successful load lands a
@@ -345,10 +345,8 @@ module internal TurnLoop =
             Text: string
             /// Model iterations the nested run spent.
             Iterations: int
-            /// Input tokens the nested run spent.
-            InputTokens: int64
-            /// Output tokens the nested run spent.
-            OutputTokens: int64
+            /// The tokens the nested run spent.
+            Usage: UsageSummary
         }
 
     /// Continues a suspended nested run with the host's reply: resumes the
@@ -617,25 +615,15 @@ module internal TurnLoop =
     /// outcome. AssistantText carries the summary too, so hosts that read
     /// only the text see what the turn accomplished.
     /// <param name="iterations">The model iterations the turn spent.</param>
-    /// <param name="inputTokens">The input tokens the turn spent.</param>
-    /// <param name="outputTokens">The output tokens the turn spent.</param>
+    /// <param name="usage">The tokens the turn spent.</param>
     /// <param name="summary">The model's finish summary. Must not be null.</param>
     /// <returns>The settled explicit-finish result.</returns>
-    let private finishedResult
-        (iterations: int)
-        (inputTokens: int64)
-        (outputTokens: int64)
-        (summary: string)
-        : TurnResult =
+    let private finishedResult (iterations: int) (usage: UsageSummary) (summary: string) : TurnResult =
         {
             AssistantText = summary
             Status = TurnStatus.Completed
             Iterations = iterations
-            Usage =
-                {
-                    InputTokens = inputTokens
-                    OutputTokens = outputTokens
-                }
+            Usage = usage
             Outcome = TurnFinished(summary) :> TurnOutcome
         }
 
@@ -643,16 +631,10 @@ module internal TurnLoop =
     /// stopped without calling finish or fail: a TurnFinished outcome
     /// carrying the final assistant text with the implicit flag set.
     /// <param name="iterations">The model iterations the turn spent.</param>
-    /// <param name="inputTokens">The input tokens the turn spent.</param>
-    /// <param name="outputTokens">The output tokens the turn spent.</param>
+    /// <param name="usage">The tokens the turn spent.</param>
     /// <param name="assistantText">The final assistant text.</param>
     /// <returns>The settled implicit-finish result.</returns>
-    let private implicitFinishedResult
-        (iterations: int)
-        (inputTokens: int64)
-        (outputTokens: int64)
-        (assistantText: string)
-        : TurnResult =
+    let private implicitFinishedResult (iterations: int) (usage: UsageSummary) (assistantText: string) : TurnResult =
         let text = if isNull assistantText then "" else assistantText
         let outcome = TurnFinished(text)
         outcome.IsImplicit <- true
@@ -661,11 +643,7 @@ module internal TurnLoop =
             AssistantText = text
             Status = TurnStatus.Completed
             Iterations = iterations
-            Usage =
-                {
-                    InputTokens = inputTokens
-                    OutputTokens = outputTokens
-                }
+            Usage = usage
             Outcome = outcome :> TurnOutcome
         }
 
@@ -746,10 +724,8 @@ module internal TurnLoop =
             QuestionOptions: string list
             /// The history up to the suspend point, copied at suspend time.
             HistorySnapshot: IList<ChatMessage>
-            /// Input tokens spent up to the suspend point.
-            InputTokens: int64
-            /// Output tokens spent up to the suspend point.
-            OutputTokens: int64
+            /// The tokens spent up to the suspend point.
+            Usage: UsageSummary
             /// Model iterations spent up to the suspend point.
             Iterations: int
             /// The tool call that raised the request.
@@ -899,15 +875,6 @@ module internal TurnLoop =
                             | _ -> ()
         ]
 
-    /// Adds usage counts, treating missing usage and missing counters as zero.
-    let private addUsage (inputTokens: int64 byref) (outputTokens: int64 byref) (usage: UsageDetails) =
-        if not (isNull usage) then
-            if usage.InputTokenCount.HasValue then
-                inputTokens <- inputTokens + usage.InputTokenCount.Value
-
-            if usage.OutputTokenCount.HasValue then
-                outputTokens <- outputTokens + usage.OutputTokenCount.Value
-
     /// Invokes one resolved tool and returns its result text with the
     /// failure. Unknown names and non-invokable tools map to
     /// UnknownToolMessage with that message as the failure; tool
@@ -1044,21 +1011,12 @@ module internal TurnLoop =
     /// iteration count and accumulated usage with a TurnFailed outcome
     /// carrying the typed reason. AssistantText is empty: the turn produced
     /// no final text.
-    let private failedResult
-        (iterations: int)
-        (inputTokens: int64)
-        (outputTokens: int64)
-        (reason: string)
-        : TurnResult =
+    let private failedResult (iterations: int) (usage: UsageSummary) (reason: string) : TurnResult =
         {
             AssistantText = ""
             Status = TurnStatus.Failed
             Iterations = iterations
-            Usage =
-                {
-                    InputTokens = inputTokens
-                    OutputTokens = outputTokens
-                }
+            Usage = usage
             Outcome = TurnFailed(reason) :> TurnOutcome
         }
 
@@ -1218,24 +1176,20 @@ module internal TurnLoop =
         let hasPendingInjects () =
             selectInjects (drainInjected ()) |> List.isEmpty |> not
 
-        let completedCompletion iterations inputTokens outputTokens assistantText : TurnLoopCompletion =
+        let completedCompletion iterations usage assistantText : TurnLoopCompletion =
             {
                 Result =
                     if options.StructuredOutcome then
                         // No finish call ended this turn (a finish call
                         // settles immediately), so the model stopped without
                         // calling either: synthesize the implicit Finished.
-                        implicitFinishedResult iterations inputTokens outputTokens assistantText
+                        implicitFinishedResult iterations usage assistantText
                     else
                         {
                             AssistantText = assistantText
                             Status = TurnStatus.Completed
                             Iterations = iterations
-                            Usage =
-                                {
-                                    InputTokens = inputTokens
-                                    OutputTokens = outputTokens
-                                }
+                            Usage = usage
                             Outcome = null
                         }
                 TurnId = Unchecked.defaultof<TurnId>
@@ -1243,9 +1197,9 @@ module internal TurnLoop =
                 Suspension = None
             }
 
-        let failedCompletion iterations inputTokens outputTokens reason : TurnLoopCompletion =
+        let failedCompletion iterations usage reason : TurnLoopCompletion =
             {
-                Result = failedResult iterations inputTokens outputTokens reason
+                Result = failedResult iterations usage reason
                 TurnId = Unchecked.defaultof<TurnId>
                 HasPendingInjects = false
                 Suspension = None
@@ -1256,8 +1210,7 @@ module internal TurnLoop =
         // mid-round so no further tool runs.
         let rec runTools
             roundIterations
-            roundInput
-            roundOutput
+            roundUsage
             (pending: FunctionCallContent list)
             : Task<TurnLoopCompletion option> =
             task {
@@ -1270,7 +1223,7 @@ module internal TurnLoop =
                         raise (TurnLeaseLostException())
 
                     if timeoutCts.IsCancellationRequested then
-                        return Some(failedCompletion roundIterations roundInput roundOutput TimeoutExceededMessage)
+                        return Some(failedCompletion roundIterations roundUsage TimeoutExceededMessage)
                     else
                         // Last-moment fence (issue 33): the sync hook above
                         // is the heartbeat's cached view; the options hook
@@ -1312,7 +1265,7 @@ module internal TurnLoop =
                                 return
                                     Some(
                                         {
-                                            Result = finishedResult roundIterations roundInput roundOutput summary
+                                            Result = finishedResult roundIterations roundUsage summary
                                             TurnId = Unchecked.defaultof<TurnId>
                                             HasPendingInjects = hasPendingInjects ()
                                             Suspension = None
@@ -1330,7 +1283,7 @@ module internal TurnLoop =
 
                                 history.Add(toolMessage)
                                 do! observeToolCallAsync options call text (Some text)
-                                return! runTools roundIterations roundInput roundOutput rest
+                                return! runTools roundIterations roundUsage rest
                         elif
                             options.StructuredOutcome
                             && String.Equals(call.Name, FailToolName, StringComparison.Ordinal)
@@ -1351,7 +1304,7 @@ module internal TurnLoop =
                                 return
                                     Some(
                                         {
-                                            Result = failedResult roundIterations roundInput roundOutput error
+                                            Result = failedResult roundIterations roundUsage error
                                             TurnId = Unchecked.defaultof<TurnId>
                                             HasPendingInjects = false
                                             Suspension = None
@@ -1369,7 +1322,7 @@ module internal TurnLoop =
 
                                 history.Add(toolMessage)
                                 do! observeToolCallAsync options call text (Some text)
-                                return! runTools roundIterations roundInput roundOutput rest
+                                return! runTools roundIterations roundUsage rest
                         else
                             let! rawText = invokeAndObserveAsync options tools call linkedToken
                             let text = truncateToolResult options rawText
@@ -1382,10 +1335,10 @@ module internal TurnLoop =
                                 )
 
                             history.Add(toolMessage)
-                            return! runTools roundIterations roundInput roundOutput rest
+                            return! runTools roundIterations roundUsage rest
             }
 
-        let rec loop iterations inputTokens outputTokens : Task<TurnLoopCompletion> =
+        let rec loop iterations usage : Task<TurnLoopCompletion> =
             task {
                 cancellationToken.ThrowIfCancellationRequested()
 
@@ -1393,13 +1346,13 @@ module internal TurnLoop =
                     return! Task.FromException<TurnLoopCompletion>(TurnLeaseLostException())
                 elif iterations >= options.MaxIterations then
                     logLoop MaxIterationsExceededMessage
-                    return failedCompletion iterations inputTokens outputTokens MaxIterationsExceededMessage
+                    return failedCompletion iterations usage MaxIterationsExceededMessage
                 elif timeoutCts.IsCancellationRequested then
                     // The deadline fired before the next provider call:
                     // external cancellation already propagated above, so
                     // this is ours. Settle without calling the model again.
                     logLoop TimeoutExceededMessage
-                    return failedCompletion iterations inputTokens outputTokens TimeoutExceededMessage
+                    return failedCompletion iterations usage TimeoutExceededMessage
                 else
                     logLoop "The turn started an iteration."
                     foldInjects ()
@@ -1410,10 +1363,10 @@ module internal TurnLoop =
                     // summariser usage into the totals the iteration
                     // continues with; without a hook the totals pass
                     // through untouched.
-                    let! compactedInput, compactedOutput =
+                    let! compactedUsage =
                         match options.Compaction with
-                        | Some compact -> compact history inputTokens outputTokens linkedToken
-                        | None -> Task.FromResult((inputTokens, outputTokens))
+                        | Some compact -> compact history usage linkedToken
+                        | None -> Task.FromResult usage
 
                     try
                         let! response =
@@ -1426,14 +1379,16 @@ module internal TurnLoop =
                                 onReasoningDelta
 
                         let nextIterations = iterations + 1
-                        let mutable nextInput = compactedInput
-                        let mutable nextOutput = compactedOutput
+
+                        let nextUsage =
+                            if isNull response then
+                                compactedUsage
+                            else
+                                TokenUsage.add compactedUsage (TokenUsage.ofDetails response.Usage)
 
                         if isNull response then
-                            return completedCompletion nextIterations nextInput nextOutput ""
+                            return completedCompletion nextIterations nextUsage ""
                         else
-                            addUsage &nextInput &nextOutput response.Usage
-
                             if not (isNull response.Messages) then
                                 for message in response.Messages do
                                     if not (isNull message) then
@@ -1449,21 +1404,21 @@ module internal TurnLoop =
                                 let assistantText = if isNull response.Text then "" else response.Text
 
                                 logLoop "The turn completed."
-                                return completedCompletion nextIterations nextInput nextOutput assistantText
+                                return completedCompletion nextIterations nextUsage assistantText
                             else
-                                let! toolOutcome = runTools nextIterations nextInput nextOutput calls
+                                let! toolOutcome = runTools nextIterations nextUsage calls
 
                                 match toolOutcome with
                                 | Some timedOut ->
                                     logLoop TimeoutExceededMessage
                                     return timedOut
-                                | None -> return! loop nextIterations nextInput nextOutput
+                                | None -> return! loop nextIterations nextUsage
                     with
                     | :? OperationCanceledException when isTimeout () ->
                         // In-flight provider or tool work died to the
                         // deadline alone: the hard-deadline stop cause.
                         logLoop TimeoutExceededMessage
-                        return failedCompletion iterations inputTokens outputTokens TimeoutExceededMessage
+                        return failedCompletion iterations usage TimeoutExceededMessage
                     | :? ProviderException as providerFailure ->
                         // Provider failure (issue 349): settle Failed with
                         // the shaped provider id + status + message instead
@@ -1474,7 +1429,7 @@ module internal TurnLoop =
                         // properties only, and the log line is redacted.
                         let reason = ProviderFailureReason.formatProviderFailure providerFailure
                         logLoop reason
-                        return failedCompletion iterations inputTokens outputTokens reason
+                        return failedCompletion iterations usage reason
             }
 
         task {
@@ -1484,7 +1439,7 @@ module internal TurnLoop =
                 Telemetry.startTurnScope (Telemetry.idTagsFromScope options.LogScope)
 
             try
-                let! completion = loop 0 0L 0L
+                let! completion = loop 0 TokenUsage.zero
                 Telemetry.recordTurnSettled (completion.Result.Status.ToString())
                 return completion
             finally
@@ -1723,11 +1678,7 @@ module internal TurnLoop =
                     AssistantText = ""
                     Status = TurnStatus.Suspended
                     Iterations = suspension.Iterations
-                    Usage =
-                        {
-                            InputTokens = suspension.InputTokens
-                            OutputTokens = suspension.OutputTokens
-                        }
+                    Usage = suspension.Usage
                     Outcome = null
                 }
             TurnId = suspension.OriginTurnId
@@ -1889,24 +1840,20 @@ module internal TurnLoop =
         let hasPendingInjects () =
             selectInjects (drainInjected ()) |> List.isEmpty |> not
 
-        let completedCompletion iterations inputTokens outputTokens assistantText : TurnLoopCompletion =
+        let completedCompletion iterations usage assistantText : TurnLoopCompletion =
             {
                 Result =
                     if options.StructuredOutcome then
                         // No finish call ended this turn (a finish call
                         // settles immediately), so the model stopped without
                         // calling either: synthesize the implicit Finished.
-                        implicitFinishedResult iterations inputTokens outputTokens assistantText
+                        implicitFinishedResult iterations usage assistantText
                     else
                         {
                             AssistantText = assistantText
                             Status = TurnStatus.Completed
                             Iterations = iterations
-                            Usage =
-                                {
-                                    InputTokens = inputTokens
-                                    OutputTokens = outputTokens
-                                }
+                            Usage = usage
                             Outcome = null
                         }
                 TurnId = turnId
@@ -1914,9 +1861,9 @@ module internal TurnLoop =
                 Suspension = None
             }
 
-        let failedCompletion iterations inputTokens outputTokens reason : TurnLoopCompletion =
+        let failedCompletion iterations usage reason : TurnLoopCompletion =
             {
-                Result = failedResult iterations inputTokens outputTokens reason
+                Result = failedResult iterations usage reason
                 TurnId = turnId
                 HasPendingInjects = false
                 Suspension = None
@@ -1929,8 +1876,7 @@ module internal TurnLoop =
             (questionText: string)
             (questionOptions: string list)
             (iterations: int)
-            (inputTokens: int64)
-            (outputTokens: int64)
+            (usage: UsageSummary)
             : TurnLoopCompletion =
             let requestId = mintId ()
 
@@ -1944,8 +1890,7 @@ module internal TurnLoop =
                     QuestionText = questionText
                     QuestionOptions = questionOptions
                     HistorySnapshot = snapshotHistory history
-                    InputTokens = inputTokens
-                    OutputTokens = outputTokens
+                    Usage = usage
                     Iterations = iterations
                     PendingCall = call
                     Nested = None
@@ -1965,8 +1910,7 @@ module internal TurnLoop =
         let rec wrapNestedResume
             (taskCall: FunctionCallContent)
             (prefixIterations: int)
-            (prefixInput: int64)
-            (prefixOutput: int64)
+            (prefixUsage: UsageSummary)
             (resumeNested: TaskNestedResume)
             : Reply -> CancellationToken -> Task<TurnLoopCompletion> =
             fun reply resumeToken ->
@@ -2002,28 +1946,19 @@ module internal TurnLoop =
                         let totalIterations =
                             prefixIterations + nested.Iterations + continued.Result.Iterations
 
-                        let totalInput =
-                            prefixInput + nested.InputTokens + continued.Result.Usage.InputTokens
-
-                        let totalOutput =
-                            prefixOutput + nested.OutputTokens + continued.Result.Usage.OutputTokens
+                        let totalUsage =
+                            TokenUsage.add (TokenUsage.add prefixUsage nested.Usage) continued.Result.Usage
 
                         let totalResult =
                             { continued.Result with
                                 Iterations = totalIterations
-                                Usage =
-                                    {
-                                        InputTokens = totalInput
-                                        OutputTokens = totalOutput
-                                    }
+                                Usage = totalUsage
                             }
 
                         return { continued with Result = totalResult }
                     with TaskNestedSuspended(cursor, resume) ->
                         return
-                            suspendedCompletion (
-                                parentSuspensionOf taskCall prefixIterations prefixInput prefixOutput cursor resume
-                            )
+                            suspendedCompletion (parentSuspensionOf taskCall prefixIterations prefixUsage cursor resume)
                 }
 
         /// Parks the parent turn on one nested suspension: a fresh
@@ -2035,8 +1970,7 @@ module internal TurnLoop =
         and parentSuspensionOf
             (taskCall: FunctionCallContent)
             (prefixIterations: int)
-            (prefixInput: int64)
-            (prefixOutput: int64)
+            (prefixUsage: UsageSummary)
             (cursor: TurnLoopSuspension)
             (resumeNested: TaskNestedResume)
             : TurnLoopSuspension =
@@ -2049,16 +1983,14 @@ module internal TurnLoop =
                 QuestionText = cursor.QuestionText
                 QuestionOptions = cursor.QuestionOptions
                 HistorySnapshot = snapshotHistory history
-                InputTokens = prefixInput + cursor.InputTokens
-                OutputTokens = prefixOutput + cursor.OutputTokens
+                Usage = TokenUsage.add prefixUsage cursor.Usage
                 Iterations = prefixIterations + cursor.Iterations
                 PendingCall = taskCall
                 Nested =
                     Some
                         {
                             Cursor = cursor
-                            ResumeAsync =
-                                wrapNestedResume taskCall prefixIterations prefixInput prefixOutput resumeNested
+                            ResumeAsync = wrapNestedResume taskCall prefixIterations prefixUsage resumeNested
                         }
             }
 
@@ -2072,21 +2004,19 @@ module internal TurnLoop =
         /// reports success past the fence.
         /// <param name="call">The parent task call.</param>
         /// <param name="roundIterations">The parent iterations spent this round.</param>
-        /// <param name="roundInput">The parent input tokens spent this round.</param>
-        /// <param name="roundOutput">The parent output tokens spent this round.</param>
+        /// <param name="roundUsage">The parent tokens spent this round.</param>
         /// <returns>The next parent totals with the suspension, or the totals with no suspension.</returns>
         let runTaskCallAsync
             (call: FunctionCallContent)
             (roundIterations: int)
-            (roundInput: int64)
-            (roundOutput: int64)
-            : Task<int * int64 * int64 * TurnLoopCompletion option> =
+            (roundUsage: UsageSummary)
+            : Task<int * UsageSummary * TurnLoopCompletion option> =
             task {
                 match options.TaskNested with
                 | None ->
                     appendToolResult history call.CallId UnknownToolMessage
                     do! observeToolCallAsync options call UnknownToolMessage (Some UnknownToolMessage)
-                    return roundIterations, roundInput, roundOutput, None
+                    return roundIterations, roundUsage, None
                 | Some runNested ->
                     let request: TaskNestedRequest =
                         {
@@ -2125,22 +2055,16 @@ module internal TurnLoop =
 
                         Telemetry.recordToolLatency (Telemetry.elapsedMilliseconds taskStarted) taskName
 
-                        return
-                            roundIterations + nested.Iterations,
-                            roundInput + nested.InputTokens,
-                            roundOutput + nested.OutputTokens,
-                            None
+                        return roundIterations + nested.Iterations, TokenUsage.add roundUsage nested.Usage, None
                     with TaskNestedSuspended(cursor, resume) ->
-                        let suspension =
-                            parentSuspensionOf call roundIterations roundInput roundOutput cursor resume
+                        let suspension = parentSuspensionOf call roundIterations roundUsage cursor resume
 
-                        return roundIterations, roundInput, roundOutput, Some(suspendedCompletion suspension)
+                        return roundIterations, roundUsage, Some(suspendedCompletion suspension)
             }
 
         let rec runTools
             (roundIterations: int)
-            (roundInput: int64)
-            (roundOutput: int64)
+            (roundUsage: UsageSummary)
             (pending: FunctionCallContent list)
             : Task<TurnLoopCompletion option> =
             task {
@@ -2154,11 +2078,10 @@ module internal TurnLoop =
 
                     if timeoutCts.IsCancellationRequested then
                         match options.OnUsageCheckpoint with
-                        | Some hook when roundInput <> 0L || roundOutput <> 0L ->
-                            do! hook roundInput roundOutput linkedToken
+                        | Some hook when not (TokenUsage.isZero roundUsage) -> do! hook roundUsage linkedToken
                         | _ -> ()
 
-                        return Some(failedCompletion roundIterations roundInput roundOutput TimeoutExceededMessage)
+                        return Some(failedCompletion roundIterations roundUsage TimeoutExceededMessage)
                     else
                         match options.VerifyClaim with
                         | Some verify ->
@@ -2188,14 +2111,13 @@ module internal TurnLoop =
                                 do! observeToolCallAsync options call summary None
 
                                 match options.OnUsageCheckpoint with
-                                | Some hook when roundInput <> 0L || roundOutput <> 0L ->
-                                    do! hook roundInput roundOutput linkedToken
+                                | Some hook when not (TokenUsage.isZero roundUsage) -> do! hook roundUsage linkedToken
                                 | _ -> ()
 
                                 return
                                     Some(
                                         {
-                                            Result = finishedResult roundIterations roundInput roundOutput summary
+                                            Result = finishedResult roundIterations roundUsage summary
                                             TurnId = turnId
                                             HasPendingInjects = hasPendingInjects ()
                                             Suspension = None
@@ -2211,7 +2133,7 @@ module internal TurnLoop =
                                         FinishMissingSummaryMessage
                                         (Some FinishMissingSummaryMessage)
 
-                                return! runTools roundIterations roundInput roundOutput rest
+                                return! runTools roundIterations roundUsage rest
                         elif
                             options.StructuredOutcome
                             && String.Equals(toolName, FailToolName, StringComparison.Ordinal)
@@ -2222,14 +2144,13 @@ module internal TurnLoop =
                                 do! observeToolCallAsync options call error None
 
                                 match options.OnUsageCheckpoint with
-                                | Some hook when roundInput <> 0L || roundOutput <> 0L ->
-                                    do! hook roundInput roundOutput linkedToken
+                                | Some hook when not (TokenUsage.isZero roundUsage) -> do! hook roundUsage linkedToken
                                 | _ -> ()
 
                                 return
                                     Some(
                                         {
-                                            Result = failedResult roundIterations roundInput roundOutput error
+                                            Result = failedResult roundIterations roundUsage error
                                             TurnId = turnId
                                             HasPendingInjects = false
                                             Suspension = None
@@ -2245,7 +2166,7 @@ module internal TurnLoop =
                                         FailMissingErrorMessage
                                         (Some FailMissingErrorMessage)
 
-                                return! runTools roundIterations roundInput roundOutput rest
+                                return! runTools roundIterations roundUsage rest
                         elif String.Equals(toolName, AskUserToolName, StringComparison.Ordinal) then
                             let question = extractQuestion call
                             let hint = extractOptions call
@@ -2267,43 +2188,27 @@ module internal TurnLoop =
                                             question
                                             hint
                                             roundIterations
-                                            roundInput
-                                            roundOutput
+                                            roundUsage
                                     )
                             | Some ask when ask.Mode = AskUserMode.AnswerWith ->
                                 match Option.ofObj ask.CannedAnswer with
                                 | Some canned when not (String.IsNullOrWhiteSpace canned) ->
                                     appendToolResult history call.CallId canned
                                     do! observeToolCallAsync options call canned None
-                                    return! runTools roundIterations roundInput roundOutput rest
+                                    return! runTools roundIterations roundUsage rest
                                 | _ ->
                                     match options.OnUsageCheckpoint with
-                                    | Some hook when roundInput <> 0L || roundOutput <> 0L ->
-                                        do! hook roundInput roundOutput linkedToken
+                                    | Some hook when not (TokenUsage.isZero roundUsage) ->
+                                        do! hook roundUsage linkedToken
                                     | _ -> ()
 
-                                    return
-                                        Some(
-                                            failedCompletion
-                                                roundIterations
-                                                roundInput
-                                                roundOutput
-                                                AskUserCannedMissingMessage
-                                        )
+                                    return Some(failedCompletion roundIterations roundUsage AskUserCannedMissingMessage)
                             | Some _ ->
                                 match options.OnUsageCheckpoint with
-                                | Some hook when roundInput <> 0L || roundOutput <> 0L ->
-                                    do! hook roundInput roundOutput linkedToken
+                                | Some hook when not (TokenUsage.isZero roundUsage) -> do! hook roundUsage linkedToken
                                 | _ -> ()
 
-                                return
-                                    Some(
-                                        failedCompletion
-                                            roundIterations
-                                            roundInput
-                                            roundOutput
-                                            AskUserHeadlessFailMessage
-                                    )
+                                return Some(failedCompletion roundIterations roundUsage AskUserHeadlessFailMessage)
                         elif String.Equals(toolName, SkillToolName, StringComparison.Ordinal) then
                             // Skill loader bypass (issue 68): the loader reads
                             // package metadata only, already authorized by the
@@ -2315,7 +2220,7 @@ module internal TurnLoop =
                             // limit, and half a skill is a wrong skill.
                             let! text = invokeAndObserveAsync options tools call linkedToken
                             appendToolResult history call.CallId text
-                            return! runTools roundIterations roundInput roundOutput rest
+                            return! runTools roundIterations roundUsage rest
                         elif String.Equals(toolName, TaskToolName, StringComparison.Ordinal) then
                             // Task tool (issue 72): the call runs the
                             // requested sub-agent through the nested loop
@@ -2327,12 +2232,11 @@ module internal TurnLoop =
                             // every nested call instead. A nested suspension
                             // parks the parent carrying the nested cursor
                             // for the matching reply.
-                            let! nextIterations, nextInput, nextOutput, suspended =
-                                runTaskCallAsync call roundIterations roundInput roundOutput
+                            let! nextIterations, nextUsage, suspended = runTaskCallAsync call roundIterations roundUsage
 
                             match suspended with
                             | Some completion -> return Some completion
-                            | None -> return! runTools nextIterations nextInput nextOutput rest
+                            | None -> return! runTools nextIterations nextUsage rest
                         else
                             let remembered = allowed.Contains(toolName)
 
@@ -2340,7 +2244,7 @@ module internal TurnLoop =
                                 let! rawText = invokeAndObserveAsync options tools call linkedToken
                                 let text = truncateToolResult options rawText
                                 appendToolResult history call.CallId text
-                                return! runTools roundIterations roundInput roundOutput rest
+                                return! runTools roundIterations roundUsage rest
                             else
                                 let requestId = mintId ()
                                 let request = buildPermissionRequest sessionId turnId toolName requestId
@@ -2357,13 +2261,13 @@ module internal TurnLoop =
                                     let! rawText = invokeAndObserveAsync options tools call linkedToken
                                     let text = truncateToolResult options rawText
                                     appendToolResult history call.CallId text
-                                    return! runTools roundIterations roundInput roundOutput rest
+                                    return! runTools roundIterations roundUsage rest
                                 elif verdict :? DenyVerdict then
                                     let deny = verdict :?> DenyVerdict
                                     let reason = if isNull deny.Reason then "" else deny.Reason
                                     appendToolResult history call.CallId (DenyResultPrefix + reason)
                                     do! observeToolCallAsync options call (DenyResultPrefix + reason) None
-                                    return! runTools roundIterations roundInput roundOutput rest
+                                    return! runTools roundIterations roundUsage rest
                                 elif verdict :? AskVerdict then
                                     let suspension =
                                         {
@@ -2375,8 +2279,7 @@ module internal TurnLoop =
                                             QuestionText = ""
                                             QuestionOptions = []
                                             HistorySnapshot = snapshotHistory history
-                                            InputTokens = roundInput
-                                            OutputTokens = roundOutput
+                                            Usage = roundUsage
                                             Iterations = roundIterations
                                             PendingCall = call
                                             Nested = None
@@ -2394,7 +2297,7 @@ module internal TurnLoop =
                                         )
             }
 
-        let rec loop iterations inputTokens outputTokens : Task<TurnLoopCompletion> =
+        let rec loop iterations usage : Task<TurnLoopCompletion> =
             task {
                 cancellationToken.ThrowIfCancellationRequested()
 
@@ -2404,28 +2307,26 @@ module internal TurnLoop =
                     // Settle checkpoint (issue 321): journal the final totals
                     // before settling, skipping zero-zero (absence reads zero).
                     match options.OnUsageCheckpoint with
-                    | Some hook when inputTokens <> 0L || outputTokens <> 0L ->
-                        do! hook inputTokens outputTokens linkedToken
+                    | Some hook when not (TokenUsage.isZero usage) -> do! hook usage linkedToken
                     | _ -> ()
 
-                    return failedCompletion iterations inputTokens outputTokens MaxIterationsExceededMessage
+                    return failedCompletion iterations usage MaxIterationsExceededMessage
                 elif timeoutCts.IsCancellationRequested then
                     match options.OnUsageCheckpoint with
-                    | Some hook when inputTokens <> 0L || outputTokens <> 0L ->
-                        do! hook inputTokens outputTokens linkedToken
+                    | Some hook when not (TokenUsage.isZero usage) -> do! hook usage linkedToken
                     | _ -> ()
 
-                    return failedCompletion iterations inputTokens outputTokens TimeoutExceededMessage
+                    return failedCompletion iterations usage TimeoutExceededMessage
                 else
                     foldInjects ()
 
                     // Compaction boundary (issue 45): one pass per
                     // iteration, after the lease and budget checks and
                     // before the provider call, like the Inject fold above.
-                    let! compactedInput, compactedOutput =
+                    let! compactedUsage =
                         match options.Compaction with
-                        | Some compact -> compact history inputTokens outputTokens linkedToken
-                        | None -> Task.FromResult((inputTokens, outputTokens))
+                        | Some compact -> compact history usage linkedToken
+                        | None -> Task.FromResult usage
 
                     try
                         // Usage boundary checkpoint (issue 321): cumulative
@@ -2434,8 +2335,7 @@ module internal TurnLoop =
                         // mid-append settles as the timeout like an
                         // in-flight provider call.
                         match options.OnUsageCheckpoint with
-                        | Some hook when compactedInput <> 0L || compactedOutput <> 0L ->
-                            do! hook compactedInput compactedOutput linkedToken
+                        | Some hook when not (TokenUsage.isZero compactedUsage) -> do! hook compactedUsage linkedToken
                         | _ -> ()
 
                         // In-call marker (issue 284): once, before the first
@@ -2476,19 +2376,20 @@ module internal TurnLoop =
                         | None -> ()
 
                         let nextIterations = iterations + 1
-                        let mutable nextInput = compactedInput
-                        let mutable nextOutput = compactedOutput
+
+                        let nextUsage =
+                            if isNull response then
+                                compactedUsage
+                            else
+                                TokenUsage.add compactedUsage (TokenUsage.ofDetails response.Usage)
 
                         if isNull response then
                             match options.OnUsageCheckpoint with
-                            | Some hook when nextInput <> 0L || nextOutput <> 0L ->
-                                do! hook nextInput nextOutput linkedToken
+                            | Some hook when not (TokenUsage.isZero nextUsage) -> do! hook nextUsage linkedToken
                             | _ -> ()
 
-                            return completedCompletion nextIterations nextInput nextOutput ""
+                            return completedCompletion nextIterations nextUsage ""
                         else
-                            addUsage &nextInput &nextOutput response.Usage
-
                             if not (isNull response.Messages) then
                                 for message in response.Messages do
                                     if not (isNull message) then
@@ -2504,25 +2405,23 @@ module internal TurnLoop =
                                 let assistantText = if isNull response.Text then "" else response.Text
 
                                 match options.OnUsageCheckpoint with
-                                | Some hook when nextInput <> 0L || nextOutput <> 0L ->
-                                    do! hook nextInput nextOutput linkedToken
+                                | Some hook when not (TokenUsage.isZero nextUsage) -> do! hook nextUsage linkedToken
                                 | _ -> ()
 
-                                return completedCompletion nextIterations nextInput nextOutput assistantText
+                                return completedCompletion nextIterations nextUsage assistantText
                             else
-                                let! toolOutcome = runTools nextIterations nextInput nextOutput calls
+                                let! toolOutcome = runTools nextIterations nextUsage calls
 
                                 match toolOutcome with
                                 | Some suspended -> return suspended
-                                | None -> return! loop nextIterations nextInput nextOutput
+                                | None -> return! loop nextIterations nextUsage
                     with
                     | :? OperationCanceledException when isTimeout () ->
                         match options.OnUsageCheckpoint with
-                        | Some hook when inputTokens <> 0L || outputTokens <> 0L ->
-                            do! hook inputTokens outputTokens linkedToken
+                        | Some hook when not (TokenUsage.isZero usage) -> do! hook usage linkedToken
                         | _ -> ()
 
-                        return failedCompletion iterations inputTokens outputTokens TimeoutExceededMessage
+                        return failedCompletion iterations usage TimeoutExceededMessage
                     | :? ProviderException as providerFailure ->
                         // Provider failure (issue 349): settle Failed with
                         // the shaped provider id + status + message instead
@@ -2533,7 +2432,7 @@ module internal TurnLoop =
                         // properties only, and the log line is redacted.
                         let reason = ProviderFailureReason.formatProviderFailure providerFailure
                         logLoop reason
-                        return failedCompletion iterations inputTokens outputTokens reason
+                        return failedCompletion iterations usage reason
             }
 
         task {
@@ -2543,7 +2442,7 @@ module internal TurnLoop =
                 Telemetry.startTurnScope (Telemetry.idTagsFromScope options.LogScope)
 
             try
-                let! completion = loop 0 0L 0L
+                let! completion = loop 0 TokenUsage.zero
                 Telemetry.recordTurnSettled (completion.Result.Status.ToString())
                 return completion
             finally
@@ -2667,18 +2566,12 @@ module internal TurnLoop =
             // observes the turn-total, not the post-resume tail.
             let totalIterations = suspension.Iterations + continued.Result.Iterations
 
-            let totalInput = suspension.InputTokens + continued.Result.Usage.InputTokens
-
-            let totalOutput = suspension.OutputTokens + continued.Result.Usage.OutputTokens
+            let totalUsage = TokenUsage.add suspension.Usage continued.Result.Usage
 
             let totalResult =
                 { continued.Result with
                     Iterations = totalIterations
-                    Usage =
-                        {
-                            InputTokens = totalInput
-                            OutputTokens = totalOutput
-                        }
+                    Usage = totalUsage
                 }
 
             return { continued with Result = totalResult }
@@ -2763,18 +2656,12 @@ module internal TurnLoop =
 
             let totalIterations = suspension.Iterations + continued.Result.Iterations
 
-            let totalInput = suspension.InputTokens + continued.Result.Usage.InputTokens
-
-            let totalOutput = suspension.OutputTokens + continued.Result.Usage.OutputTokens
+            let totalUsage = TokenUsage.add suspension.Usage continued.Result.Usage
 
             let totalResult =
                 { continued.Result with
                     Iterations = totalIterations
-                    Usage =
-                        {
-                            InputTokens = totalInput
-                            OutputTokens = totalOutput
-                        }
+                    Usage = totalUsage
                 }
 
             return { continued with Result = totalResult }

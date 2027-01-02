@@ -66,7 +66,11 @@ let private completedResult (text: string) =
         AssistantText = text
         Status = TurnStatus.Completed
         Iterations = 1
-        Usage = { InputTokens = 1L; OutputTokens = 1L }
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 1L
+                OutputTokens = 1L
+            }
         Outcome = null
     }
 

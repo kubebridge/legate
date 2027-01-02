@@ -379,8 +379,7 @@ module internal SessionJournal =
     /// <param name="sessionId">The session whose journal appends.</param>
     /// <param name="token">The journal token snapshot fencing the write.</param>
     /// <param name="turnId">The turn the usage was checkpointed for.</param>
-    /// <param name="inputTokens">The input tokens the turn had consumed.</param>
-    /// <param name="outputTokens">The output tokens the turn had produced.</param>
+    /// <param name="usage">The tokens the turn had spent.</param>
     /// <param name="cancellationToken">Abandons the append.</param>
     let journalUsageAsync
         (eventStore: ISessionEventStore)
@@ -388,8 +387,7 @@ module internal SessionJournal =
         (sessionId: SessionId)
         (token: string)
         (turnId: TurnId)
-        (inputTokens: int64)
-        (outputTokens: int64)
+        (usage: UsageSummary)
         (cancellationToken: CancellationToken)
         : Task<unit> =
         task {
@@ -399,8 +397,10 @@ module internal SessionJournal =
                     turnId,
                     Unchecked.defaultof<Nullable<int64>>,
                     DateTimeOffset.UtcNow,
-                    inputTokens,
-                    outputTokens
+                    usage.InputTokens,
+                    usage.OutputTokens,
+                    usage.CachedInputTokens,
+                    usage.CacheWriteInputTokens
                 )
                 :> SessionEvent
 
@@ -1549,8 +1549,7 @@ module internal SessionActor =
                     // journaled CompactedEvent carries the default TurnId.
                     TurnId = Unchecked.defaultof<TurnId>
                     Attempt = 1
-                    InputTokens = 0L
-                    OutputTokens = 0L
+                    Usage = TokenUsage.zero
                     JournalAsync = journalAsync
                     IsLeaseValid = (fun () -> true)
                     CancellationToken = cancellationToken
@@ -1568,7 +1567,7 @@ module internal SessionActor =
                 (fun args3 pipe3 ->
                     function
                     | Ok Compaction.NotNeeded -> cont CompactNotNeeded args3 pipe3
-                    | Ok(Compaction.Compacted(beforeEstimate, afterEstimate, _, _)) ->
+                    | Ok(Compaction.Compacted(beforeEstimate, afterEstimate, _)) ->
                         cont (CompactCompleted(beforeEstimate, afterEstimate)) args3 pipe3
                     | Ok(Compaction.FailedContinue _) -> cont CompactNotNeeded args3 pipe3
                     | Error(:? TurnLoop.TurnLeaseLostException) -> cont CompactFenced args3 pipe3
@@ -2167,7 +2166,7 @@ module internal SessionActor =
                     AssistantText = ""
                     Status = status
                     Iterations = 0
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = outcome
                 }
             | None ->
@@ -2175,7 +2174,7 @@ module internal SessionActor =
                     AssistantText = ""
                     Status = TurnStatus.Failed
                     Iterations = 0
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = TurnFailed(reason) :> TurnOutcome
                 }
 
@@ -4616,7 +4615,7 @@ module internal SessionActor =
                         AssistantText = ""
                         Status = TurnStatus.Failed
                         Iterations = 0
-                        Usage = { InputTokens = 0L; OutputTokens = 0L }
+                        Usage = TokenUsage.zero
                         Outcome = TurnFailed(CrashFailReason) :> TurnOutcome
                     }
 
@@ -4789,7 +4788,7 @@ module internal SessionActor =
                     AssistantText = ""
                     Status = TurnStatus.Failed
                     Iterations = 0
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = TurnFailed(CrashFailReason) :> TurnOutcome
                 }
 
@@ -5337,7 +5336,7 @@ module internal SessionActor =
                     AssistantText = ""
                     Status = status
                     Iterations = 0
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = outcome
                 }
             | None ->
@@ -5345,7 +5344,7 @@ module internal SessionActor =
                     AssistantText = ""
                     Status = TurnStatus.Failed
                     Iterations = 0
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = TurnFailed(reason) :> TurnOutcome
                 }
 
@@ -5416,7 +5415,7 @@ module internal SessionActor =
                 AssistantText = ""
                 Status = TurnStatus.Failed
                 Iterations = 0
-                Usage = { InputTokens = 0L; OutputTokens = 0L }
+                Usage = TokenUsage.zero
                 Outcome = TurnAgentRejected(failure, reason) :> TurnOutcome
             }
 
@@ -5446,7 +5445,7 @@ module internal SessionActor =
                 AssistantText = ""
                 Status = TurnStatus.Failed
                 Iterations = 0
-                Usage = { InputTokens = 0L; OutputTokens = 0L }
+                Usage = TokenUsage.zero
                 Outcome = TurnFailed(AskTimeoutReason) :> TurnOutcome
             }
 
@@ -6317,15 +6316,14 @@ module internal SessionActor =
                             cancellationToken)
 
                 let onUsageCheckpoint: TurnLoop.UsageCheckpointHook option =
-                    Some(fun inputTokens outputTokens cancellationToken ->
+                    Some(fun usage cancellationToken ->
                         SessionJournal.journalUsageAsync
                             suspend.EventStore
                             props.Tenant
                             props.SessionId
                             markerToken
                             runTurnId
-                            inputTokens
-                            outputTokens
+                            usage
                             cancellationToken)
 
                 let onSkillLoaded: TurnLoop.SkillLoadedHook option =
@@ -6655,15 +6653,14 @@ module internal SessionActor =
                 let resumeToken = journalToken
 
                 let onUsageResumed: TurnLoop.UsageCheckpointHook option =
-                    Some(fun inputTokens outputTokens cancellationToken ->
+                    Some(fun usage cancellationToken ->
                         SessionJournal.journalUsageAsync
                             suspend.EventStore
                             props.Tenant
                             props.SessionId
                             resumeToken
                             parked.TurnId
-                            inputTokens
-                            outputTokens
+                            usage
                             cancellationToken)
 
                 let onSkillResumed: TurnLoop.SkillLoadedHook option =
@@ -7395,7 +7392,7 @@ module internal SessionActor =
                     AssistantText = ""
                     Status = TurnStatus.Failed
                     Iterations = 0
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = TurnFailed(reason) :> TurnOutcome
                 }
 
@@ -9094,7 +9091,7 @@ module internal SessionActor =
                                                 AssistantText = ""
                                                 Status = TurnStatus.Failed
                                                 Iterations = 0
-                                                Usage = { InputTokens = 0L; OutputTokens = 0L }
+                                                Usage = TokenUsage.zero
                                                 Outcome =
                                                     TurnFailed(ProviderFailureReason.formatFault error) :> TurnOutcome
                                             }

@@ -1551,6 +1551,129 @@ let ``text and reasoning come before parallel tool calls`` () : Task =
     }
 
 [<Fact>]
+let ``a streamed reply goes back to the model as the blocks it was written in`` () : Task =
+    task {
+        let database = InMemoryDatabase()
+        let journal = InMemorySessionEventStore(database) :> ISessionEventStore
+
+        let signature =
+            TextReasoningContent(Unchecked.defaultof<string>, ProtectedData = "signed") :> AIContent
+
+        let chat =
+            new HistoryRecorder(
+                scripted
+                    [
+                        streamStep
+                            [
+                                reasoningChunk "h"
+                                reasoningChunk "mm"
+                                signature
+                                for _ in 1..30 do
+                                    textChunk "la "
+                                callChunk "c1" "lookup"
+                                callChunk "c2" "lookup"
+                            ]
+                        streamStep [ textChunk "Done." ]
+                    ]
+            )
+
+        use provider =
+            (createServices database chat (sourced [ tool "lookup" "ok" (ref []) ]) journal None).BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! session = openSession client
+                    let! result = awaitWhat (client.PromptAndWaitAsync(session.Id, "hi")) "the turn"
+                    result.Status |> should equal TurnStatus.Completed
+
+                    let reply =
+                        List.last chat.Calls
+                        |> List.find (fun message -> message.Role = ChatRole.Assistant)
+
+                    reply.Contents.Count |> should equal 4
+                    let reasoning = reply.Contents[0] :?> TextReasoningContent
+                    reasoning.Text |> should equal "hmm"
+                    reasoning.ProtectedData |> should equal "signed"
+
+                    (reply.Contents[1] :?> TextContent).Text
+                    |> should equal (String.replicate 30 "la ")
+
+                    (reply.Contents[2] :?> FunctionCallContent).CallId |> should equal "c1"
+                    (reply.Contents[3] :?> FunctionCallContent).CallId |> should equal "c2"
+                })
+    }
+
+[<Fact>]
+let ``cached tokens are added up over the model calls of a turn`` () : Task =
+    task {
+        let database = InMemoryDatabase()
+        let journal = InMemorySessionEventStore(database) :> ISessionEventStore
+
+        let usageOf (input: int64) (cached: int64) (written: int64) : AIContent =
+            let counts = AdditionalPropertiesDictionary<int64>()
+            counts[TokenUsage.CacheWriteCount] <- written
+
+            UsageContent(
+                UsageDetails(
+                    InputTokenCount = input,
+                    OutputTokenCount = 5L,
+                    CachedInputTokenCount = cached,
+                    AdditionalCounts = counts
+                )
+            )
+
+        let chat =
+            scripted
+                [
+                    streamStep
+                        [
+                            callChunk "c1" "lookup"
+                            usageOf 1000L 0L 990L
+                        ]
+                    streamStep
+                        [
+                            textChunk "Done."
+                            usageOf 1100L 990L 100L
+                        ]
+                ]
+
+        use provider =
+            (createServices database chat (sourced [ tool "lookup" "ok" (ref []) ]) journal None).BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! session = openSession client
+                    let! result = awaitWhat (client.PromptAndWaitAsync(session.Id, "hi")) "the turn"
+
+                    result.Usage
+                    |> should
+                        equal
+                        {
+                            InputTokens = 2100L
+                            OutputTokens = 10L
+                            CachedInputTokens = 990L
+                            CacheWriteInputTokens = 1090L
+                        }
+
+                    let! events = replayAll journal client.Tenant session.Id
+
+                    events
+                    |> List.choose (function
+                        | :? UsageEvent as usage ->
+                            Some(usage.InputTokens, usage.CachedInputTokens, usage.CacheWriteInputTokens)
+                        | _ -> None)
+                    |> should
+                        equal
+                        [
+                            (1000L, 0L, 990L)
+                            (2100L, 990L, 1090L)
+                        ]
+                })
+    }
+
+[<Fact>]
 let ``subscribers get the text while the tool still runs`` () : Task =
     task {
         let database = InMemoryDatabase()

@@ -42,7 +42,7 @@ let sampleTurn () =
         CompletedAt = Nullable(DateTimeOffset(2024, 1, 2, 3, 5, 6, TimeSpan.Zero))
         Iterations = 7
         Usage =
-            {
+            { TokenUsage.zero with
                 InputTokens = 1200L
                 OutputTokens = 340L
             }
@@ -64,7 +64,7 @@ let sampleResult () =
         Status = TurnStatus.Completed
         Iterations = 7
         Usage =
-            {
+            { TokenUsage.zero with
                 InputTokens = 1200L
                 OutputTokens = 340L
             }
@@ -99,19 +99,43 @@ let ``TurnStatus has exactly the six documented members`` () =
 // UsageSummary
 
 [<Fact>]
-let ``UsageSummary round-trips both token counts`` () =
-    let usage = { InputTokens = 42L; OutputTokens = 7L }
+let ``UsageSummary round-trips every token count`` () =
+    let usage =
+        {
+            InputTokens = 42L
+            OutputTokens = 7L
+            CachedInputTokens = 30L
+            CacheWriteInputTokens = 5L
+        }
 
-    let json = JsonSerializer.Serialize usage
-    let restored = deserialize<UsageSummary> json
-
-    restored.InputTokens |> should equal 42L
-    restored.OutputTokens |> should equal 7L
+    JsonSerializer.Serialize usage
+    |> deserialize<UsageSummary>
+    |> should equal usage
 
 [<Fact>]
-let ``UsageSummary has exactly two properties pinning the no-cost rule`` () =
+let ``UsageSummary stored before the cache counts reads them as zero`` () =
+    deserialize<UsageSummary> """{"InputTokens":42,"OutputTokens":7}"""
+    |> should
+        equal
+        { TokenUsage.zero with
+            InputTokens = 42L
+            OutputTokens = 7L
+        }
+
+[<Fact>]
+let ``UsageSummary has only token counts pinning the no-cost rule`` () =
     let properties = typeof<UsageSummary>.GetProperties() |> Array.map (fun p -> p.Name)
-    properties |> Array.sort |> should equal [| "InputTokens"; "OutputTokens" |]
+
+    properties
+    |> Array.sort
+    |> should
+        equal
+        [|
+            "CacheWriteInputTokens"
+            "CachedInputTokens"
+            "InputTokens"
+            "OutputTokens"
+        |]
 
 // ───────────────────────────────────────────────────────────────────────────
 // Turn construction and JSON

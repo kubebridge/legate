@@ -979,8 +979,14 @@ let ``SessionJournal wrappers reject a stale token with zero effects`` () =
     // The usage wrapper maps a stale-token rejection to lease loss.
     let mutable usageLost = false
 
+    let usage =
+        { TokenUsage.zero with
+            InputTokens = 10L
+            OutputTokens = 5L
+        }
+
     try
-        SessionJournal.journalUsageAsync events tenant session.Id loser.Token loser.TurnId 10L 5L CancellationToken.None
+        SessionJournal.journalUsageAsync events tenant session.Id loser.Token loser.TurnId usage CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
     with :? TurnLoop.TurnLeaseLostException ->
         usageLost <- true

@@ -312,7 +312,7 @@ let ``Wrapper maps inner failures on the unary path`` () =
     use sdk =
         new Anthropic.AnthropicClient(Anthropic.Core.ClientOptions(ApiKey = "test-key"))
 
-    use client = new AnthropicChatClient(inner :> IChatClient, sdk)
+    use client = new AnthropicChatClient(inner :> IChatClient, sdk, true)
 
     let ex =
         Assert.Throws<ProviderException>(fun () -> getResponse client (userHistory ()) |> ignore)
@@ -334,7 +334,7 @@ let ``Wrapper maps inner failures on the streaming path`` () =
     use sdk =
         new Anthropic.AnthropicClient(Anthropic.Core.ClientOptions(ApiKey = "test-key"))
 
-    use client = new AnthropicChatClient(inner :> IChatClient, sdk)
+    use client = new AnthropicChatClient(inner :> IChatClient, sdk, true)
 
     let ex =
         Assert.Throws<ProviderException>(fun () -> collectReasoning client (userHistory ()) |> ignore)
