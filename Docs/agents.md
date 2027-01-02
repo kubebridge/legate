@@ -60,7 +60,7 @@ legate.Agents.AddFromDirectory(
 )
 ```
 
-The folder can also hold skills, which the agent loads when it needs them, and its own sub-agents. The [agent bundle specification](agent-bundle-spec.md) describes all the files and has a template to download.
+The folder can also hold [skills](#add-a-skill) and the agent's own sub-agents. The [agent bundle specification](agent-bundle-spec.md) describes all the files and has a template to download.
 
 Call `AddFromDirectory` once for each agent. The function you pass starts with the values from the folder and can change them, for example to use another model in production. It is optional. Without it, Legate makes the agent's ID from its name, so the ID stays the same until you rename the agent.
 
@@ -80,6 +80,27 @@ A relative path starts at the application's content root, which is normally the 
 
 > [!WARNING]
 > Anyone who can change these files decides what the agent does. Protect them like your code.
+
+## Add a skill
+
+A skill holds instructions that the agent loads only when a task needs them, so that `AGENTS.md` can stay short. Create a folder for the skill inside the agent's folder, with a file named `SKILL.md`:
+
+```markdown title="agents/support/.agents/skills/refunds/SKILL.md"
+---
+name: refunds
+description: Decides whether a customer gets a refund. Use it for every question about refunds and returns.
+---
+
+1. Find out when the order was delivered. Ask if the customer did not say.
+2. Up to 30 days after delivery, confirm the refund. It arrives within five working days.
+3. After 30 days, refuse politely and name the limit.
+```
+
+You do not have to register the skill. `name` must be the name of its folder.
+
+The agent sees the name and description of each skill in every turn. When a question matches, it loads the rest with a tool named `skill`, which Legate adds. Say in the description which requests the skill is for, because the agent decides from that text alone.
+
+A skill can have more files, such as tables and scripts. [Skills](agent-bundle-spec.md#skills) in the specification shows how. Only agents from a folder can have skills.
 
 ## Add instructions to one session
 
