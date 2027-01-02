@@ -603,9 +603,10 @@ module internal SessionPermissions =
 
         /// Flushes the running attempt's streaming remainder (issue 379):
         /// lands coalesced deltas in bounded appends and awaits the whole
-        /// chain after the loop, before the actor journals suspension or
-        /// settlement, so committed output stays ordered before the terminal
-        /// event. Awaits outstanding mid-stream flushes even with nothing
+        /// chain. Runs when a model call ends, so its text is stored before
+        /// its tool calls, and after the loop, before the actor journals
+        /// suspension or settlement, so committed output stays ordered before
+        /// the terminal event. Awaits outstanding mid-stream flushes even with nothing
         /// new. A rejected flush raises TurnLeaseLostException (the takeover
         /// loser stops with zero further effects); a failed flush raises
         /// with the typed reason (explicit, never silent loss); prior landed
@@ -845,9 +846,9 @@ module internal SessionPermissions =
                             // usage plus skill loads through the fenced journal
                             // hooks (issue 321). Progressive text and reasoning
                             // deltas buffer through the per-attempt streaming
-                            // journaler (issue 379) and flush after the loop,
-                            // before the actor journals suspension or
-                            // settlement. Settled top-level tool calls journal
+                            // journaler (issue 379), which flushes when a model
+                            // call ends and after the loop, before the actor
+                            // journals suspension or settlement. Settled top-level tool calls journal
                             // their Started/Output/Completed markers through
                             // the fenced sink (issue 366), and folded Inject
                             // entries journal once each at the fold boundary.
@@ -867,6 +868,7 @@ module internal SessionPermissions =
                                     OnSkillLoaded = onSkillLoaded
                                     OnTextDelta = onTextDelta
                                     OnReasoningDelta = onReasoningDelta
+                                    OnModelCallEnded = Some flushStreamingAsync
                                     OnToolCall = toolSink
                                 }
 
@@ -939,6 +941,7 @@ module internal SessionPermissions =
                                 OnSkillLoaded = onSkillLoaded
                                 OnTextDelta = onTextDelta
                                 OnReasoningDelta = onReasoningDelta
+                                OnModelCallEnded = Some flushStreamingAsync
                                 OnToolCall = toolSink
                             }
 
@@ -976,6 +979,7 @@ module internal SessionPermissions =
                                 OnSkillLoaded = onSkillLoaded
                                 OnTextDelta = onTextDelta
                                 OnReasoningDelta = onReasoningDelta
+                                OnModelCallEnded = Some flushStreamingAsync
                                 OnToolCall = toolSink
                             }
 
@@ -1024,6 +1028,7 @@ module internal SessionPermissions =
                                 OnSkillLoaded = onSkillLoaded
                                 OnTextDelta = onTextDelta
                                 OnReasoningDelta = onReasoningDelta
+                                OnModelCallEnded = Some flushStreamingAsync
                                 OnToolCall = toolSink
                             }
 

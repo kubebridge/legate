@@ -925,6 +925,51 @@ let ``A sub-agent runs with its own instructions, tools and the bundle's skills`
         })
 
 [<Fact>]
+let ``A sub-agent's text is its tool result and never the calling agent's own text`` () : Task =
+    withBundleAsync supportBundle (fun root ->
+        task {
+            let stream (chunks: AIContent list) = ScriptStep.Stream(ResizeArray chunks)
+
+            let arguments = Dictionary<string, obj>()
+            arguments["subagent"] <- "billing"
+            arguments["task"] <- "Find invoice 7"
+
+            let! _, journal, _ =
+                runTurn
+                    (fun builder -> builder.Agents.AddFromBundle root)
+                    "support"
+                    [
+                        stream
+                            [
+                                TextContent "I will ask billing."
+                                FunctionCallContent("c1", "task", arguments)
+                            ]
+                        stream
+                            [
+                                TextReasoningContent "Invoice 7?"
+                                TextContent "Invoice 7 is paid"
+                            ]
+                        stream [ TextContent "It is paid." ]
+                    ]
+
+            journal
+            |> List.choose (function
+                | :? TextDeltaEvent as delta -> Some delta.Text
+                | :? ReasoningDeltaEvent as delta -> Some delta.Text
+                | :? ToolCallCompletedEvent as completed ->
+                    completed.ResultText |> should haveSubstring "Invoice 7 is paid"
+                    Some "tool"
+                | _ -> None)
+            |> should
+                equal
+                [
+                    "I will ask billing."
+                    "tool"
+                    "It is paid."
+                ]
+        })
+
+[<Fact>]
 let ``An agent from code can call a bundle's agent, which brings its own skills`` () : Task =
     withBundleAsync supportBundle (fun root ->
         task {

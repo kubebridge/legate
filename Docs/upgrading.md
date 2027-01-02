@@ -24,6 +24,7 @@ Except for `Agents.AddFromDirectory`, code written for 0.2.0 still compiles. Che
 - **Agents run on the model they name.** In 0.2.0, `Agent.Model` was ignored unless you registered a function that creates clients. Now it is used, unless you register your own `IChatClient` without such a function. If the agent's provider is not registered, its turns fail.
 - **That function gets the default model for an agent that names none.** In 0.2.0 it got `legate/default`.
 - **Sub-agents run on their own model** instead of the one of the calling agent. The `model` argument that the calling agent can pass is ignored, unless you register the function.
+- **Text keeps its place in the events.** In 0.2.0, text that the model wrote before a tool call was stored after it, and a sub-agent's text was stored as text of the calling agent. Now the text comes first, and a sub-agent's answer is only in the `ToolCallCompletedEvent`. Turns that are already stored keep their order.
 - **`Legate:Llm:DefaultModel` also works with the core package**, even if you do not call `UseConfiguration`.
 - **Agent packages use the folder `.agents`** instead of `.agent`. If you store packages in an `IAgentPackageStore`, rename the folder in them and upload them again.
 

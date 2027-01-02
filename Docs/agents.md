@@ -194,7 +194,7 @@ legate.Agents.Add(
 )
 ```
 
-The sub-agent runs inside the same turn, with its own `SystemPrompt` and `Model` and a fresh conversation that contains only the task. Without a model it uses the one of the calling agent. It sees the same tools as the session, unless you list the ones it may use in `ToolSelection.BuiltIns`. Its answer goes back to the calling agent as a tool result. Its token use counts towards the turn.
+The sub-agent runs inside the same turn, with its own `SystemPrompt` and `Model` and a fresh conversation that contains only the task. Without a model it uses the one of the calling agent. It sees the same tools as the session, unless you list the ones it may use in `ToolSelection.BuiltIns`. Its answer goes back to the calling agent as a tool result. Subscribers also get it there, in the `ToolCallCompletedEvent`, and not as text events. Its token use counts towards the turn.
 
 | Limit | Default | Setting |
 |---|---|---|
