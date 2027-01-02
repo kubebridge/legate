@@ -123,6 +123,12 @@ module internal TurnLoop =
     /// reaches AssistantText.
     type ReasoningDeltaHook = string -> unit
 
+    /// Runs when one model call has ended, before its tool calls run and
+    /// before the next model call. The production runner stores the buffered
+    /// text here, so that text keeps its place before the tool calls that
+    /// follow it and two model calls never share one event.
+    type ModelCallEndedHook = unit -> Task<unit>
+
     /// What one settled tool invocation looked like: the name the model
     /// called it by, the call id the result answers, the appended result
     /// text, and the failure when the invocation raised instead of
@@ -239,6 +245,9 @@ module internal TurnLoop =
             /// nothing. Carried like OnTextDelta; only provider-surfaced
             /// reasoning is emitted.
             OnReasoningDelta: ReasoningDeltaHook option
+            /// Runs when one model call has ended, or None to do nothing.
+            /// Carried like OnTextDelta.
+            OnModelCallEnded: ModelCallEndedHook option
             /// The task-tool nested runner, or None when the turn offers no
             /// task tool.
             TaskNested: TaskNestedRun option
@@ -275,6 +284,7 @@ module internal TurnLoop =
                 OnSkillLoaded = None
                 OnTextDelta = None
                 OnReasoningDelta = None
+                OnModelCallEnded = None
                 TaskNested = None
                 StructuredOutcome = false
                 Logger = null
@@ -2460,6 +2470,10 @@ module internal TurnLoop =
 
                         let! response =
                             LlmStreaming.streamResponseAsync client history chatOptions linkedToken onText onReasoning
+
+                        match options.OnModelCallEnded with
+                        | Some hook -> do! hook ()
+                        | None -> ()
 
                         let nextIterations = iterations + 1
                         let mutable nextInput = compactedInput

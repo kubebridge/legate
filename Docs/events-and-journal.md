@@ -67,14 +67,15 @@ This is the journal of one turn that called a tool and asked for approval:
 | 7 | `ToolCallCompletedEvent` | The call ended, with an error or a result. |
 | 8 | `UsageEvent` | Tokens used so far in this turn. |
 | 9 | `TextDeltaEvent` | Part of the answer. |
-| 10 | `TurnCompletedEvent` | The turn settled. |
+| 10 | `UsageEvent` | Tokens used by the whole turn. |
+| 11 | `TurnCompletedEvent` | The turn settled. |
 
 [Event types](event-types.md) lists every event with its fields.
 
 Legate stores an event before it delivers it, so anything you receive is already in the journal. Three details matter when you build a user interface:
 
 - **The three tool events are written together, after the tool returns.** You cannot use them to show that a slow tool is still working.
-- **`UsageEvent` counts up within a turn.** Do not add the values together. The last model call of a turn has no usage event, so take the total from `TurnResult.Usage`.
+- **`UsageEvent` counts up within a turn.** Do not add the values together. The last one of a turn holds the total, the same as `TurnResult.Usage`.
 - **Text can arrive in one piece.** See [Get text as it is written](#get-text-as-it-is-written).
 
 ## Resume after a disconnect
@@ -104,7 +105,7 @@ A subscriber that reads too slowly is cut off with `SessionSubscriptionLaggedExc
 
 ## Get text as it is written
 
-By default, Legate collects text and stores it in large pieces, so a short answer often arrives as a single `TextDeltaEvent` when the turn ends. Lower the buffer to see it sooner:
+By default, Legate collects text and stores it in large pieces, so a short answer often arrives as a single `TextDeltaEvent` once the model has finished writing it. Text that the model writes before a tool call arrives before the tool runs. Lower the buffer to see text sooner:
 
 ```json title="appsettings.json"
 {

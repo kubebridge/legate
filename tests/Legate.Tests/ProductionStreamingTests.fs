@@ -1278,9 +1278,9 @@ let ``partial committed output survives provider failure`` () : Task =
         let counting = CountingEventStore(inner)
         let invocations = ref []
 
-        // An 8-byte pending cap commits the first chunk mid-stream; the
-        // fault-path flush commits the remainder under the still-live
-        // claim before the terminal failure lands.
+        // An 8-byte pending cap commits the first chunk mid-stream; the end
+        // of the model call commits the remainder before the tool runs, and
+        // the next model call fails.
         let chat =
             scripted
                 [
@@ -1335,15 +1335,15 @@ let ``partial committed output survives provider failure`` () : Task =
                             nameof UserMessageEvent
                             nameof TurnStartedEvent
                             nameof TextDeltaEvent
+                            nameof TextDeltaEvent
                             nameof ToolCallStartedEvent
                             nameof ToolCallOutputEvent
                             nameof ToolCallCompletedEvent
-                            nameof TextDeltaEvent
                             nameof TurnFailedEvent
                         ]
 
                     // Every surfaced chunk survives the failure in order:
-                    // the mid-stream commit plus the fault-path remainder.
+                    // the mid-stream commit plus the remainder.
                     events
                     |> List.choose (fun event ->
                         match event with
@@ -1351,6 +1351,246 @@ let ``partial committed output survives provider failure`` () : Task =
                         | _ -> None)
                     |> String.concat ""
                     |> should equal "12345678more"
+                })
+    }
+
+[<Fact>]
+let ``text of a reply that breaks off is stored before the failure`` () : Task =
+    task {
+        let database = InMemoryDatabase()
+        let journal = InMemorySessionEventStore(database) :> ISessionEventStore
+        let started = TaskCompletionSource<unit>()
+        let broken = TaskCompletionSource<unit>()
+        broken.SetException(InvalidOperationException "boom")
+
+        let chat =
+            new HeldOpenStream(ResizeArray [ textChunk "Half an ans" ], ResizeArray<AIContent>(), started, broken)
+
+        use provider =
+            (createServices database chat (sourced []) journal None).BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! session = openSession client
+                    let! result = awaitWhat (client.PromptAndWaitAsync(session.Id, "hi")) "the failed turn"
+                    result.Status |> should equal TurnStatus.Failed
+
+                    let! _ = waitForJournal journal client.Tenant session.Id isTerminal "the terminal event"
+                    let! events = replayAll journal client.Tenant session.Id
+
+                    events
+                    |> List.map (fun event -> event.GetType().Name)
+                    |> should
+                        equal
+                        [
+                            nameof UserMessageEvent
+                            nameof TurnStartedEvent
+                            nameof TextDeltaEvent
+                            nameof TurnFailedEvent
+                        ]
+
+                    textOf events[2] |> should equal "Half an ans"
+                })
+    }
+
+/// Records the messages of every streamed model call.
+type private HistoryRecorder(inner: IChatClient) =
+    inherit DelegatingChatClient(inner)
+
+    let calls = ResizeArray<ChatMessage list>()
+
+    member _.Calls = calls |> Seq.toList
+
+    override _.GetStreamingResponseAsync(messages, options, token) =
+        calls.Add(List.ofSeq messages)
+        base.GetStreamingResponseAsync(messages, options, token)
+
+let private callChunk (id: string) (name: string) : AIContent =
+    FunctionCallContent(id, name, Dictionary<string, obj>()) :> AIContent
+
+/// The text and the tool calls of a session in stored order, with neighbouring
+/// text events joined.
+let private outlineOf (events: SessionEvent list) : string list =
+    (events, [])
+    ||> List.foldBack (fun event outline ->
+        match event, outline with
+        | (:? TextDeltaEvent as delta), (next: string) :: rest when next.StartsWith "text " ->
+            ("text " + delta.Text + next.Substring 5) :: rest
+        | (:? TextDeltaEvent as delta), _ -> ("text " + delta.Text) :: outline
+        | (:? ToolCallStartedEvent as started), _ -> ("tool " + started.ToolCallId) :: outline
+        | (:? UserMessageEvent), _ -> "user" :: outline
+        | _ -> outline)
+
+let private describe (message: ChatMessage) : string =
+    let parts =
+        message.Contents
+        |> Seq.map (function
+            | :? TextContent as text -> text.Text
+            | :? FunctionCallContent as call -> "call " + call.CallId
+            | :? FunctionResultContent as result -> "result " + result.CallId
+            | other -> other.GetType().Name)
+
+    $"{message.Role}: " + String.Join(" + ", parts)
+
+[<Theory>]
+[<InlineData(65536)>]
+[<InlineData(4)>]
+let ``text before a tool call is stored before the call and sent in that order`` (pendingBytes: int) : Task =
+    task {
+        let database = InMemoryDatabase()
+        let journal = InMemorySessionEventStore(database) :> ISessionEventStore
+
+        let chat =
+            new HistoryRecorder(
+                scripted
+                    [
+                        streamStep
+                            [
+                                textChunk "Let me "
+                                textChunk "check."
+                                callChunk "c1" "lookup"
+                            ]
+                        streamStep [ textChunk "All "; textChunk "good." ]
+                        streamStep [ textChunk "Bye." ]
+                    ]
+            )
+
+        let tune (turns: TurnsOptions) =
+            turns.MaxStreamingPendingBytes <- pendingBytes
+
+        use provider =
+            (createServices database chat (sourced [ tool "lookup" "ok" (ref []) ]) journal (Some tune))
+                .BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! session = openSession client
+                    let! first = awaitWhat (client.PromptAndWaitAsync(session.Id, "hi")) "the first turn"
+                    first.Status |> should equal TurnStatus.Completed
+                    let! second = awaitWhat (client.PromptAndWaitAsync(session.Id, "again")) "the second turn"
+                    second.Status |> should equal TurnStatus.Completed
+
+                    let! events = replayAll journal client.Tenant session.Id
+
+                    outlineOf events
+                    |> should
+                        equal
+                        [
+                            "user"
+                            "text Let me check."
+                            "tool c1"
+                            "text All good."
+                            "user"
+                            "text Bye."
+                        ]
+
+                    List.last chat.Calls
+                    |> List.map describe
+                    |> should
+                        equal
+                        [
+                            "user: hi"
+                            "assistant: Let me check."
+                            "assistant: call c1"
+                            "tool: result c1"
+                            "assistant: All good."
+                            "user: again"
+                        ]
+                })
+    }
+
+[<Fact>]
+let ``text and reasoning come before parallel tool calls`` () : Task =
+    task {
+        let database = InMemoryDatabase()
+        let journal = InMemorySessionEventStore(database) :> ISessionEventStore
+
+        let chat =
+            scripted
+                [
+                    streamStep
+                        [
+                            reasoningChunk "hmm"
+                            textChunk "Both."
+                            callChunk "c1" "lookup"
+                            callChunk "c2" "lookup"
+                        ]
+                    streamStep [ textChunk "Done." ]
+                ]
+
+        use provider =
+            (createServices database chat (sourced [ tool "lookup" "ok" (ref []) ]) journal None).BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! session = openSession client
+                    let! result = awaitWhat (client.PromptAndWaitAsync(session.Id, "hi")) "the turn"
+                    result.Status |> should equal TurnStatus.Completed
+
+                    let! events = replayAll journal client.Tenant session.Id
+
+                    outlineOf events
+                    |> should
+                        equal
+                        [
+                            "user"
+                            "text Both."
+                            "tool c1"
+                            "tool c2"
+                            "text Done."
+                        ]
+
+                    let firstCall =
+                        events |> List.findIndex (fun event -> event :? ToolCallStartedEvent)
+
+                    (events |> List.findIndex isReasoningDelta) < firstCall |> should equal true
+                })
+    }
+
+[<Fact>]
+let ``subscribers get the text while the tool still runs`` () : Task =
+    task {
+        let database = InMemoryDatabase()
+        let journal = InMemorySessionEventStore(database) :> ISessionEventStore
+
+        let release =
+            TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously)
+
+        let waiting =
+            AIFunctionFactory.Create(Func<Task<string>>(fun () -> release.Task), "lookup") :> AITool
+
+        let chat =
+            scripted
+                [
+                    streamStep
+                        [
+                            textChunk "Let me check."
+                            callChunk "c1" "lookup"
+                        ]
+                    streamStep [ textChunk "Done." ]
+                ]
+
+        use provider =
+            (createServices database chat (sourced [ waiting ]) journal None).BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! session = openSession client
+                    let turn = client.PromptAndWaitAsync(session.Id, "hi")
+
+                    try
+                        let! seen = awaitWhat (collectStream client session.Id 0L 3) "the text before the tool call"
+                        outlineOf seen |> should equal [ "user"; "text Let me check." ]
+                        turn.IsCompleted |> should equal false
+                    finally
+                        release.TrySetResult "ok" |> ignore
+
+                    let! result = awaitWhat turn "the turn"
+                    result.Status |> should equal TurnStatus.Completed
                 })
     }
 

@@ -835,6 +835,12 @@ module internal TaskRunner =
                                 Timeout = nestedTimeout
                                 TaskNested = Some nestedHook
                                 OnToolCall = observer
+                                // The calling agent gets this text as the
+                                // result of its tool call. In its buffer it
+                                // would be stored as the agent's own words.
+                                OnTextDelta = None
+                                OnReasoningDelta = None
+                                OnModelCallEnded = None
                             }
 
                         try
