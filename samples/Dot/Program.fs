@@ -123,7 +123,7 @@ type DotStart =
 let private helpText (dbPath: string) : string =
     "Usage: Dot [--provider <id>] [--model <provider/model>] [--resume <session-id>] [--sessions|--list] [-p|--print <query>] [--mode text|json] [--scripted] [--wait-minutes <n>] [--ask] [--mcp <path>] [--print-config] [--no-tui] "
     + storageHelp dbPath
-    + " Providers anthropic, openai, google, and ollamacloud register only when ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY, or OLLAMA_API_KEY is set (keys flow from the environment through Legate:Llm:Providers:<id>:ApiKey binding only, never printed or persisted). With exactly one key set dot just works; with several, --provider picks, else the default order anthropic, openai, google, ollamacloud wins; --model <provider/model> overrides the model (--provider/--model apply to live mode; --scripted pins the scripted transport). /model lists the options mid-session and switches without losing the transcript. "
+    + " Providers anthropic, openai, google, and ollamacloud register only when ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY, or OLLAMA_API_KEY is set (keys flow from the environment through Legate:Llm:Providers:<Name>:ApiKey binding only, never printed or persisted). With exactly one key set dot just works; with several, --provider picks, else the default order anthropic, openai, google, ollamacloud wins; --model <provider/model> overrides the model (--provider/--model apply to live mode; --scripted pins the scripted transport). /model lists the options mid-session and switches without losing the transcript. "
     + " Tools run against the working directory through the host-directory runtime with no sandbox: sandbox the run in a container (as pi does) or pass --ask for per-call approval (allow once, allow for session, deny). The workspace root fence stays on in every mode. "
     + " One-shot print: -p|--print <query> runs one Headless-shaped turn (PromptAndWaitAsync under --wait-minutes with the Dot agent) instead of the REPL, printing only the final answer to stdout and exiting 0 completed, 2 aborted, 1 failed, 3 anything else (--resume attaches instead of opening; --sessions still lists). JSON stream: --mode json with -p streams session events as JSONL to stdout (one $type-polymorphic event per line, DotExport options) for scripting as dot --mode json -p \"<query>\" | <jsonl-parser>, with every human diagnostic on stderr; without -p --mode is ignored and the REPL runs in text."
     + " Configuration: dot reads optional YAML files in order user appsettings.yaml < user appsettings.local.yaml < project ./.dot/appsettings.yaml < project ./.dot/appsettings.local.yaml (missing files are never errors), then environment variables, then CLI flags strongest; --print-config prints the effective Dot plus Legate configuration with secret values masked and exits 0. MCP servers declare under Dot:Mcp:Servers (stdio command/args/env, remote url/headers) or attach via --mcp <path>; a same-name YAML entry loses to the file. See samples/Dot/README.md for the schema."
@@ -604,15 +604,6 @@ let private slowEchoTool () : AITool =
     )
     :> AITool
 
-/// Fixed inline tool source: the scripted echo tool for scripted mode.
-type private StaticSource(tools: IReadOnlyList<AITool>) =
-    do ArgumentNullException.ThrowIfNull(tools)
-
-    interface IToolSource with
-        member _.GetTools(_, cancellationToken: CancellationToken) =
-            cancellationToken.ThrowIfCancellationRequested()
-            Task.FromResult(tools)
-
 // ──────────────────────────────────────────────────────────────────────────
 // Provider keys (issues 307, 328)
 
@@ -624,7 +615,7 @@ let private hasLiveKey (config: IConfiguration) : bool = DotConfig.hasLiveKey co
 
 /// Bridges the plain provider env keys and Dot-section file keys into the
 /// Legate provider sections, so `export ANTHROPIC_API_KEY` satisfies the
-/// Legate:Llm:Providers:anthropic:ApiKey binding the Add* registration
+/// Legate:Llm:Providers:Anthropic:ApiKey binding the Add* registration
 /// reads (AGENTS.md Agent Login names both sources). An explicit compound
 /// value already in the environment or files wins: the bridge only fills
 /// blanks. Process memory only: nothing is printed or persisted.
@@ -703,33 +694,23 @@ let private buildServices
         else
             builder.Permissions.UsePolicy(AllowAllPermissionPolicy())
 
-        builder.Tools.AddSource(
-            StaticSource(
-                ResizeArray<AITool>(
-                    [|
-                        scriptedEchoTool ()
-                        slowEchoTool ()
-                    |]
-                )
-            )
-        )
-
+        builder.Tools.Add(scriptedEchoTool ())
+        builder.Tools.Add(slowEchoTool ())
         builder.Tools.AddSource<CodingTools.CodingToolSource>()
-
         builder.Tools.AddSource<DotSkills.SkillToolSource>()
 
         if not useScripted then
             if DotConfig.hasProviderKey configuration "anthropic" then
-                builder.Llm.AddAnthropicCompatible(configuration)
+                builder.Llm.AddAnthropicCompatible()
 
             if DotConfig.hasProviderKey configuration "openai" then
-                builder.Llm.AddOpenAI(configuration)
+                builder.Llm.AddOpenAI()
 
             if DotConfig.hasProviderKey configuration "google" then
-                builder.Services.AddGoogle(configuration)
+                builder.Llm.AddGoogle()
 
             if DotConfig.hasProviderKey configuration "ollamacloud" then
-                builder.Llm.AddOllamaCloud(configuration)
+                builder.Llm.AddOllamaCloud()
 
         // MCP servers (issue 336): the --mcp file loads first (CLI
         // strongest), then the Dot:Mcp:Servers YAML section appends

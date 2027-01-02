@@ -6,7 +6,7 @@ open Legate
 open Microsoft.Extensions.AI
 
 /// Settings for the native Anthropic provider, bound from the
-/// Legate:Llm:Providers:anthropic configuration section. Extends the shared
+/// Legate:Llm:Providers:Anthropic configuration section. Extends the shared
 /// LlmProviderOptions (which carries the API key) with the model the provider
 /// serves by default, the per-call timeout the SDK enforces, the thinking
 /// mode the SDK adapter sends, and the default cap on output tokens. A plain
@@ -24,9 +24,9 @@ type AnthropicLlmOptions() =
     static member DefaultModel = "claude-sonnet-5"
 
     /// The configuration section the provider binds from:
-    /// <c>Legate:Llm:Providers:anthropic</c>, converging with the sibling
+    /// <c>Legate:Llm:Providers:Anthropic</c>, converging with the sibling
     /// provider packages (<c>Legate:Llm:Providers:&lt;Name&gt;</c>).
-    static member ConfigurationSectionPath = "Legate:Llm:Providers:anthropic"
+    static member ConfigurationSectionPath = "Legate:Llm:Providers:Anthropic"
 
     /// The model the provider serves by default. Defaults to
     /// <see cref="P:Legate.Llm.AnthropicLlmOptions.DefaultModel" />; must

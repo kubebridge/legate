@@ -22,7 +22,7 @@ open System
 /// <example>
 /// Bound from configuration:
 /// <code>
-/// "Legate": { "Llm": { "Providers": { "openai": { "ApiKey": "..." } } } }
+/// "Legate": { "Llm": { "Providers": { "OpenAI": { "ApiKey": "..." } } } }
 /// </code>
 /// </example>
 type OpenAICompatibleProviderOptions() =
@@ -79,8 +79,10 @@ module internal Presets =
     /// One preset's endpoint and model defaults plus its capability flag.
     type Preset =
         {
-            /// The provider id, matching the <c>Legate:Llm:Providers</c> key.
+            /// The provider id model references use, in lower case.
             Id: string
+            /// The name of the settings section under <c>Legate:Llm:Providers</c>.
+            Section: string
             /// The OpenAI-compatible base URL default.
             Endpoint: string
             /// The default model default.
@@ -94,6 +96,7 @@ module internal Presets =
     let OpenAI =
         {
             Id = "openai"
+            Section = "OpenAI"
             Endpoint = "https://api.openai.com/v1"
             DefaultModel = "gpt-4o-mini"
             Reasoning = true
@@ -106,6 +109,7 @@ module internal Presets =
     let Anthropic =
         {
             Id = "anthropic"
+            Section = "Anthropic"
             Endpoint = "https://api.anthropic.com/v1/"
             DefaultModel = "claude-sonnet"
             Reasoning = true
@@ -119,6 +123,7 @@ module internal Presets =
     let OllamaCloud =
         {
             Id = "ollamacloud"
+            Section = "OllamaCloud"
             Endpoint = "https://ollama.com/v1"
             DefaultModel = "gpt-oss:120b"
             Reasoning = false
@@ -127,7 +132,7 @@ module internal Presets =
     /// Builds the compatible preset for a caller-supplied provider name and
     /// base URL, covering any OpenAI-compatible endpoint including local
     /// Ollama (use <c>127.0.0.1</c>, never <c>localhost</c>).
-    /// <param name="providerName">The provider id and <c>Legate:Llm:Providers</c> key.</param>
+    /// <param name="providerName">The provider id, in any case, and the <c>Legate:Llm:Providers</c> section name.</param>
     /// <param name="baseUrl">The OpenAI-compatible base URL.</param>
     /// <returns>The preset the registration binds over.</returns>
     /// <exception cref="T:System.ArgumentException">The name is blank or carries whitespace or slashes, or the URL is blank.</exception>
@@ -135,7 +140,7 @@ module internal Presets =
         if String.IsNullOrWhiteSpace providerName then
             raise (ArgumentException("The compatible provider name must be a non-empty string.", "providerName"))
 
-        let name = providerName.Trim().ToLowerInvariant()
+        let name = providerName.Trim()
 
         if name |> Seq.exists Char.IsWhiteSpace || name.IndexOf('/') >= 0 then
             raise (
@@ -149,8 +154,20 @@ module internal Presets =
             raise (ArgumentException("The compatible base URL must be a non-empty absolute URI.", "baseUrl"))
 
         {
-            Id = name
+            Id = name.ToLowerInvariant()
+            Section = name
             Endpoint = baseUrl.Trim()
             DefaultModel = ""
             Reasoning = false
         }
+
+    /// The settings section of a provider id, for messages that name a
+    /// setting. Configuration keys ignore case, so an id without a preset
+    /// stands for its own section.
+    /// <param name="id">The provider id.</param>
+    /// <returns>The section name under <c>Legate:Llm:Providers</c>.</returns>
+    let sectionOf (id: string) : string =
+        [ OpenAI; Anthropic; OllamaCloud ]
+        |> List.tryFind (fun preset -> preset.Id = id)
+        |> Option.map _.Section
+        |> Option.defaultValue id

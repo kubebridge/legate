@@ -329,6 +329,220 @@ let ``Registered providers do not bypass the host chat pipeline without opt-in``
                 })
     }
 
+/// A provider whose clients answer with the model they were created for, or
+/// with the given steps on the models that have them.
+type private NamingProvider(id: string, scripts: Map<string, ScriptStep list>) =
+    let created = ResizeArray<string>()
+
+    /// The models the runtime asked for, in order.
+    member _.Created = List.ofSeq created
+
+    interface ILlmProvider with
+        member _.Id = id
+        member _.DefaultModel = "default"
+
+        member _.Capabilities =
+            {
+                Streaming = false
+                Reasoning = false
+                ToolCalling = true
+            }
+
+        member _.CreateChatClient(model, _) =
+            created.Add model.Value
+
+            scripts
+            |> Map.tryFind model.Model
+            |> Option.defaultValue
+                [
+                    for _ in 1..3 -> ScriptStep.Text $"from {model}"
+                ]
+            |> scripted
+            :> IChatClient
+
+/// Builds a host that registers providers and agents but no chat client.
+let private providerHost (configure: LegateBuilder -> unit) : ServiceProvider =
+    let database = InMemoryDatabase()
+    let services = ServiceCollection()
+
+    services.AddLegate(fun builder ->
+        builder.Workspace.UseRuntime(BuilderTests.StubWorkspaceRuntime())
+        builder.Storage.UseSessionStore(InMemorySessionStore(database))
+        configure builder)
+
+    services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
+    |> ignore
+
+    services.BuildServiceProvider()
+
+/// Prompts a new session of the named agent and returns the result.
+let private promptAgent (provider: IServiceProvider) (client: SessionClient) (name: string) : Task<TurnResult> =
+    task {
+        let! agents = provider.GetRequiredService<IAgentStore>().ListAgents(TenantId.Default, CancellationToken.None)
+        let agent = agents |> Seq.find (fun agent -> agent.Name = name)
+        let! session = client.OpenSessionAsync(agent.Id)
+        return! client.PromptAndWaitAsync(session.Id, "hi")
+    }
+
+[<Fact>]
+let ``An agent's model picks the provider and model when the host registers no client`` () : Task =
+    task {
+        let openai = NamingProvider("openai", Map.empty)
+        let anthropic = NamingProvider("anthropic", Map.empty)
+
+        use provider =
+            providerHost (fun builder ->
+                builder.Llm.AddProvider(openai)
+                builder.Llm.AddProvider(anthropic)
+
+                builder.Services.AddSingleton(SessionClientOptions(DefaultModel = "openai/default"))
+                |> ignore
+
+                builder.Agents.Add("plain", ignore)
+                builder.Agents.Add("same", fun agent -> agent.Model <- ModelReference.Parse "openai/default")
+                builder.Agents.Add("large", fun agent -> agent.Model <- ModelReference.Parse "openai/large")
+                builder.Agents.Add("other", fun agent -> agent.Model <- ModelReference.Parse "anthropic/claude"))
+
+        do!
+            withClient provider (fun client ->
+                task {
+                    for name, expected in
+                        [
+                            "plain", "from openai/default"
+                            "same", "from openai/default"
+                            "large", "from openai/large"
+                            "other", "from anthropic/claude"
+                            "large", "from openai/large"
+                        ] do
+                        let! result = promptAgent provider client name
+                        result.AssistantText |> should equal expected
+                })
+
+        openai.Created |> should equal [ "openai/default"; "openai/large" ]
+        anthropic.Created |> should equal [ "anthropic/claude" ]
+    }
+
+[<Fact>]
+let ``A model without a registered provider fails the turn and names the provider`` () : Task =
+    task {
+        use provider =
+            providerHost (fun builder ->
+                builder.Llm.AddProvider(NamingProvider("openai", Map.empty))
+                builder.Agents.Add("other", fun agent -> agent.Model <- ModelReference.Parse "anthropic/claude"))
+
+        do!
+            withClient provider (fun client ->
+                task {
+                    let! result = promptAgent provider client "other"
+                    result.Status |> should equal TurnStatus.Failed
+
+                    match result.Outcome with
+                    | :? TurnFailed as failed ->
+                        failed.Reason.Contains("the provider 'anthropic', which is not registered")
+                        |> should equal true
+                    | other -> failwith $"Expected a failed turn, got {other}."
+                })
+    }
+
+[<Fact>]
+let ``A sub-agent runs on its own model and the caller cannot pick another`` () : Task =
+    task {
+        let arguments = Dictionary<string, obj>()
+        arguments["subagent"] <- "reviewer"
+        arguments["task"] <- "look"
+        arguments["model"] <- "openai/expensive"
+
+        let scripts =
+            Map
+                [
+                    "default",
+                    [
+                        ScriptStep.ToolCall("call", TurnLoop.TaskToolName, arguments)
+                        ScriptStep.Text "done"
+                    ]
+                ]
+
+        let openai = NamingProvider("openai", scripts)
+
+        use provider =
+            providerHost (fun builder ->
+                builder.Llm.AddProvider(openai)
+                builder.Agents.Add("caller", ignore)
+
+                builder.Agents.Add(
+                    "reviewer",
+                    fun agent ->
+                        agent.Description <- "Reviews."
+                        agent.Model <- ModelReference.Parse "openai/careful"
+                ))
+
+        do!
+            withClient provider (fun client ->
+                task {
+                    let! result = promptAgent provider client "caller"
+                    result.AssistantText |> should equal "done"
+                })
+
+        openai.Created |> should equal [ "openai/default"; "openai/careful" ]
+    }
+
+[<Fact>]
+let ``An agent without a model keeps the registered client next to a client function`` () : Task =
+    task {
+        let registered = scripted [ ScriptStep.Text "registered client" ]
+
+        use provider =
+            providerHost (fun builder ->
+                builder.Llm.AddProvider(BuilderTests.StubLlmProvider())
+                builder.Services.AddSingleton<IChatClient>(registered) |> ignore
+
+                builder.Services.AddSingleton<Func<ModelReference, IChatClient>>(
+                    Func<ModelReference, IChatClient>(fun model -> failwith $"Asked for {model}.")
+                )
+                |> ignore
+
+                builder.Agents.Add("plain", ignore))
+
+        do!
+            withClient provider (fun client ->
+                task {
+                    let! result = promptAgent provider client "plain"
+                    result.AssistantText |> should equal "registered client"
+                })
+    }
+
+[<Fact>]
+let ``A client function also serves agents without a model when the host registers no client`` () : Task =
+    task {
+        let openai = NamingProvider("openai", Map.empty)
+        let asked = ResizeArray<string>()
+
+        use provider =
+            providerHost (fun builder ->
+                builder.Llm.AddProvider(openai)
+
+                builder.Services.AddSingleton<Func<ModelReference, IChatClient>>(
+                    Func<ModelReference, IChatClient>(fun model ->
+                        asked.Add model.Value
+                        scripted [ ScriptStep.Text $"wrapped {model}" ])
+                )
+                |> ignore
+
+                builder.Agents.Add("plain", ignore)
+                builder.Agents.Add("large", fun agent -> agent.Model <- ModelReference.Parse "openai/large"))
+
+        do!
+            withClient provider (fun client ->
+                task {
+                    let! plain = promptAgent provider client "plain"
+                    plain.AssistantText |> should equal "wrapped openai/default"
+                    let! large = promptAgent provider client "large"
+                    large.AssistantText |> should equal "wrapped openai/large"
+                })
+
+        List.ofSeq asked |> should equal [ "openai/default"; "openai/large" ]
+    }
+
 [<Fact>]
 let ``Catalog lookup propagates cancellation and abandons an unresponsive store`` () : Task =
     task {

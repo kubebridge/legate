@@ -367,15 +367,28 @@ let resolveWorkspaceRoot (config: IConfiguration) : string =
 // ──────────────────────────────────────────────────────────────────────────
 // Provider keys (file/env bridge, compound wins over plain)
 
+/// The name of the provider's settings section.
+/// <param name="id">The provider id.</param>
+/// <returns>The section name, or the id of a provider dot does not know.</returns>
+let sectionName (id: string) : string =
+    match id.ToLowerInvariant() with
+    | "anthropic" -> "Anthropic"
+    | "openai" -> "OpenAI"
+    | "google" -> "Google"
+    | "ollamacloud" -> "OllamaCloud"
+    | _ -> id
+
 /// The Legate-section key carrying the provider API key.
 /// <param name="id">The provider id.</param>
 /// <returns>The :-joined key.</returns>
-let private compoundKey (id: string) : string = $"Legate:Llm:Providers:{id}:ApiKey"
+let private compoundKey (id: string) : string =
+    $"Legate:Llm:Providers:{sectionName id}:ApiKey"
 
 /// The Dot-section key carrying the provider API key.
 /// <param name="id">The provider id.</param>
 /// <returns>The :-joined key.</returns>
-let private dotKey (id: string) : string = $"Dot:Providers:{id}:ApiKey"
+let private dotKey (id: string) : string =
+    $"Dot:Providers:{sectionName id}:ApiKey"
 
 /// The plain environment variable carrying the provider key.
 /// <param name="id">The provider id.</param>
@@ -392,9 +405,7 @@ let private plainVar (id: string) : string =
 /// <param name="id">The provider id.</param>
 /// <returns>The __-joined env var name.</returns>
 let private compoundVar (id: string) : string =
-    match id.ToLowerInvariant() with
-    | "google" -> "Legate__Llm__Providers__Google__ApiKey"
-    | _ -> $"Legate__Llm__Providers__{id}__ApiKey"
+    $"Legate__Llm__Providers__{sectionName id}__ApiKey"
 
 /// The provider ids dot bridges.
 /// <returns>The bridged provider ids.</returns>

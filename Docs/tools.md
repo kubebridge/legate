@@ -4,22 +4,14 @@ Tools let the model call your code. This page shows how to turn a .NET method in
 
 ## Turn a method into a tool
 
-A tool comes from an `IToolSource`. The source returns the tools for one session, and `AIFunctionFactory` from `Microsoft.Extensions.AI` builds a tool from any method:
+Any method can be a tool:
 
 ```csharp title="OrderTools.cs" tab="C#"
 using System.ComponentModel;
-using Legate;
-using Microsoft.Extensions.AI;
 
-public sealed class OrderTools : IToolSource
+public static class OrderTools
 {
-    public Task<IReadOnlyList<AITool>> GetTools(ToolSourceContext context, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<AITool>>(
-        [
-            AIFunctionFactory.Create(FindOrder, "find_order", "Looks up an order by its number."),
-        ]);
-
-    private static async Task<string> FindOrder(
+    public static async Task<string> FindOrder(
         [Description("The order number, for example A-100.")] string orderId,
         CancellationToken cancellationToken)
     {
@@ -32,49 +24,40 @@ public sealed class OrderTools : IToolSource
 ```fsharp title="OrderTools.fs" tab="F#"
 module OrderTools
 
-open System
-open System.Collections.Generic
 open System.Threading
 open System.Threading.Tasks
-open Legate
-open Microsoft.Extensions.AI
 
 let findOrder (orderId: string) (cancellationToken: CancellationToken) =
     task {
         do! Task.Delay(10, cancellationToken) // Your database call goes here.
         return $"Order {orderId}: shipped on Monday."
     }
-
-type OrderTools() =
-    let findOrderTool =
-        AIFunctionFactory.Create(
-            Func<_, _, _> findOrder,
-            "find_order",
-            "Looks up an order by its number, for example A-100."
-        )
-
-    interface IToolSource with
-        member _.GetTools(_, _) =
-            Task.FromResult<IReadOnlyList<AITool>>([ findOrderTool :> AITool ])
 ```
 
-Register the source:
+`AIFunctionFactory` from `Microsoft.Extensions.AI` turns it into a tool. Add it where you register Legate:
 
 ```csharp tab="C#"
-legate.Tools.AddSource(new OrderTools());
+legate.Tools.Add(AIFunctionFactory.Create(
+    OrderTools.FindOrder, "find_order", "Looks up an order by its number."));
 ```
 
 ```fsharp tab="F#"
-legate.Tools.AddSource(OrderTools())
+legate.Tools.Add(
+    AIFunctionFactory.Create(
+        Func<_, _, _> OrderTools.findOrder,
+        "find_order",
+        "Looks up an order by its number, for example A-100."
+    )
+)
 ```
 
-The method name, parameter names and descriptions are what the model reads, so write them for the model. A `CancellationToken` parameter is filled in for you and is not shown to it.
+Every agent can now call it. The tool's name, its parameter names and descriptions are what the model reads, so write them for the model. A `CancellationToken` parameter is filled in for you and is not shown to it.
 
 In F#, a delegate keeps the parameter names of the function you give it, but not `[<Description>]` attributes. Explain each argument in the tool's description. The names are lost when you apply a function partially, or when a parameter is an interface or a class that others can inherit from. Wrap those functions in a lambda.
 
 ## Use your own services
 
-Register the source by type and its constructor parameters are resolved from the container:
+A tool that needs your services comes from an `IToolSource`, a class that returns tools. Register it by type and its constructor parameters are resolved from the container:
 
 ```csharp tab="C#"
 legate.Tools.AddSource<CustomerTools>();
@@ -173,7 +156,7 @@ If `GetTools` throws, the turn fails. When a tool's backend is unavailable, log 
 
 ## Naming rules
 
-A name may contain letters, digits, `_` and `-`, up to 128 characters. When two sources offer the same name, the one registered first wins. Avoid `task`, `finish`, `fail`, `ask_user` and `skill`, which Legate uses itself.
+A name may contain letters, digits, `_` and `-`, up to 128 characters. `Tools.Add` throws if the name breaks these rules or you already added it. When two sources offer the same name, the one registered first wins. Avoid `task`, `finish`, `fail`, `ask_user` and `skill`, which Legate uses itself.
 
 ## Call an HTTP endpoint without writing a tool
 

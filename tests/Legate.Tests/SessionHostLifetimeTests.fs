@@ -94,7 +94,7 @@ let ``failed binding never publishes partial contexts or a client`` () : Task =
         let! failure =
             Assert.ThrowsAsync<InvalidOperationException>(fun () -> contexts.InitializeAsync CancellationToken.None)
 
-        Assert.Contains("IChatClient", failure.Message)
+        Assert.Contains("ILlmProvider", failure.Message)
         Assert.Empty(contexts.All)
 
         Assert.Throws<InvalidOperationException>(fun () -> binding.Client |> ignore)

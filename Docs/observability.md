@@ -80,7 +80,7 @@ services.AddSingleton<IChatClient>(fun (provider: IServiceProvider) ->
 |> ignore
 ```
 
-Then add `MyApp.Models` as a meter and as a source. This records the duration and token count of each call.
+Then add `MyApp.Models` as a meter and as a source. This records the duration and token count of each call. Every agent now uses this client. If your agents use different models, [wrap the client of each](model-providers.md#wrap-the-client) the same way.
 
 ## Record token use
 

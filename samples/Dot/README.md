@@ -79,15 +79,15 @@ contents, and become labeled rows when the terminal is too narrow.
 `/model` opens a filterable model picker. Ollama Cloud and OpenAI-compatible
 providers discover models from their `/models` endpoint; defaults and the
 current model remain available when discovery fails. Additional choices can
-be configured in `Dot:Providers:<id>:Models` as a YAML list. An explicit
+be configured in `Dot:Providers:<Name>:Models` as a YAML list. An explicit
 `/model ollamacloud/gpt-oss:20b` also works. Switching changes the actual
 provider client on the next turn while keeping the same session transcript;
 a switch during a turn applies when that turn settles.
 
-Dot explicitly registers a `Func<ModelReference, IChatClient>` model factory.
-Other hosts retain their registered `IChatClient` pipeline unless they opt
-into that factory; a host-supplied factory can apply its middleware to every
-model-specific client. Cached factory clients are disposed with the container.
+Dot picks its start model from the providers that have a key, so it registers
+its own `IChatClient`, and a `Func<ModelReference, IChatClient>` that creates
+the client of any other model. A host that registers neither gets both from
+Legate: each agent's `Model` then picks the provider and model.
 
 ## Sub-agents
 
@@ -304,9 +304,9 @@ overwrite mirrors `write_file`. There is no `/share` gist upload.
 `anthropic`, `openai`, `google`, and `ollamacloud` register only when
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, or `OLLAMA_API_KEY`
 is set (keys flow from the
-environment through `Legate:Llm:Providers:<id>:ApiKey` binding only, never
-printed or persisted; `Legate__Llm__Providers__<id>__ApiKey` already set
-wins). Anthropic rides the OpenAI-compatible preset under id `anthropic`;
+environment through `Legate:Llm:Providers:<Name>:ApiKey` binding only, never
+printed or persisted; `Legate__Llm__Providers__<Name>__ApiKey` already set
+wins, where `<Name>` is `Anthropic`, `OpenAI`, `Google` or `OllamaCloud`). Anthropic rides the OpenAI-compatible preset under id `anthropic`;
 Ollama Cloud rides the OpenAI-compatible preset under id `ollamacloud`
 (endpoint `https://ollama.com/v1`, default model `gpt-oss:120b`).
 With exactly one key set dot just works; with several, `--provider` picks,
@@ -353,9 +353,9 @@ Dot:
   DbPath: /path/to/dot.db           # default: the per-user dot.db; DOT_DB_PATH wins
   Ask: false                         # default permission policy; --ask forces true
   Providers:
-    anthropic:
+    Anthropic:
       ApiKey: sk-ant-...            # or ${ANTHROPIC_API_KEY}
-    ollamacloud:
+    OllamaCloud:
       ApiKey: ollama-...            # or ${OLLAMA_API_KEY}
   Mcp:
     Servers:
@@ -371,9 +371,9 @@ Dot:
 Legate:
   Llm:
     Providers:
-      openai:
+      OpenAI:
         ApiKey: sk-...              # same binding live registration reads
-      ollamacloud:
+      OllamaCloud:
         ApiKey: ollama-...          # endpoint https://ollama.com/v1, default gpt-oss:120b
 ```
 
@@ -396,7 +396,7 @@ dotnet run --project samples/Dot/Dot.fsproj -- --print-config
 
 Secrets posture: API keys may live inline in either YAML file or come
 from the environment (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
-`GOOGLE_API_KEY`, `OLLAMA_API_KEY`, or the `Legate__Llm__Providers__<id>__ApiKey` /
+`GOOGLE_API_KEY`, `OLLAMA_API_KEY`, or the `Legate__Llm__Providers__<Name>__ApiKey` /
 `Dot__*` bindings). Inline files are convenient and work offline; the
 environment keeps secrets out of the filesystem. Either way, set file
 permissions you trust and never paste the dump (even redacted) next to
@@ -416,7 +416,7 @@ committed.
 | `OPENAI_API_KEY` | Enables the `openai` provider. |
 | `GOOGLE_API_KEY` | Enables the `google` provider. |
 | `OLLAMA_API_KEY` | Enables the `ollamacloud` provider (`https://ollama.com/v1`, default `gpt-oss:120b`). |
-| `Legate__Llm__Providers__<id>__ApiKey` | Direct binding already-set wins over the plain key. |
+| `Legate__Llm__Providers__<Name>__ApiKey` | Direct binding already-set wins over the plain key. |
 | `XDG_CONFIG_HOME` | Unix config base when `DOT_DB_PATH` is unset. |
 | `Logging__LogLevel__Default` | Set `None` for pure `--mode json` pipes. |
 

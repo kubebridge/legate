@@ -175,7 +175,7 @@ public sealed class HostingTests
     {
         var chat = new ControlledChat();
         await using var app = BuildPageFixture.Build(
-            ["--environment=Development", "--Legate:Llm:Providers:openai:ApiKey=offline-fixture"],
+            ["--environment=Development", "--Legate:Llm:Providers:OpenAI:ApiKey=offline-fixture"],
             builder => { builder.WebHost.UseTestServer(); builder.Services.AddSingleton<IChatClient>(_ => chat); });
         await app.StartAsync();
         using var http = app.GetTestClient();

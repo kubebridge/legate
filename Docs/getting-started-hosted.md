@@ -22,7 +22,7 @@ Give the application a key through configuration. In development, user secrets k
 
 ```bash
 dotnet user-secrets init
-dotnet user-secrets set "Legate:Llm:Providers:openai:ApiKey" "<your key>"
+dotnet user-secrets set "Legate:Llm:Providers:OpenAI:ApiKey" "<your key>"
 ```
 
 ## Register Legate and add an endpoint
@@ -39,7 +39,7 @@ var builder = WebApplication.CreateBuilder(args);
 var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
 builder.Services.AddLegate(builder.Configuration, legate =>
 {
-    legate.Llm.AddOpenAI(builder.Configuration);
+    legate.Llm.AddOpenAI();
     legate.Agents.Add("assistant", agent =>
     {
         agent.Id = agentId;
@@ -87,7 +87,7 @@ let main args =
     builder.Services.AddLegate(
         builder.Configuration,
         fun legate ->
-            legate.Llm.AddOpenAI(builder.Configuration)
+            legate.Llm.AddOpenAI()
             legate.Agents.Add("assistant", assistant)
     )
 
@@ -122,9 +122,9 @@ curl -X POST http://localhost:5000/ask
 |---|---|---|
 | Session storage | Memory, lost on restart | Sessions must outlive the process. |
 | Workspace | A process workspace in `.legate/scratch` | You need a different root or a container. |
-| `IChatClient` | Built from the provider and `Legate:Llm:DefaultModel` | You want to wrap or choose the client. |
+| Model client | Created from your providers, for the model each agent names | You want to [wrap the client](model-providers.md#wrap-the-client). |
 
-With one provider, its own default model is used if you set none. With several, you must set `Legate:Llm:DefaultModel` or start-up fails.
+An agent that names no model uses `Legate:Llm:DefaultModel`, or the default model of the provider if there is only one. With several providers you must set it, or start-up fails.
 
 `UseLegate` binds a `SessionClient` to each request. It adds no endpoints and no authentication: anyone who can reach `/ask` can use your model account until you protect the route.
 
@@ -263,7 +263,7 @@ static void RegisterDistributed(WebApplicationBuilder builder, IWorkspaceRuntime
 {
     builder.Services.AddLegate(builder.Configuration, legate =>
     {
-        legate.Llm.AddOpenAI(builder.Configuration);
+        legate.Llm.AddOpenAI();
         legate.UsePostgres(builder.Configuration);
         legate.Workspace.UseRuntime(execution);
     });
@@ -277,7 +277,7 @@ let registerDistributed (builder: WebApplicationBuilder) (execution: IWorkspaceR
     builder.Services.AddLegate(
         builder.Configuration,
         fun legate ->
-            legate.Llm.AddOpenAI(builder.Configuration)
+            legate.Llm.AddOpenAI()
             legate.UsePostgres(builder.Configuration)
             legate.Workspace.UseRuntime(execution)
     )

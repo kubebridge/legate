@@ -13,7 +13,6 @@ open Legate.Storage.InMemory
 open Legate.Workspace.Process
 open LegateCli.Engine
 open Microsoft.Extensions.AI
-open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 
@@ -90,15 +89,6 @@ type private StubScriptedProvider(client: IChatClient) =
 
         member _.CreateChatClient(_model: ModelReference, _options: LlmProviderOptions | null) = client
 
-/// Fixed inline tool source: the scripted echo tool for scripted mode.
-type private StaticSource(tools: IReadOnlyList<AITool>) =
-    do ArgumentNullException.ThrowIfNull(tools)
-
-    interface IToolSource with
-        member _.GetTools(_, cancellationToken: CancellationToken) =
-            cancellationToken.ThrowIfCancellationRequested()
-            Task.FromResult(tools)
-
 // ──────────────────────────────────────────────────────────────────────────
 // Host building
 
@@ -128,61 +118,8 @@ let private scriptedEchoTool () : AITool =
     )
     :> AITool
 
-/// Resolves the chat client for real mode: the selected provider serving
-/// the selected model reference.
-let private selectClient (provider: IServiceProvider) (start: CliStart) : IChatClient =
-    let providers =
-        provider.GetServices<ILlmProvider>()
-        |> Seq.filter (fun candidate -> not (isNull (box candidate)))
-        |> List.ofSeq
-
-    let selected =
-        providers
-        |> List.tryFind (fun candidate ->
-            String.Equals(candidate.Id, start.Provider, StringComparison.OrdinalIgnoreCase))
-
-    match selected with
-    | None ->
-        let known =
-            providers |> List.map (fun candidate -> candidate.Id) |> String.concat ", "
-
-        raise (
-            InvalidOperationException(
-                $"No provider '{start.Provider}' is registered (known: {known}). Register it through Legate:Llm:Providers or pass --provider."
-            )
-        )
-    | Some live ->
-        let defaultModel: string =
-            match box live.DefaultModel with
-            | null ->
-                raise (
-                    InvalidOperationException(
-                        $"Provider '{live.Id}' has no default model: pass --model <provider/model>."
-                    )
-                )
-            | _ -> live.DefaultModel
-
-        let raw =
-            match start.Model with
-            | null -> null
-            | model when String.IsNullOrWhiteSpace model -> null
-            | model -> model.Trim()
-
-        let reference =
-            match raw with
-            | null when defaultModel.Contains("/") -> ModelReference.Parse(defaultModel)
-            | null -> ModelReference.Parse($"{live.Id}/{defaultModel}")
-            | model -> ModelReference.Parse(model)
-
-        live.CreateChatClient(reference, null)
-
 /// Builds the container per the start plan.
-let private buildServices
-    (services: IServiceCollection)
-    (configuration: IConfiguration)
-    (database: InMemoryDatabase)
-    (start: CliStart)
-    : unit =
+let private buildServices (services: IServiceCollection) (database: InMemoryDatabase) (start: CliStart) : unit =
     services.AddLegate(fun builder ->
         builder.Storage.UseSessionStore(InMemorySessionStore(database))
 
@@ -192,12 +129,13 @@ let private buildServices
         builder.Workspace.UseRuntime(ProcessWorkspaceRuntime(workspaceOptions, null, null))
 
         if start.Scripted then
-            builder.Tools.AddSource(StaticSource(ResizeArray<AITool>([| scriptedEchoTool () |])))
+            builder.Llm.AddProvider(StubScriptedProvider(scriptedClient ()))
+            builder.Tools.Add(scriptedEchoTool ())
         else
             match start.Provider.ToLowerInvariant() with
-            | "anthropic" -> builder.Llm.AddAnthropicCompatible(configuration)
-            | "openai" -> builder.Llm.AddOpenAI(configuration)
-            | "google" -> builder.Services.AddGoogle(configuration)
+            | "anthropic" -> builder.Llm.AddAnthropicCompatible()
+            | "openai" -> builder.Llm.AddOpenAI()
+            | "google" -> builder.Llm.AddGoogle()
             | unknown ->
                 raise (
                     InvalidOperationException(
@@ -218,18 +156,11 @@ let private buildServices
 
     services.AddSingleton<IPermissionPolicy>(AskAllPolicy()) |> ignore
 
-    if start.Scripted then
-        let client = scriptedClient ()
-
-        services.AddSingleton<ILlmProvider>(StubScriptedProvider(client) :> ILlmProvider)
-        |> ignore
-
-        services.AddSingleton<IChatClient>(client :> IChatClient) |> ignore
-    else
-        services.AddSingleton<IChatClient>(
-            Func<IServiceProvider, IChatClient>(fun provider -> selectClient provider start)
-        )
-        |> ignore
+    // Without --model, sessions run on the provider's own default model.
+    match start.Model with
+    | null -> ()
+    | _ when start.Scripted -> ()
+    | model -> services.AddSingleton(SessionClientOptions(DefaultModel = model)) |> ignore
 
 /// Stops the MCP lifecycle sources so subprocess servers exit with the CLI.
 let private stopToolSources (provider: IServiceProvider) : Task =
@@ -250,7 +181,7 @@ let main (argv: string[]) : int =
         task {
             let application = Host.CreateApplicationBuilder()
             let database = InMemoryDatabase()
-            buildServices application.Services application.Configuration database start
+            buildServices application.Services database start
 
             use host = application.Build()
 

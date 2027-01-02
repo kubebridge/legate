@@ -10,7 +10,7 @@ Find your symptom below. Each entry gives the likely cause and what to do about 
 
 **The session store and event store do not belong together.** Register both from the same package. For memory, give both the same `InMemoryDatabase`.
 
-**Something is missing from the registration.** The core package needs a session store, an event store, an `IChatClient`, an `ILlmProvider` and a workspace runtime. The [Quickstart](quickstart.md) registers all five.
+**Something is missing from the registration.** The core package needs a session store, an event store, an `ILlmProvider` and a workspace runtime. The [Quickstart](quickstart.md) registers all four.
 
 ## A prompt never gets an answer
 

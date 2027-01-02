@@ -82,6 +82,7 @@ let private hookDeps
         Config = config
         Depth = 0
         ResolveClient = None
+        AgentClient = fun _ current -> current
         Journal = journal
     }
 

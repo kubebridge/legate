@@ -46,7 +46,7 @@ export GOOGLE_API_KEY="<your key>"
 dotnet run --project samples/LegateCli -- --provider google
 ```
 
-Reading `OPENAI_API_KEY` is something these samples do. The packages themselves read `Legate:Llm:Providers:<id>:ApiKey`, as [Model providers](model-providers.md) describes.
+Reading `OPENAI_API_KEY` is something these samples do. The packages themselves read `Legate:Llm:Providers:<Name>:ApiKey`, as [Model providers](model-providers.md) describes.
 
 > [!WARNING]
 > Dot runs file and shell tools as you, in the current directory, and allows every call unless you start it with `--ask`. Run it in a folder whose contents you can afford to lose.

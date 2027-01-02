@@ -32,7 +32,7 @@ let ``production AddLegate without a binding fails with an explicit startup diag
         let! failure =
             Assert.ThrowsAsync<InvalidOperationException>(fun () -> validation.StartAsync(CancellationToken.None))
 
-        Assert.Contains("IChatClient", failure.Message)
+        Assert.Contains("ILlmProvider", failure.Message)
     }
 
 [<Fact>]

@@ -29,7 +29,8 @@ let discoverAsync
             if current.Provider = provider.Id then
                 names.Add(current.Model) |> ignore
 
-            for model in configuration.GetSection($"Dot:Providers:{provider.Id}:Models").GetChildren() do
+            for model in
+                configuration.GetSection($"Dot:Providers:{DotConfig.sectionName provider.Id}:Models").GetChildren() do
                 match model.Value with
                 | null -> ()
                 | value when not (String.IsNullOrWhiteSpace value) -> names.Add(value.Trim()) |> ignore
@@ -41,7 +42,7 @@ let discoverAsync
                 && provider.Id <> "anthropic"
             then
                 let endpoint =
-                    match configuration[$"Legate:Llm:Providers:{provider.Id}:Endpoint"] with
+                    match configuration[$"Legate:Llm:Providers:{DotConfig.sectionName provider.Id}:Endpoint"] with
                     | null when provider.Id = "ollamacloud" -> "https://ollama.com/v1"
                     | null -> "https://api.openai.com/v1"
                     | configured -> configured.TrimEnd('/')

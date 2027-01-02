@@ -8,6 +8,7 @@ open System.Threading.Tasks
 open FsUnit.Xunit
 open Legate
 open Legate.Cluster
+open Legate.Llm.OpenAI
 open Legate.Storage.InMemory
 open Legate.Testing
 open Microsoft.Extensions.AI
@@ -320,7 +321,6 @@ let ``Empty host fails startup with the complete execution diagnostic`` () =
             "ISessionStore"
             "ISessionSettlementStore"
             "ISessionEventStore"
-            "IChatClient"
             "IWorkspaceRuntime"
         ] do
         ex.Message.Contains(dependency) |> should equal true
@@ -338,6 +338,91 @@ let ``Partial host fails startup naming only what is missing`` () =
     ex.Message.Contains("ILlmProvider") |> should equal false
     ex.Message.Contains("ISessionStore") |> should equal true
     ex.Message.Contains("IWorkspaceRuntime") |> should equal true
+
+/// Registers everything a host needs except the LLM provider.
+let private registerAllButProvider (builder: LegateBuilder) : unit =
+    let database = InMemoryDatabase()
+    builder.Storage.UseSessionStore(InMemorySessionStore(database))
+
+    builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore(database))
+    |> ignore
+
+    builder.Workspace.UseRuntime(StubWorkspaceRuntime())
+
+/// Starts a host that registers no chat client and returns the failure.
+let private startupFailure (configure: LegateBuilder -> unit) : string =
+    let services = ServiceCollection()
+
+    addLegateFSharp services (fun builder ->
+        registerAllButProvider builder
+        configure builder)
+
+    use provider = services.BuildServiceProvider()
+
+    Assert.Throws<InvalidOperationException>(fun () -> startHosted provider).Message
+
+[<Fact>]
+let ``Startup shows why a provider's settings are invalid`` () =
+    startupFailure (fun builder ->
+        builder.Llm.AddProvider("Acme", fun _ -> raise (InvalidOperationException "Acme needs a region.")))
+    |> should equal "Acme needs a region."
+
+[<Fact>]
+let ``Startup names the key a provider is missing`` () =
+    startupFailure (fun builder -> builder.Llm.AddOpenAI())
+    |> should equal "No API key is configured for provider 'openai': set Legate:Llm:Providers:OpenAI:ApiKey."
+
+[<Fact>]
+let ``Startup hides what an unknown provider error says`` () =
+    let message =
+        startupFailure (fun builder ->
+            builder.Llm.AddProvider(
+                { new ILlmProvider with
+                    member _.Id = "acme"
+                    member _.DefaultModel = "large"
+                    member _.Capabilities = Unchecked.defaultof<LlmCapabilities>
+                    member _.CreateChatClient(_, _) = failwith "secret-value"
+                }
+            ))
+
+    message.Contains("secret-value") |> should equal false
+    message.Contains("'acme'") |> should equal true
+
+[<Fact>]
+let ``Startup asks for a default model when several providers are registered`` () =
+    let message =
+        startupFailure (fun builder ->
+            builder.Llm.AddOpenAI(fun options -> options.ApiKey <- "canned-key")
+            builder.Llm.AddOllamaCloud(fun options -> options.ApiKey <- "canned-key"))
+
+    message.Contains("Legate:Llm:DefaultModel") |> should equal true
+
+[<Fact>]
+let ``The default model comes from the application configuration without UseConfiguration`` () =
+    let services = ServiceCollection()
+
+    let configuration =
+        ConfigurationBuilder()
+            .AddInMemoryCollection(
+                [|
+                    KeyValuePair("Legate:Llm:DefaultModel", "ollamacloud/large")
+                |]
+            )
+            .Build()
+
+    services.AddSingleton<IConfiguration>(configuration) |> ignore
+
+    addLegateFSharp services (fun builder ->
+        registerAllButProvider builder
+        builder.Llm.AddOpenAI(fun options -> options.ApiKey <- "canned-key")
+        builder.Llm.AddOllamaCloud(fun options -> options.ApiKey <- "canned-key"))
+
+    use provider = services.BuildServiceProvider()
+
+    startHosted provider
+
+    provider.GetRequiredService<IOptions<LegateOptions>>().Value.Llm.DefaultModel
+    |> should equal "ollamacloud/large"
 
 [<Fact>]
 let ``Complete host passes startup`` () =
@@ -393,6 +478,52 @@ let ``UseConfiguration rejects unknown values at registration`` () =
 
     let ex = Assert.Throws<InvalidOperationException>(register)
     ex.Message.Contains("DefaultDelivery") |> should equal true
+
+// ──────────────────────────────────────────────────────────────────────────
+// Single tools
+
+let private namedTool (name: string) : AITool =
+    AIFunctionFactory.Create(Func<string>(fun () -> name), name)
+
+[<Fact>]
+let ``Tools Add serves one tool to every session`` () : Task =
+    task {
+        let services = ServiceCollection()
+
+        addLegateFSharp services (fun builder ->
+            builder.Tools.Add(namedTool "first")
+            builder.Tools.Add(namedTool "second"))
+
+        use provider = services.BuildServiceProvider()
+
+        let context: ToolSourceContext =
+            {
+                Tenant = TenantId.Create "acme"
+                AgentId = AgentId.New()
+                SessionId = SessionId.New()
+            }
+
+        let names = ResizeArray<string>()
+
+        for source in provider.GetServices<IToolSource>() do
+            let! tools = source.GetTools(context, CancellationToken.None)
+            names.AddRange(tools |> Seq.map _.Name)
+
+        List.ofSeq names |> should equal [ "first"; "second" ]
+    }
+
+[<Fact>]
+let ``Tools Add rejects a name that is taken or malformed`` () =
+    let builder = LegateBuilder(ServiceCollection())
+    builder.Tools.Add(namedTool "find_order")
+
+    let taken =
+        Assert.Throws<ArgumentException>(fun () -> builder.Tools.Add(namedTool "find_order"))
+
+    taken.Message.Contains("find_order") |> should equal true
+
+    Assert.Throws<ArgumentException>(fun () -> builder.Tools.Add(namedTool "find order"))
+    |> ignore
 
 // ──────────────────────────────────────────────────────────────────────────
 // Call styles

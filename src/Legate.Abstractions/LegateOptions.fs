@@ -588,8 +588,8 @@ type LlmOptions() =
     /// The coordinator's rate, concurrency, and retry knobs. Never null.
     member val Coordination: LlmCoordinationOptions = LlmCoordinationOptions() with get, set
 
-    /// The per-provider settings keyed by provider id, for example
-    /// <c>anthropic</c>. Empty means no configured providers.
+    /// The per-provider settings keyed by section name, for example
+    /// <c>Anthropic</c>. Empty means no configured providers.
     member val Providers: Dictionary<string, LlmProviderOptions> =
         Dictionary<string, LlmProviderOptions>() with get, set
 

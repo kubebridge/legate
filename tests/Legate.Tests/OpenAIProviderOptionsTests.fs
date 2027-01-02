@@ -61,6 +61,7 @@ let ``OpenAI preset carries the OpenAI endpoint and model`` () =
     let preset = Presets.OpenAI
 
     preset.Id |> should equal "openai"
+    preset.Section |> should equal "OpenAI"
     preset.Endpoint |> should equal "https://api.openai.com/v1"
     preset.DefaultModel |> should equal "gpt-4o-mini"
     preset.Reasoning |> should equal true
@@ -70,6 +71,7 @@ let ``Anthropic preset carries the compatible endpoint and model`` () =
     let preset = Presets.Anthropic
 
     preset.Id |> should equal "anthropic"
+    preset.Section |> should equal "Anthropic"
     preset.Endpoint |> should equal "https://api.anthropic.com/v1/"
     preset.DefaultModel |> should equal "claude-sonnet"
     preset.Reasoning |> should equal true
@@ -79,6 +81,7 @@ let ``OllamaCloud preset carries the cloud endpoint and model`` () =
     let preset = Presets.OllamaCloud
 
     preset.Id |> should equal "ollamacloud"
+    preset.Section |> should equal "OllamaCloud"
     preset.Endpoint |> should equal "https://ollama.com/v1"
     preset.DefaultModel |> should equal "gpt-oss:120b"
     preset.Reasoning |> should equal false
@@ -88,6 +91,7 @@ let ``Compatible preset takes the caller name and base URL`` () =
     let preset = Presets.compatible "Acme" "http://127.0.0.1:11434/v1"
 
     preset.Id |> should equal "acme"
+    preset.Section |> should equal "Acme"
     preset.Endpoint |> should equal "http://127.0.0.1:11434/v1"
 
 [<Theory>]

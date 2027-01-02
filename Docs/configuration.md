@@ -40,6 +40,8 @@ services.Configure<LegateOptions>(fun (options: LegateOptions) ->
 |> ignore
 ```
 
+If you do not pass the section in, the core package reads only `Legate:Llm:DefaultModel` and the settings of the providers you add, straight from your application's configuration.
+
 An invalid value stops the application at start-up and names the setting. A setting that is **misspelled** is ignored without a message.
 
 ### Durations
@@ -132,14 +134,14 @@ These bound the memory used for waiting callers. There is rarely a reason to cha
 
 | Key | Default | Allowed | Meaning |
 |---|---|---|---|
-| `DefaultModel` | none | `provider/model` | The model to use. Read by `Legate.AspNetCore` only. |
+| `DefaultModel` | none | `provider/model` | The model for agents that do not [name one](agents.md#choose-a-model-per-agent). Required with several providers. |
 | `CompactionKeepMessages` | `10` | 0 or more | Recent messages kept when a [long conversation](limits-and-tuning.md#long-conversations) is summarised. |
 
 `Legate:Pruning:ReservedBufferTokens` (default `10000`, 0 or more) is the room left free in the context window before that happens.
 
 ### Providers
 
-`Legate:Llm:Providers:<id>`. TimeSpan only. The ID is `openai`, `anthropic`, `google`, or the one you gave to `AddOpenAICompatible`.
+`Legate:Llm:Providers:<Name>`. TimeSpan only. The name is `OpenAI`, `Anthropic`, `Google`, or the one you gave to `AddOpenAICompatible`.
 
 | Key | Default | Provider | Meaning |
 |---|---|---|---|

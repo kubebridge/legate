@@ -14,7 +14,8 @@ builder.Services.AddHealthChecks();
 builder.Services.AddLegate(builder.Configuration, legate =>
 {
     legate.Llm.AddProvider(new SampleProvider(builder.Configuration));
-    legate.Tools.AddSource(new SampleTools());
+    legate.Tools.Add(AIFunctionFactory.Create(
+        () => "approval demo allowed", "approval_demo", "Sample permission demonstration."));
     legate.Permissions.UsePolicy(new SamplePermissions());
     legate.Agents.Add("assistant", agent =>
     {
@@ -96,14 +97,6 @@ internal sealed record PermissionReply(string RequestId);
 internal sealed record AbortRequest(string ExpectedTurnId, string Reason);
 
 internal static class SampleSignals { internal static int Waiters; }
-internal sealed class SampleTools : IToolSource
-{
-    public Task<IReadOnlyList<AITool>> GetTools(ToolSourceContext context, System.Threading.CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult<IReadOnlyList<AITool>>([AIFunctionFactory.Create(() => "approval demo allowed", "approval_demo", "Sample permission demonstration.")]);
-    }
-}
 internal sealed class SamplePermissions : IPermissionPolicy
 {
     public PermissionVerdict Evaluate(PermissionRequest request) =>

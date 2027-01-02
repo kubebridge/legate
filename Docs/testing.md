@@ -85,7 +85,6 @@ In-memory storage keeps tests independent of each other. Add `Legate.Storage.InM
 using Legate;
 using Legate.Storage.InMemory;
 using Legate.Workspace.Process;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -99,7 +98,6 @@ public static class TestHost
         var database = new InMemoryDatabase();
         builder.Services.AddSingleton<ISessionStore>(new InMemorySessionStore(database));
         builder.Services.AddSingleton<ISessionEventStore>(new InMemorySessionEventStore(database));
-        builder.Services.AddSingleton<IChatClient>(model);
         builder.Services.AddLegate(legate =>
         {
             legate.Llm.AddProvider(model);
@@ -123,7 +121,6 @@ open System.IO
 open Legate
 open Legate.Storage.InMemory
 open Legate.Workspace.Process
-open Microsoft.Extensions.AI
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open ScriptedModel
@@ -136,7 +133,6 @@ let start (model: ScriptedModel) (configure: LegateBuilder -> unit) =
         let database = InMemoryDatabase()
         builder.Services.AddSingleton<ISessionStore>(InMemorySessionStore database) |> ignore
         builder.Services.AddSingleton<ISessionEventStore>(InMemorySessionEventStore database) |> ignore
-        builder.Services.AddSingleton<IChatClient>(model) |> ignore
 
         builder.Services.AddLegate(fun legate ->
             legate.Llm.AddProvider model
@@ -154,7 +150,7 @@ let start (model: ScriptedModel) (configure: LegateBuilder -> unit) =
 
 ## Test a tool
 
-This test uses xUnit and the `OrderTools` source from [Give an agent tools](tools.md#turn-a-method-into-a-tool):
+This test uses xUnit and the order tool from [Give an agent tools](tools.md#turn-a-method-into-a-tool):
 
 ```csharp title="OrderToolTests.cs" tab="C#"
 using Legate;
@@ -170,7 +166,8 @@ public class OrderToolTests
         var model = new ScriptedModel(
             ScriptedModel.Call("find_order", new { orderId = "A-100" }),
             ScriptedModel.Say("It shipped on Monday."));
-        using var host = await TestHost.StartAsync(model, legate => legate.Tools.AddSource(new OrderTools()));
+        using var host = await TestHost.StartAsync(model, legate =>
+            legate.Tools.Add(AIFunctionFactory.Create(OrderTools.FindOrder, "find_order")));
         var client = host.Services.GetRequiredService<SessionClient>();
 
         var session = await client.OpenSessionAsync(TestHost.Agent);
@@ -186,6 +183,7 @@ public class OrderToolTests
 ```fsharp title="OrderToolTests.fs" tab="F#"
 module OrderToolTests
 
+open System
 open Legate
 open Microsoft.Extensions.AI
 open Microsoft.Extensions.DependencyInjection
@@ -204,7 +202,8 @@ let ``The model receives the order`` () =
                 ]
             )
 
-        use! host = TestHost.start model (fun legate -> legate.Tools.AddSource(OrderTools()))
+        let findOrder = AIFunctionFactory.Create(Func<_, _, _> findOrder, "find_order")
+        use! host = TestHost.start model (fun legate -> legate.Tools.Add findOrder)
         let client = host.Services.GetRequiredService<SessionClient>()
 
         let! session = client.OpenSessionAsync(TestHost.agentId)
@@ -245,8 +244,8 @@ public class ApprovalTests
             ScriptedModel.Say("I did not refund the order."));
         using var host = await TestHost.StartAsync(model, legate =>
         {
-            legate.Tools.AddSource(new OneTool(AIFunctionFactory.Create(
-                (string orderId) => { refunds++; return $"Refunded {orderId}."; }, "refund_order", "Refunds an order.")));
+            legate.Tools.Add(AIFunctionFactory.Create(
+                (string orderId) => { refunds++; return $"Refunded {orderId}."; }, "refund_order", "Refunds an order."));
             legate.Permissions.UsePolicy(new AlwaysAsk());
         });
         var client = host.Services.GetRequiredService<SessionClient>();
@@ -265,12 +264,6 @@ public class ApprovalTests
     {
         public PermissionVerdict Evaluate(PermissionRequest request) => PermissionVerdict.Ask;
     }
-
-    private sealed class OneTool(AITool tool) : IToolSource
-    {
-        public Task<IReadOnlyList<AITool>> GetTools(ToolSourceContext context, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<AITool>>([tool]);
-    }
 }
 ```
 
@@ -278,8 +271,6 @@ public class ApprovalTests
 module ApprovalTests
 
 open System
-open System.Collections.Generic
-open System.Threading.Tasks
 open Legate
 open Microsoft.Extensions.AI
 open Microsoft.Extensions.DependencyInjection
@@ -290,9 +281,6 @@ type AlwaysAsk() =
     interface IPermissionPolicy with
         member _.Evaluate(_) = PermissionVerdict.Ask
 
-type OneTool(tool: AITool) =
-    interface IToolSource with
-        member _.GetTools(_, _) = Task.FromResult<IReadOnlyList<AITool>>([ tool ])
 
 [<Fact>]
 let ``A refund does not run when refused`` () =
@@ -318,7 +306,7 @@ let ``A refund does not run when refused`` () =
 
         use! host =
             TestHost.start model (fun legate ->
-                legate.Tools.AddSource(OneTool refundOrder)
+                legate.Tools.Add refundOrder
                 legate.Permissions.UsePolicy(AlwaysAsk()))
 
         let client = host.Services.GetRequiredService<SessionClient>()

@@ -114,19 +114,22 @@ module internal ExecutionGraphValidation =
     let resolve (provider: IServiceProvider) (contract: Type) =
         try
             provider.GetService(contract)
-        with _ ->
+        with
+        | :? ExecutionSetupException as error -> invalidOp error.Message
+        | _ ->
             invalidOp (
                 $"Legate execution binding could not resolve {contract.Name}; check its registration and settings. Cluster hosts require explicit execution providers."
             )
 
     let providers (provider: IServiceProvider) =
         try
-            match resolve provider typeof<IEnumerable<ILlmProvider>> with
+            match provider.GetService(typeof<IEnumerable<ILlmProvider>>) with
             | null -> Array.empty
             | :? IEnumerable<ILlmProvider> as values -> values |> Seq.toArray
             | _ -> invalidOp "ILlmProvider registrations are incompatible."
-        with _ ->
-            invalidOp "Legate execution binding could not resolve ILlmProvider registrations."
+        with
+        | :? ExecutionSetupException as error -> invalidOp error.Message
+        | _ -> invalidOp "Legate execution binding could not resolve ILlmProvider registrations."
 
     let require (provider: IServiceProvider) (binding: string) =
         let missing = ResizeArray<string>()
@@ -168,9 +171,6 @@ module internal ExecutionGraphValidation =
         if isNull (box journal) then
             missing.Add("ISessionEventStore")
 
-        if isNull (resolve provider typeof<Microsoft.Extensions.AI.IChatClient>) then
-            missing.Add("IChatClient")
-
         if isNull (resolve provider typeof<IWorkspaceRuntime>) then
             missing.Add("IWorkspaceRuntime")
 
@@ -182,6 +182,11 @@ module internal ExecutionGraphValidation =
                 $"Legate {binding} is missing required registrations: "
                 + String.Join(", ", missing)
             )
+
+        // Last, because the default client is made from a provider: a problem
+        // with it must not hide the list above.
+        if isNull (resolve provider typeof<Microsoft.Extensions.AI.IChatClient>) then
+            invalidOp $"The IChatClient registered for Legate {binding} is null."
 
 /// Fails host startup with one message listing every missing required
 /// registration: no <see cref="T:Legate.ILlmProvider" />, no

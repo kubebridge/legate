@@ -12,11 +12,13 @@ Legate comes with a few tools. Some appear by themselves when you use a feature,
 
 `finish` and `fail` end the turn at once. The values of `output_files` are accepted but not passed on.
 
+A sub-agent runs on its own model. The `model` argument of `task` only works if you register a function that [creates the client of any model](model-providers.md#wrap-the-client), so that the model cannot choose one you did not plan for.
+
 These three, and `ask_user` below, are never sent to your permission policy. The tools that a sub-agent calls are.
 
 ## Tools you add
 
-Return them from an `IToolSource`, as shown in [Give an agent tools](tools.md):
+Return them from an `IToolSource`, as shown in [Give an agent tools](tools.md#use-your-own-services):
 
 | Tool | Create with | Purpose |
 |---|---|---|

@@ -15,7 +15,6 @@ using Legate;
 using Legate.Llm.OpenAI;
 using Legate.Storage;
 using Legate.Workspace.Process;
-using Microsoft.Extensions.AI;
 
 public static class TenantServices
 {
@@ -30,12 +29,10 @@ public static class TenantServices
         {
             legate.UseConfiguration(configuration.GetSection("Legate"));
             legate.UsePostgres(configuration);
-            legate.Llm.AddOpenAI(configuration);
+            legate.Llm.AddOpenAI();
             legate.Workspace.UseRuntime(new ProcessWorkspaceRuntime(
                 new ProcessWorkspaceRuntimeOptions { Root = Path.GetFullPath("workspaces") }, environment, null));
         });
-        services.AddSingleton<IChatClient>(provider => provider.GetRequiredService<ILlmProvider>()
-            .CreateChatClient(ModelReference.Parse("openai/gpt-4o-mini"), null));
         return services.BuildServiceProvider();
     }
 }
@@ -50,7 +47,6 @@ open Legate
 open Legate.Llm.OpenAI
 open Legate.Storage
 open Legate.Workspace.Process
-open Microsoft.Extensions.AI
 open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
@@ -66,15 +62,10 @@ let create (tenant: TenantId) (configuration: IConfiguration) (environment: IHos
     services.AddLegate(fun legate ->
         legate.UseConfiguration(configuration.GetSection "Legate")
         legate.UsePostgres(configuration)
-        legate.Llm.AddOpenAI(configuration)
+        legate.Llm.AddOpenAI()
         let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
         legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, environment, null)))
 
-    services.AddSingleton<IChatClient>(fun (provider: IServiceProvider) ->
-        provider
-            .GetRequiredService<ILlmProvider>()
-            .CreateChatClient(ModelReference.Parse "openai/gpt-4o-mini", null))
-    |> ignore
 
     services.BuildServiceProvider()
 ```

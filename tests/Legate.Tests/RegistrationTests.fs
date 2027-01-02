@@ -73,3 +73,34 @@ let ``AddGoogle with a missing section registers defaults`` () =
 
     provider.Id |> should equal "google"
     provider.DefaultModel |> should equal GoogleLlmOptions.DefaultModel
+
+[<Fact>]
+let ``AddGoogle registers on the builder like the other providers`` () =
+    let configuration =
+        buildConfiguration
+            [
+                "Legate:Llm:Providers:Google:Model", "gemini-pro"
+            ]
+
+    let services = ServiceCollection()
+    services.AddSingleton<IConfiguration>(configuration) |> ignore
+    let builder = LegateBuilder(services)
+
+    builder.Llm.AddGoogle()
+    builder.Llm.AddGoogle(fun options -> options.Model <- "from-callback")
+    builder.Llm.AddGoogle(configuration)
+    builder.Llm.AddGoogle(configuration, fun options -> options.Model <- "from-both")
+
+    use provider = services.BuildServiceProvider()
+
+    provider.GetServices<ILlmProvider>()
+    |> Seq.map (fun registered -> registered.DefaultModel)
+    |> List.ofSeq
+    |> should
+        equal
+        [
+            "gemini-pro"
+            "from-callback"
+            "gemini-pro"
+            "from-both"
+        ]

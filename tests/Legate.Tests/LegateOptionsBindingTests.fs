@@ -36,7 +36,7 @@ let ``Binds nested sections rules list and providers dictionary`` () =
                 "Legate:Permissions:Rules:0:ToolPattern", "exec"
                 "Legate:Permissions:Rules:0:Decision", "Ask"
                 "Legate:Llm:DefaultModel", "anthropic/claude-sonnet"
-                "Legate:Llm:Providers:anthropic:ApiKey", "test-key"
+                "Legate:Llm:Providers:Anthropic:ApiKey", "test-key"
                 "Legate:Cluster:Mode", "StaticSeeds"
                 "Legate:Cluster:SeedNodes:0", "127.0.0.1:5115"
                 "Legate:Workspace:Mode", "HostDirectory"
