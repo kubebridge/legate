@@ -6,13 +6,13 @@ An agent is a named set of instructions and settings that sessions work with. Th
 
 ```csharp tab="C#"
 legate.Agents.Add("support", agent =>
-    agent.SystemPrompt = "You answer questions from customers of an online shop.");
+    agent.SystemPrompt = "You help customers of an online shop.");
 ```
 
 ```fsharp tab="F#"
 legate.Agents.Add(
     "support",
-    fun agent -> agent.SystemPrompt <- "You answer questions from customers of an online shop."
+    fun agent -> agent.SystemPrompt <- "You help customers of an online shop."
 )
 ```
 
@@ -40,7 +40,7 @@ To keep them, set `Id` to the old value, which you find in `Session.AgentId`:
 legate.Agents.Add("helpdesk", agent =>
 {
     agent.Id = AgentId.Parse("7SYM948F7PEJ8WFFFPSNZPAQ87");
-    agent.SystemPrompt = "You answer questions from customers of an online shop.";
+    agent.SystemPrompt = "You help customers of an online shop.";
 });
 ```
 
@@ -49,7 +49,7 @@ legate.Agents.Add(
     "helpdesk",
     fun agent ->
         agent.Id <- AgentId.Parse "7SYM948F7PEJ8WFFFPSNZPAQ87"
-        agent.SystemPrompt <- "You answer questions from customers of an online shop."
+        agent.SystemPrompt <- "You help customers of an online shop."
 )
 ```
 ## Load an agent from a folder
