@@ -285,7 +285,7 @@ legate.Agents.Add(
 ## Next steps
 
 <!-- cards -->
-- [Give the agent instructions](agents.md#give-an-agent-instructions) Tell the model how to behave.
+- [Give the agent instructions](agents.md) Tell the model how to behave, in code or in a folder of files.
 - [Add your own tools](tools.md) Let the agent call your .NET code.
 - [Ask before a tool runs](approvals.md) Pause a turn until a person approves.
 - [Host Legate in ASP.NET Core](getting-started-hosted.md) Serve sessions from a web application.

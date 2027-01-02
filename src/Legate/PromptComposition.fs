@@ -192,10 +192,12 @@ module internal PromptComposition =
     /// one turn: a null list reads as no files, and each missing,
     /// unreadable, blank, or over-bound file is skipped, so the returned
     /// texts are exactly the surviving parts in SessionOptions order.
+    /// <param name="onSkipped">Receives the path of each file that is missing, unreadable or over the bound.</param>
     /// <param name="paths">The host file paths, or null when the session adds none.</param>
     /// <param name="cancellationToken">Token that abandons the reads.</param>
     /// <returns>The surviving file texts, in the listed order.</returns>
-    let readHostFilesAsync
+    let readHostFilesReportingAsync
+        (onSkipped: string -> unit)
         (paths: IReadOnlyList<string> | null)
         (cancellationToken: CancellationToken)
         : Task<IReadOnlyList<string>> =
@@ -209,12 +211,22 @@ module internal PromptComposition =
                     let! text = readHostFile path cancellationToken
 
                     match text with
-                    | null -> ()
+                    | null ->
+                        if not (String.IsNullOrWhiteSpace path) then
+                            onSkipped path
                     | value when String.IsNullOrWhiteSpace value -> ()
                     | value -> texts.Add value
 
             return texts :> IReadOnlyList<string>
         }
+
+    /// Reads the session's host instruction files without reporting the ones
+    /// that are skipped.
+    /// <param name="paths">The host file paths, or null when the session adds none.</param>
+    /// <param name="cancellationToken">Token that abandons the reads.</param>
+    /// <returns>The surviving file texts, in the listed order.</returns>
+    let readHostFilesAsync paths cancellationToken =
+        readHostFilesReportingAsync ignore paths cancellationToken
 
     /// Per-session cache of probed package instructions, keyed on
     /// tenant, agent, and the ordinal active-version string. One entry:

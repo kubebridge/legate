@@ -59,6 +59,7 @@ Each turn that starts ends with exactly one of the last three. If a turn is run 
 | `toolCallCompleted` | `ToolCallCompletedEvent` | `toolCallId`, `error`, `resultText` |
 | `permissionRequested` | `PermissionRequestedEvent` | `requestId`, `toolName` |
 | `permissionResolved` | `PermissionResolvedEvent` | `requestId`, `decision` |
+| `skillLoaded` | `SkillLoadedEvent` | `skillName`, `companions`: the skill's other files |
 
 `argumentsJson` is a string that contains JSON. `error` is null when the call succeeded.
 

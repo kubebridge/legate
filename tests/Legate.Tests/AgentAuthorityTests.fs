@@ -14,6 +14,7 @@ open Legate
 open Legate.Agents
 open Legate.Storage.InMemory
 open Microsoft.Extensions.AI
+open Microsoft.Extensions.Logging.Abstractions
 open Xunit
 
 // Agent refresh and execution authority (issue 128): the actor-side
@@ -639,15 +640,20 @@ let ``File agent refreshes the next turn through UpdatedAt`` () =
     Directory.CreateDirectory(dir) |> ignore
 
     try
-        let path = Path.Combine(dir, "checkout.md")
-        File.WriteAllText(path, "---\nname: checkout\nmodel: test/model\nenabled: true\n---\nFirst prompt.\n")
+        let path = Path.Combine(dir, "AGENTS.md")
+        File.WriteAllText(path, "---\nname: checkout\nmodel: test/model\n---\nFirst prompt.\n")
         File.SetLastWriteTimeUtc(path, DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc))
 
         let database = InMemoryDatabase()
         let backing = InMemoryStoreFactory.agentStore database
 
         let agents =
-            FileAgentStore(backing, [| dir |] :> IReadOnlyList<string>, [||] :> IReadOnlyList<Agent>) :> IAgentStore
+            FileAgentStore(
+                backing,
+                AgentBundleCatalog([ AgentBundleRegistration(dir, id) ], dir, NullLogger.Instance),
+                [||]
+            )
+            :> IAgentStore
 
         let listed =
             agents.ListAgents(TenantId.Default, CancellationToken.None).GetAwaiter().GetResult()
@@ -709,7 +715,7 @@ let ``File agent refreshes the next turn through UpdatedAt`` () =
 
             oneDone |> should equal true
 
-            File.WriteAllText(path, "---\nname: checkout\nmodel: test/model\nenabled: true\n---\nSecond prompt.\n")
+            File.WriteAllText(path, "---\nname: checkout\nmodel: test/model\n---\nSecond prompt.\n")
             File.SetLastWriteTimeUtc(path, DateTime(2024, 6, 7, 8, 9, 10, DateTimeKind.Utc))
 
             SessionActor.promptSuspendableAsync

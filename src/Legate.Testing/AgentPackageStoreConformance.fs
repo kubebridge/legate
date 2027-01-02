@@ -275,10 +275,10 @@ type AgentPackageStoreConformance(store: IAgentPackageStore, tenant: TenantId) =
                     AgentPackageStoreConformance.EntriesTexts(
                         [
                             "AGENTS.md", "Be helpful."
-                            ".agent/skills/deploy/SKILL.md", "name: deploy"
-                            ".agent/skills/deploy/refs/api.md", "api notes"
-                            ".agent/skills/other/SKILL.md", "name: other"
-                            ".agent/agents/helper/AGENT.md", "name: helper"
+                            ".agents/skills/deploy/SKILL.md", "name: deploy"
+                            ".agents/skills/deploy/refs/api.md", "api notes"
+                            ".agents/skills/other/SKILL.md", "name: other"
+                            ".agents/agents/helper/AGENT.md", "name: helper"
                         ]
                     ),
                     CancellationToken.None
@@ -288,28 +288,28 @@ type AgentPackageStoreConformance(store: IAgentPackageStore, tenant: TenantId) =
             // separator, ordinally ordered and scoped to the directory.
             for prefix in
                 [
-                    ".agent/skills/deploy"
-                    ".agent/skills/deploy/"
+                    ".agents/skills/deploy"
+                    ".agents/skills/deploy/"
                 ] do
                 let! listed = store.ListFiles(tenant, agentId, "1.0.0", prefix, CancellationToken.None)
 
                 Assert.Equal<string list>(
                     [
-                        ".agent/skills/deploy/SKILL.md"
-                        ".agent/skills/deploy/refs/api.md"
+                        ".agents/skills/deploy/SKILL.md"
+                        ".agents/skills/deploy/refs/api.md"
                     ],
                     listed |> Seq.toList
                 )
 
             // A wider prefix sees every skill file but not AGENTS.md: the
-            // top-level instructions file is not under the .agent prefix.
-            let! skills = store.ListFiles(tenant, agentId, "1.0.0", ".agent/skills", CancellationToken.None)
+            // top-level instructions file is not under the .agents prefix.
+            let! skills = store.ListFiles(tenant, agentId, "1.0.0", ".agents/skills", CancellationToken.None)
 
             Assert.Equal<string list>(
                 [
-                    ".agent/skills/deploy/SKILL.md"
-                    ".agent/skills/deploy/refs/api.md"
-                    ".agent/skills/other/SKILL.md"
+                    ".agents/skills/deploy/SKILL.md"
+                    ".agents/skills/deploy/refs/api.md"
+                    ".agents/skills/other/SKILL.md"
                 ],
                 skills |> Seq.toList
             )
@@ -332,11 +332,11 @@ type AgentPackageStoreConformance(store: IAgentPackageStore, tenant: TenantId) =
 
             // An unknown version and a foreign tenant scan empty: absent
             // data is an expected branch, never an exception.
-            let! unknown = store.ListFiles(tenant, agentId, "2.0.0", ".agent/skills", CancellationToken.None)
+            let! unknown = store.ListFiles(tenant, agentId, "2.0.0", ".agents/skills", CancellationToken.None)
 
             Assert.Equal(0, unknown.Count)
 
-            let! foreign = store.ListFiles(this.OtherTenant, agentId, "1.0.0", ".agent/skills", CancellationToken.None)
+            let! foreign = store.ListFiles(this.OtherTenant, agentId, "1.0.0", ".agents/skills", CancellationToken.None)
 
             Assert.Equal(0, foreign.Count)
 
@@ -344,7 +344,7 @@ type AgentPackageStoreConformance(store: IAgentPackageStore, tenant: TenantId) =
             // the null prefix, and the path rule.
             Assert.Throws<ArgumentException>(fun () ->
                 store
-                    .ListFiles(tenant, agentId, "no spaces", ".agent/skills", CancellationToken.None)
+                    .ListFiles(tenant, agentId, "no spaces", ".agents/skills", CancellationToken.None)
                     .GetAwaiter()
                     .GetResult()
                 |> ignore)
@@ -429,7 +429,7 @@ type AgentPackageStoreConformance(store: IAgentPackageStore, tenant: TenantId) =
 
             Assert.Throws<ArgumentException>(fun () ->
                 store
-                    .ListFiles(tenant, agentId, "no spaces", ".agent/skills", CancellationToken.None)
+                    .ListFiles(tenant, agentId, "no spaces", ".agents/skills", CancellationToken.None)
                     .GetAwaiter()
                     .GetResult()
                 |> ignore)

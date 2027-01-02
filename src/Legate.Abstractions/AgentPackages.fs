@@ -10,8 +10,8 @@ open System.Threading
 open System.Threading.Tasks
 
 // Agent package contracts. IAgentPackageStore is the durable store contract
-// for agent packages (the AGENTS.md instructions, .agent/skills, and
-// .agent/agents folders the runtime loads per ARCHITECTURE.md's load step)
+// for agent packages (the AGENTS.md instructions, .agents/skills, and
+// .agents/agents folders the runtime loads per ARCHITECTURE.md's load step)
 // versioned per agent, and IAgentPackageLeaseService coordinates concurrent
 // package writers through a renewing lease. Every method takes a TenantId;
 // the isolation is enforced in the stores, not only in the host. Path
@@ -88,7 +88,7 @@ type AgentPackagePaths() =
     /// path hosts and uploaders must present and what
     /// <see cref="T:Legate.AgentPackageEntry" />.Path and every store
     /// method key on.
-    /// <param name="path">The raw path to normalise, for example ".agent\skills\deploy\SKILL.md".</param>
+    /// <param name="path">The raw path to normalise, for example ".agents\skills\deploy\SKILL.md".</param>
     /// <returns>The canonical slash-separated relative path with duplicate, leading, and trailing separators collapsed.</returns>
     /// <exception cref="T:System.ArgumentNullException">The path is null.</exception>
     /// <exception cref="T:Legate.InvalidPackagePathException">The path carries a drive prefix, contains a '.', '..', or NUL-containing segment, or normalises to empty.</exception>
@@ -235,8 +235,8 @@ type AgentPackageEntry(path: string, content: Stream) =
     override _.ToString() = AgentPackagePaths.Normalise path
 
 /// Server-side metadata about an agent's package, derived from the stored
-/// package layout (<c>AGENTS.md</c>, <c>.agent/skills/*/SKILL.md</c>,
-/// <c>.agent/agents/*/AGENT.md</c>, per ARCHITECTURE.md's load step). A
+/// package layout (<c>AGENTS.md</c>, <c>.agents/skills/*/SKILL.md</c>,
+/// <c>.agents/agents/*/AGENT.md</c>, per ARCHITECTURE.md's load step). A
 /// reference type so the pinned absent-package semantics ("returns null when
 /// nothing was uploaded") can use nullability on the interface surface.
 [<Sealed>]
@@ -259,10 +259,10 @@ type AgentPackageInfo
     /// The AGENTS.md instructions text, or null when the package has none.
     member _.Instructions: string | null = instructions
 
-    /// The skill names under .agent/skills, sorted lexicographically.
+    /// The skill names under .agents/skills, sorted lexicographically.
     member _.Skills: IReadOnlyList<string> = skills
 
-    /// The sub-agent names under .agent/agents, sorted lexicographically.
+    /// The sub-agent names under .agents/agents, sorted lexicographically.
     member _.SubAgents: IReadOnlyList<string> = subAgents
 
     /// The host-supplied opaque source label of the package's last write,
@@ -332,8 +332,8 @@ type AgentPackageVersion(version: string, createdAt: DateTimeOffset) =
 /// The durable store contract for agent packages: the versioned contents
 /// the runtime loads per ARCHITECTURE.md's load step. Versions are keyed by
 /// tenant, agent, and validated version string; the layout
-/// (<c>AGENTS.md</c>, <c>.agent/skills/*/SKILL.md</c>,
-/// <c>.agent/agents/*/AGENT.md</c>) is normative and
+/// (<c>AGENTS.md</c>, <c>.agents/skills/*/SKILL.md</c>,
+/// <c>.agents/agents/*/AGENT.md</c>) is normative and
 /// <see cref="M:Legate.IAgentPackageStore.GetPackageInfo*" /> derives from
 /// it. Every method takes the tenant the data belongs to and must not see
 /// or touch another tenant's rows (isolation is enforced here, not only in
@@ -392,8 +392,8 @@ type IAgentPackageStore =
     /// companions with. The prefix is a package-relative directory path,
     /// normalised through <see cref="M:Legate.AgentPackagePaths.Normalise*" />
     /// (a trailing separator is collapsed, so a skill directory scans as
-    /// either <c>.agent/skills/deploy</c> or
-    /// <c>.agent/skills/deploy/</c>); a stored path matches when it equals
+    /// either <c>.agents/skills/deploy</c> or
+    /// <c>.agents/skills/deploy/</c>); a stored path matches when it equals
     /// the normalised prefix or starts with the prefix plus a separator.
     /// Empty when the version has no entries under the prefix, including
     /// when the version itself is absent: absent data is an expected branch

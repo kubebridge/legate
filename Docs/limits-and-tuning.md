@@ -32,7 +32,7 @@ Prompts you send to a running host start at once and are not affected. Neither i
 
 Set the first two for one session with `SessionOptions.MaxIterations` and `SessionOptions.Timeout`, or for all with `Legate:Turns:DefaultMaxIterations` and `Legate:Turns:DefaultTimeout`. The timeout includes the time spent waiting for the model.
 
-The length of tool output cannot be changed. Let tools return what the model needs, or offer a way to ask for more, such as a page number.
+The length of tool output cannot be changed. Let tools return what the model needs, or offer a way to ask for more, such as a page number. [Skills](agent-bundle-spec.md#skills) are not cut.
 
 `SessionClient.PromptAndWaitAsync` has a limit of its own. It waits as long as the session's timeout, or 5 minutes if there is none, and then throws `DeadlineExceededException`. The turn keeps running.
 

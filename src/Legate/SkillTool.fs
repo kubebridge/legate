@@ -28,8 +28,9 @@ open Microsoft.Extensions.AI
 // a live fan-out of the same journal, not a separate event. The loader
 // itself bypasses IPermissionPolicy (package metadata is already authorized
 // by the session bind, so there is nothing for a policy to decide; the
-// TurnLoop skill branch documents the bypass): companion files are read
-// afterward through the normal file tools with the policy applied.
+// TurnLoop skill branch documents the bypass). The tool also reads the
+// skill's companion files, because they live with the skill and not in the
+// session's workspace.
 // allowed-tools stays advisory text on the discovery block; enforcement
 // lives in TurnLoop. Rejected: an IToolSource-contributed loader
 // (host-owned, collision-prone; the loader must always exist like
@@ -54,6 +55,7 @@ module internal SkillIdentity =
         "Loads a packaged skill's content (skill). "
         + "Pass the skill to load in 'name' (required), as listed in <available_skills>. "
         + "Returns the skill's full SKILL.md plus its companion file list under '## Companions'. "
+        + "Pass one of those paths in 'file' to read that file instead. "
         + "Content over 262144 bytes is cut with [truncated]. "
         + "Unknown names return an Error listing the available skills. "
         + "Each load records a skillLoaded journal event the host can render."
@@ -63,9 +65,10 @@ module internal SkillIdentity =
 module internal SkillSchema =
 
     /// The JSON schema served on the tool's JsonSchema: name is a required
-    /// string, the skill to load as listed in available_skills.
+    /// string, the skill to load as listed in available_skills, and file is
+    /// an optional companion file of that skill.
     let json =
-        """{"type":"object","description":"Arguments for the skill tool.","properties":{"name":{"type":"string","description":"The skill to load, as listed in <available_skills>. Required."}},"required":["name"],"additionalProperties":false}"""
+        """{"type":"object","description":"Arguments for the skill tool.","properties":{"name":{"type":"string","description":"The skill to load, as listed in <available_skills>. Required."},"file":{"type":"string","description":"A companion file of the skill to read instead of SKILL.md, as listed under ## Companions or relative to the skill."}},"required":["name"],"additionalProperties":false}"""
 
     /// The single parsed schema document backing every tool instance; the
     /// JsonSchema elements borrow it, so it lives as long as the process.
@@ -116,6 +119,8 @@ module internal SkillLoader =
             Timestamp: DateTimeOffset
             /// The requested skill name, as listed by package info.
             SkillName: string
+            /// The companion file to read, or null to load the skill.
+            File: string | null
         }
 
     /// What one skill load produced: the stable result text the model
@@ -198,35 +203,29 @@ module internal SkillLoader =
 
         (Encoding.UTF8.GetString(memory.ToArray()), truncated)
 
-    /// Loads one skill from the active package version: resolves the
-    /// version, matches the requested name ordinally against the listed
-    /// skills, reads SKILL.md bounded with the marker, and lists the
-    /// companions live from the store (the same paths discovery stages).
-    /// Unknown names and unreadable files return Error text with no event;
-    /// store failures propagate to the TurnLoop Error mapping.
-    /// <param name="request">The store, scope, identities, and requested name the load runs with.</param>
-    /// <param name="cancellationToken">Token that abandons the load.</param>
-    /// <returns>The result text plus the event to journal, or the error with no event.</returns>
-    let loadAsync (request: SkillLoadRequest) (cancellationToken: CancellationToken) : Task<SkillLoadOutcome> =
+    /// A result that loads no skill, so nothing is journaled for it.
+    let private textOnly (text: string) : SkillLoadOutcome =
+        {
+            ResultText = text
+            LoadedEvent = None
+        }
+
+    /// Finds the active version that holds the requested skill.
+    /// <param name="request">The store, scope and requested name.</param>
+    /// <param name="cancellationToken">Token that abandons the read.</param>
+    /// <returns>The version, or the error for an unknown name.</returns>
+    let private findVersionAsync
+        (request: SkillLoadRequest)
+        (cancellationToken: CancellationToken)
+        : Task<Result<string, string>> =
         task {
             let! info = request.Store.GetPackageInfo(request.Tenant, request.AgentId, cancellationToken)
 
             match Option.ofObj info with
-            | None ->
-                return
-                    {
-                        ResultText = unknownSkillError request.SkillName []
-                        LoadedEvent = None
-                    }
+            | None -> return Error(unknownSkillError request.SkillName [])
             | Some package when isNull (box package.ActiveVersion) ->
-                return
-                    {
-                        ResultText = unknownSkillError request.SkillName []
-                        LoadedEvent = None
-                    }
+                return Error(unknownSkillError request.SkillName [])
             | Some package ->
-                let version = package.ActiveVersion
-
                 let available =
                     if isNull (box package.Skills) then
                         []
@@ -236,77 +235,137 @@ module internal SkillLoader =
                         |> Seq.sortWith (fun left right -> String.CompareOrdinal(left, right))
                         |> List.ofSeq
 
-                let known =
-                    available
-                    |> List.exists (fun name -> String.Equals(name, request.SkillName, StringComparison.Ordinal))
-
-                if not known then
-                    return
-                        {
-                            ResultText = unknownSkillError request.SkillName available
-                            LoadedEvent = None
-                        }
+                if available |> List.contains request.SkillName then
+                    return Ok package.ActiveVersion
                 else
-                    let! stream =
-                        request.Store.ReadFile(
-                            request.Tenant,
-                            request.AgentId,
-                            version,
-                            SkillDiscovery.skillFilePath request.SkillName,
-                            cancellationToken
-                        )
+                    return Error(unknownSkillError request.SkillName available)
+        }
 
-                    match Option.ofObj stream with
-                    | None ->
-                        return
-                            {
-                                ResultText = sprintf "Error: the skill '%s' has no readable SKILL.md." request.SkillName
-                                LoadedEvent = None
-                            }
-                    | Some source ->
-                        let text, truncated = readBoundedTruncating source
+    /// Lists the companion files of a skill, in ordinal order.
+    let private listCompanionsAsync
+        (request: SkillLoadRequest)
+        (version: string)
+        (cancellationToken: CancellationToken)
+        : Task<string list> =
+        task {
+            let! files =
+                request.Store.ListFiles(
+                    request.Tenant,
+                    request.AgentId,
+                    version,
+                    SkillDiscovery.skillPrefix request.SkillName,
+                    cancellationToken
+                )
 
-                        let content = if truncated then text + TurnLoop.TruncationMarker else text
+            let skillFile = SkillDiscovery.skillFilePath request.SkillName
 
-                        let! files =
-                            request.Store.ListFiles(
-                                request.Tenant,
-                                request.AgentId,
-                                version,
-                                SkillDiscovery.skillPrefix request.SkillName,
-                                cancellationToken
-                            )
+            return
+                if isNull (box files) then
+                    []
+                else
+                    files
+                    |> Seq.filter (fun path -> not (isNull (box path)) && path <> skillFile)
+                    |> Seq.sortWith (fun left right -> String.CompareOrdinal(left, right))
+                    |> List.ofSeq
+        }
 
-                        let skillFile = SkillDiscovery.skillFilePath request.SkillName
+    /// Reads one file of the package, cut to the discovery bound.
+    /// <returns>The text, or None when the file cannot be read.</returns>
+    let private readTextAsync
+        (request: SkillLoadRequest)
+        (version: string)
+        (path: string)
+        (cancellationToken: CancellationToken)
+        : Task<string option> =
+        task {
+            let! stream = request.Store.ReadFile(request.Tenant, request.AgentId, version, path, cancellationToken)
 
-                        let companions =
-                            if isNull (box files) then
-                                []
-                            else
-                                files
-                                |> Seq.filter (fun path ->
-                                    not (isNull (box path))
-                                    && not (String.Equals(path, skillFile, StringComparison.Ordinal)))
-                                |> Seq.sortWith (fun left right -> String.CompareOrdinal(left, right))
-                                |> List.ofSeq
+            return
+                Option.ofObj stream
+                |> Option.map (fun source ->
+                    let text, truncated = readBoundedTruncating source
+                    if truncated then text + TurnLoop.TruncationMarker else text)
+        }
 
-                        let noSequence = Unchecked.defaultof<Nullable<int64>>
+    /// Loads a skill's SKILL.md and lists its companion files.
+    let private loadSkillAsync
+        (request: SkillLoadRequest)
+        (version: string)
+        (cancellationToken: CancellationToken)
+        : Task<SkillLoadOutcome> =
+        task {
+            let! content =
+                readTextAsync request version (SkillDiscovery.skillFilePath request.SkillName) cancellationToken
 
-                        let loaded =
-                            SkillLoadedEvent(
-                                request.SessionId,
-                                request.TurnId,
-                                noSequence,
-                                request.Timestamp,
-                                request.SkillName,
-                                ResizeArray<string>(companions) :> IReadOnlyList<string>
-                            )
+            match content with
+            | None -> return textOnly $"Error: the skill '{request.SkillName}' has no readable SKILL.md."
+            | Some text ->
+                let! companions = listCompanionsAsync request version cancellationToken
 
-                        return
-                            {
-                                ResultText = formatResult request.SkillName content companions
-                                LoadedEvent = Some loaded
-                            }
+                let loaded =
+                    SkillLoadedEvent(
+                        request.SessionId,
+                        request.TurnId,
+                        Unchecked.defaultof<Nullable<int64>>,
+                        request.Timestamp,
+                        request.SkillName,
+                        ResizeArray<string>(companions) :> IReadOnlyList<string>
+                    )
+
+                return
+                    {
+                        ResultText = formatResult request.SkillName text companions
+                        LoadedEvent = Some loaded
+                    }
+        }
+
+    /// Reads one companion file of a skill. Only listed files can be read, so
+    /// a path never leaves the skill.
+    let private loadFileAsync
+        (request: SkillLoadRequest)
+        (version: string)
+        (file: string)
+        (cancellationToken: CancellationToken)
+        : Task<SkillLoadOutcome> =
+        task {
+            let! companions = listCompanionsAsync request version cancellationToken
+
+            let wanted = file.Trim().Replace('\\', '/')
+            let inSkill = SkillDiscovery.skillPrefix request.SkillName + wanted
+
+            match companions |> List.tryFind (fun path -> path = wanted || path = inSkill) with
+            | None ->
+                let listed =
+                    match companions with
+                    | [] -> "none"
+                    | paths -> String.Join(", ", paths)
+
+                return textOnly $"Error: the skill '{request.SkillName}' has no file '{file}'. Its files: {listed}."
+            | Some path ->
+                let! content = readTextAsync request version path cancellationToken
+
+                return
+                    match content with
+                    | None -> textOnly $"Error: the file '{path}' could not be read."
+                    | Some text when text.Contains '\000' -> textOnly $"Error: '{path}' is not a text file."
+                    | Some text -> textOnly text
+        }
+
+    /// Loads one skill, or one of its files, from the active package version.
+    /// Unknown names and unreadable files return Error text with no event;
+    /// store failures propagate to the TurnLoop Error mapping.
+    /// <param name="request">The store, scope, identities, and requested name the load runs with.</param>
+    /// <param name="cancellationToken">Token that abandons the load.</param>
+    /// <returns>The result text, and the event to journal when a skill was loaded.</returns>
+    let loadAsync (request: SkillLoadRequest) (cancellationToken: CancellationToken) : Task<SkillLoadOutcome> =
+        task {
+            let! found = findVersionAsync request cancellationToken
+
+            match found, Option.ofObj request.File with
+            | Error problem, _ -> return textOnly problem
+            | Ok version, Some file when not (String.IsNullOrWhiteSpace file) ->
+                return! loadFileAsync request version file cancellationToken
+            | Ok version, _ -> return! loadSkillAsync request version cancellationToken
         }
 
     /// Inserts the skill tool into the turn's tool map under its name,
@@ -407,6 +466,7 @@ type internal SkillFunction
                                 TurnId = turnId
                                 Timestamp = DateTimeOffset.UtcNow
                                 SkillName = name
+                                File = SkillSchema.asText (SkillSchema.argument args "file")
                             }
                             cancellationToken
 
@@ -432,9 +492,9 @@ type internal SkillFunction
 /// notifies the journal callback with one
 /// <see cref="T:Legate.SkillLoadedEvent" /> per successful load; the
 /// caller journals that event under the turn claim. The loader reads
-/// package metadata only and bypasses the permission gate (see
-/// <see cref="F:Legate.TurnLoop.SkillToolName" />); companion files are
-/// read afterward through the normal file tools with the policy applied.
+/// package files only and bypasses the permission gate (see
+/// <see cref="F:Legate.TurnLoop.SkillToolName" />). The same tool reads the
+/// skill's companion files.
 type SkillTool private () =
 
     /// The tool's name as the model calls it: the skill-content loader.

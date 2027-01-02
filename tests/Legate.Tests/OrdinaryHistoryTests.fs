@@ -377,49 +377,41 @@ let ``Three ordinary turns carry prior user and assistant content in order with 
                     third.Status |> should equal TurnStatus.Completed
                     let afterThird = chat.ReceivedMessages.Count
 
-                    let at index = chat.ReceivedMessages[index]
-
                     let slice fromCount toCount =
                         [
-                            for index in fromCount .. toCount - 1 -> at index
+                            for index in fromCount .. toCount - 1 -> chat.ReceivedMessages[index]
                         ]
 
-                    // Turn one sees only its own input: no system prompt
-                    // is invented when none is configured.
-                    let firstInput = slice 0 afterFirst
-                    firstInput.Length |> should equal 1
-                    firstInput[0].Role |> should equal ChatRole.User
-                    firstInput[0].Text |> should equal "first"
+                    // Every turn starts with the agent's instructions, once,
+                    // followed by the earlier turns in order and the new input.
+                    let rolesAndTexts (input: ChatMessage list) =
+                        input |> List.map (fun message -> message.Role, message.Text)
 
-                    // Turn two restores turn one's user and committed
-                    // assistant content ahead of its own input, in order,
-                    // with no system message invented.
-                    let secondInput = slice afterFirst afterSecond
-                    secondInput.Length |> should equal 3
-                    secondInput[0].Role |> should equal ChatRole.User
-                    secondInput[0].Text |> should equal "first"
-                    secondInput[1].Role |> should equal ChatRole.Assistant
-                    secondInput[1].Text |> should equal "reply-one"
-                    secondInput[2].Role |> should equal ChatRole.User
-                    secondInput[2].Text |> should equal "second"
+                    let firstTurn =
+                        [
+                            ChatRole.System, "Answer briefly."
+                            ChatRole.User, "first"
+                        ]
 
-                    secondInput
-                    |> List.filter (fun message -> message.Role = ChatRole.System)
-                    |> should haveLength 0
+                    let secondTurn =
+                        firstTurn
+                        @ [
+                            ChatRole.Assistant, "reply-one"
+                            ChatRole.User, "second"
+                        ]
 
-                    // Turn three extends the same ordered prefix: no
-                    // duplicate logical messages, no resumption note.
+                    let thirdTurn =
+                        secondTurn
+                        @ [
+                            ChatRole.Assistant, "reply-two"
+                            ChatRole.User, "third"
+                        ]
+
                     let thirdInput = slice afterSecond afterThird
-                    thirdInput.Length |> should equal 5
-                    thirdInput[0].Text |> should equal "first"
-                    thirdInput[1].Text |> should equal "reply-one"
-                    thirdInput[2].Text |> should equal "second"
-                    thirdInput[3].Text |> should equal "reply-two"
-                    thirdInput[4].Text |> should equal "third"
 
-                    thirdInput
-                    |> List.filter (fun message -> message.Role = ChatRole.System)
-                    |> should haveLength 0
+                    slice 0 afterFirst |> rolesAndTexts |> should equal firstTurn
+                    slice afterFirst afterSecond |> rolesAndTexts |> should equal secondTurn
+                    thirdInput |> rolesAndTexts |> should equal thirdTurn
 
                     // Ordinary turns never carry the crash resumption note.
                     for message in thirdInput do
@@ -466,11 +458,11 @@ let ``Composed system prompt leads exactly once across turns`` () : Task =
                                 for index in 0 .. afterFirst - 1 -> at index
                             ]
 
-                        // The composed host prompt leads the first turn,
-                        // exactly once, verbatim.
+                        // The agent's instructions and then the host file
+                        // lead the first turn, in one message.
                         firstInput.Length |> should equal 2
                         firstInput[0].Role |> should equal ChatRole.System
-                        firstInput[0].Text |> should equal "Follow the brief."
+                        firstInput[0].Text |> should equal "Answer briefly.\n\n---\n\nFollow the brief."
                         firstInput[1].Text |> should equal "first"
 
                         let secondInput =
@@ -483,7 +475,10 @@ let ``Composed system prompt leads exactly once across turns`` () : Task =
                         // recovery, and continuation never duplicate it.
                         secondInput.Length |> should equal 4
                         secondInput[0].Role |> should equal ChatRole.System
-                        secondInput[0].Text |> should equal "Follow the brief."
+
+                        secondInput[0].Text
+                        |> should equal "Answer briefly.\n\n---\n\nFollow the brief."
+
                         secondInput[1].Text |> should equal "first"
                         secondInput[2].Text |> should equal "reply-one"
                         secondInput[3].Text |> should equal "second"
@@ -534,14 +529,15 @@ let ``Ordinary tool pairing retains actual ids names arguments and paired result
                     let afterFirst = chat.ReceivedMessages.Count
 
                     // The tool turn spent two provider calls: the call,
-                    // then the continuation with the paired result.
-                    afterFirst |> should equal 4
+                    // then the continuation with the paired result. Each one
+                    // starts with the system message.
+                    afterFirst |> should equal 6
 
                     let at index = chat.ReceivedMessages[index]
 
                     let continuation =
                         [
-                            for index in 1 .. afterFirst - 1 -> at index
+                            for index in 3 .. afterFirst - 1 -> at index
                         ]
 
                     continuation.Length |> should equal 3
@@ -582,7 +578,7 @@ let ``Ordinary tool pairing retains actual ids names arguments and paired result
 
                     let replayed =
                         [
-                            for index in afterFirst .. chat.ReceivedMessages.Count - 1 -> at index
+                            for index in afterFirst + 1 .. chat.ReceivedMessages.Count - 1 -> at index
                         ]
 
                     replayed.Length |> should equal 5
@@ -699,7 +695,8 @@ let ``Non-text parts survive across turns by reference`` () : Task =
 
                     let replayed =
                         [
-                            for index in afterFirst .. chat.ReceivedMessages.Count - 1 -> chat.ReceivedMessages[index]
+                            for index in afterFirst + 1 .. chat.ReceivedMessages.Count - 1 ->
+                                chat.ReceivedMessages[index]
                         ]
 
                     // The prior user message keeps its text and its file
@@ -874,6 +871,13 @@ let ``Suspension resume keeps ordering pairing and non-duplication`` () : Task =
                     users.Length |> should equal 2
                     users[0].Text |> should equal "weather in Oslo"
                     users[1].Text |> should equal "and tomorrow?"
+
+                    // Each call starts with the instructions, also the one
+                    // that resumes the turn, and none has them twice.
+                    chat.ReceivedMessages
+                    |> Seq.filter (fun message -> message.Text = "Answer briefly.")
+                    |> Seq.length
+                    |> should equal chat.Calls
 
                     // Each accepted prompt evidenced exactly once, even
                     // across the suspend/resume boundary: no duplicates.

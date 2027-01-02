@@ -31,51 +31,6 @@ let private listedAgent (name: string) (description: string | null) : Agent =
         UpdatedAt = DateTimeOffset.UtcNow
     }
 
-/// Builds one parsed file definition for the diagnostics.
-let private fileDefinition
-    (name: string)
-    (description: string | null)
-    (tools: string list)
-    : AgentFileParser.AgentFileDefinition =
-    {
-        Name = name
-        Description = description
-        Model = AgentFileParser.defaultModel
-        Enabled = true
-        Tools = tools
-        SystemPrompt = "Prompt."
-    }
-
-// ──────────────────────────────────────────────────────────────────────────
-// Vocabulary
-
-[<Fact>]
-let ``Builtin vocabulary holds the twelve shipped tool names`` () =
-    SubAgents.builtinToolNames
-    |> should
-        equal
-        [
-            "read_file"
-            "write_file"
-            "list_files"
-            "read_binary_base64"
-            "write_binary_base64"
-            "edit_file"
-            "glob"
-            "grep"
-            "exec"
-            "ask_user"
-            "skill"
-            "get_download_url"
-        ]
-
-[<Fact>]
-let ``Known tools match ordinally and case-sensitively`` () =
-    SubAgents.isKnownTool "read_file" |> should equal true
-    SubAgents.isKnownTool "Read_File" |> should equal false
-    SubAgents.isKnownTool "turbo_laser" |> should equal false
-    SubAgents.isKnownTool Unchecked.defaultof<string> |> should equal false
-
 [<Fact>]
 let ``Explore tools are the read-only subset`` () =
     SubAgents.exploreToolNames
@@ -89,34 +44,20 @@ let ``Explore tools are the read-only subset`` () =
             "grep"
         ]
 
-    for name in SubAgents.exploreToolNames do
-        SubAgents.isKnownTool name |> should equal true
-
     SubAgents.exploreToolNames |> List.contains "write_file" |> should equal false
     SubAgents.exploreToolNames |> List.contains "exec" |> should equal false
     SubAgents.exploreToolNames |> List.contains "edit_file" |> should equal false
-
-[<Fact>]
-let ``Unknown tools filter in file order`` () =
-    SubAgents.unknownTools
-        [
-            "read_file"
-            "turbo_laser"
-            "glob"
-            "hyperdrive"
-        ]
-    |> should equal [ "turbo_laser"; "hyperdrive" ]
 
 // ──────────────────────────────────────────────────────────────────────────
 // ToolSelection mapping
 
 [<Fact>]
-let ``Empty allowlist maps to the null runtime default`` () =
-    isNull (box (SubAgents.toToolSelection [])) |> should equal true
+let ``No allowlist means every tool`` () =
+    Assert.Null(SubAgents.toToolSelection None)
 
 [<Fact>]
 let ``Present allowlist maps verbatim with empty tool sources`` () =
-    let selection = SubAgents.toToolSelection [ "read_file"; "glob" ]
+    let selection = SubAgents.toToolSelection (Some [ "read_file"; "glob" ])
 
     isNull (box selection) |> should equal false
 
@@ -153,74 +94,6 @@ let ``General ships the runtime default with its description and prompt`` () =
     general.Enabled |> should equal true
     general.Tenant |> should equal TenantId.Default
     isNull (box general.ToolSelection) |> should equal true
-
-// ──────────────────────────────────────────────────────────────────────────
-// Diagnostics
-
-[<Fact>]
-let ``Clean definitions diagnose nothing`` () =
-    let events =
-        SubAgents.diagnoseDefinition
-            (fileDefinition "helper" "Helps out" [ "read_file" ])
-            (SessionId.New())
-            (TurnId.New())
-            DateTimeOffset.UtcNow
-
-    events |> should be Empty
-
-[<Fact>]
-let ``Missing description diagnoses with the agent name`` () =
-    let sessionId = SessionId.New()
-    let turnId = TurnId.New()
-    let stamp = DateTimeOffset.UtcNow
-
-    let events =
-        SubAgents.diagnoseDefinition (fileDefinition "helper" null [ "read_file" ]) sessionId turnId stamp
-
-    events.Length |> should equal 1
-
-    let flagged = events[0] :?> AgentInvalidEvent
-    flagged.AgentName |> should equal "helper"
-    flagged.SessionId |> should equal sessionId
-    flagged.TurnId |> should equal turnId
-    flagged.Timestamp |> should equal stamp
-
-[<Fact>]
-let ``Blank description diagnoses like a missing one`` () =
-    let events =
-        SubAgents.diagnoseDefinition
-            (fileDefinition "helper" "   " [ "read_file" ])
-            (SessionId.New())
-            (TurnId.New())
-            DateTimeOffset.UtcNow
-
-    events.Length |> should equal 1
-
-[<Fact>]
-let ``Unknown tools diagnose naming the offenders`` () =
-    let events =
-        SubAgents.diagnoseDefinition
-            (fileDefinition "helper" "Helps out" [ "read_file"; "turbo_laser" ])
-            (SessionId.New())
-            (TurnId.New())
-            DateTimeOffset.UtcNow
-
-    events.Length |> should equal 1
-
-    let flagged = events[0] :?> AgentInvalidEvent
-    flagged.AgentName |> should equal "helper"
-    flagged.Reason.Contains("turbo_laser") |> should equal true
-
-[<Fact>]
-let ``Both problems diagnose twice`` () =
-    let events =
-        SubAgents.diagnoseDefinition
-            (fileDefinition "helper" null [ "turbo_laser" ])
-            (SessionId.New())
-            (TurnId.New())
-            DateTimeOffset.UtcNow
-
-    events.Length |> should equal 2
 
 // ──────────────────────────────────────────────────────────────────────────
 // Task description

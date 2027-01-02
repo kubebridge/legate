@@ -140,8 +140,8 @@ type FakePackageStore() =
                         | true, bytes -> Encoding.UTF8.GetString bytes
                         | false, _ -> Unchecked.defaultof<string>
 
-                    let skills = directoryNames t a version ".agent/skills/"
-                    let subAgents = directoryNames t a version ".agent/agents/"
+                    let skills = directoryNames t a version ".agents/skills/"
+                    let subAgents = directoryNames t a version ".agents/agents/"
 
                     let source =
                         match sources.TryGetValue(agentKey t a) with
@@ -443,8 +443,8 @@ type FakeLeaseService() =
 let ``Normalise folds backslashes and collapses separators`` () =
     AgentPackagePaths.Normalise "AGENTS.md" |> should equal "AGENTS.md"
 
-    AgentPackagePaths.Normalise @".agent\skills\deploy\SKILL.md"
-    |> should equal ".agent/skills/deploy/SKILL.md"
+    AgentPackagePaths.Normalise @".agents\skills\deploy\SKILL.md"
+    |> should equal ".agents/skills/deploy/SKILL.md"
 
     AgentPackagePaths.Normalise "//a///b//" |> should equal "a/b"
     AgentPackagePaths.Normalise @"\\a\\b\\" |> should equal "a/b"
@@ -508,8 +508,8 @@ let ``Normalise rejects null with ArgumentNullException`` () =
 
 [<Fact>]
 let ``Validate agrees with Normalise`` () =
-    AgentPackagePaths.Validate @".agent\agents\reviewer\AGENT.md"
-    |> should equal ".agent/agents/reviewer/AGENT.md"
+    AgentPackagePaths.Validate @".agents\agents\reviewer\AGENT.md"
+    |> should equal ".agents/agents/reviewer/AGENT.md"
 
 // ───────────────────────────────────────────────────────────────────────────
 // PackageVersions
@@ -625,8 +625,8 @@ let ``UploadPackage publishes the version and makes it active`` () =
         entriesOf
             [
                 ("AGENTS.md", "instructions")
-                (@".agent\skills\deploy\SKILL.md", "deploy skill")
-                (".agent/agents/reviewer/AGENT.md", "reviewer sub-agent")
+                (@".agents\skills\deploy\SKILL.md", "deploy skill")
+                (".agents/agents/reviewer/AGENT.md", "reviewer sub-agent")
             ]
 
     task {

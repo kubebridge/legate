@@ -32,7 +32,7 @@ let sampleSource = "dot-sample"
 let sampleSkillName = "review"
 
 /// The package-relative SKILL.md path of the sample skill.
-let sampleSkillPath = ".agent/skills/review/SKILL.md"
+let sampleSkillPath = ".agents/skills/review/SKILL.md"
 
 /// Seeds the session-shared nested runners into the durable agent catalog.
 /// Explore receives only read-only tools; general inherits the parent pool.

@@ -106,7 +106,8 @@ let private allowAll (_provider: string) (_model: string) : ModelPolicyDecision 
 /// chat client the facade opts into suspendable children with, the smoke
 /// agent on the session model, the small compaction catalog, and the
 /// caller-supplied options/policy/observer overrides.
-let private createServices
+let private createServicesWith
+    (systemPrompt: string)
     (database: InMemoryDatabase)
     (chat: IChatClient)
     (tools: AITool list)
@@ -136,7 +137,7 @@ let private createServices
                     agent.Id <- smokeAgentId
                     agent.Description <- "Production compaction agent."
                     agent.Model <- sessionModelRef
-                    agent.SystemPrompt <- "Answer briefly."
+                    agent.SystemPrompt <- systemPrompt
                     agent.ToolSelection <- ToolSelection()
             ))
     )
@@ -160,6 +161,10 @@ let private createServices
     | None -> ()
 
     services
+
+/// The same container for an agent without instructions.
+let private createServices database chat tools configure catalog policy observer =
+    createServicesWith "" database chat tools configure catalog policy observer
 
 /// The base Legate options every compaction test starts from: the session
 /// model default, two retained messages, and the 50-token buffer the
@@ -515,6 +520,72 @@ let ``Above threshold compacts before the next model call`` () : Task =
                     let compacted = compactedOf events
                     compacted.Length |> should equal 1
                     (compacted[0].BeforeEstimate > compacted[0].AfterEstimate) |> should equal true
+                })
+    }
+
+[<Fact>]
+let ``Compaction keeps the agent's instructions, once and in front`` () : Task =
+    task {
+        let chat =
+            new ScriptedChatClient(
+                ResizeArray<ScriptStep>(
+                    [|
+                        ScriptStep.Text "ans-1"
+                        ScriptStep.Text "the gist"
+                        ScriptStep.Text "ans-2"
+                        ScriptStep.Text "ans-3"
+                    |]
+                )
+            )
+
+        use provider =
+            (createServicesWith
+                "Answer briefly."
+                (InMemoryDatabase())
+                chat
+                []
+                (baseOptions ignore)
+                (FakeCatalog(smallEntry ()))
+                null
+                null)
+                .BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! created = openSmoke client
+                    let! _ = awaitWhat (promptWait client created.Id (big 'a' 1000)) "the first turn to settle"
+
+                    // One message was sent for the first turn besides the
+                    // instructions. The second turn sends four to the model
+                    // that summarises, plus the request for the summary.
+                    let! _ = awaitWhat (promptWait client created.Id (big 'b' 1000)) "the second turn to settle"
+                    let compactedInput = slice chat 2 |> List.skip 5
+
+                    compactedInput
+                    |> List.map (fun message -> message.Role)
+                    |> should
+                        equal
+                        [
+                            ChatRole.System
+                            ChatRole.User
+                            ChatRole.Assistant
+                            ChatRole.User
+                        ]
+
+                    compactedInput[0].Text |> should equal "Answer briefly."
+                    compactedInput[1].Text |> should startWith Compaction.SummaryMarker
+
+                    let beforeThird = chat.ReceivedMessages.Count
+                    let! third = awaitWhat (promptWait client created.Id "c") "the third turn to settle"
+                    third.AssistantText |> should equal "ans-3"
+
+                    let thirdInput = slice chat beforeThird
+                    thirdInput.Head.Text |> should equal "Answer briefly."
+
+                    thirdInput.Tail
+                    |> List.filter (fun message -> message.Text.Contains "Answer briefly.")
+                    |> should be Empty
                 })
     }
 

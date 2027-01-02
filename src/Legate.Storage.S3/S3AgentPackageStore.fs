@@ -50,8 +50,8 @@ type S3AgentPackageStore(options: S3StorageOptions, client: AmazonS3Client, cloc
 
     let gate = S3BucketGate(client, bucket)
 
-    let staticSkillsPrefix = ".agent/skills/"
-    let staticAgentsPrefix = ".agent/agents/"
+    let staticSkillsPrefix = ".agents/skills/"
+    let staticAgentsPrefix = ".agents/agents/"
 
     /// Materialises the entries into path-keyed bytes, validating paths
     /// and rejecting duplicate normalised paths before anything is

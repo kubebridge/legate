@@ -44,7 +44,7 @@ Legate runs in your process. There is no separate server to deploy and no hosted
 
 ## What to know before you build
 
-Legate is on the 0.x line and public APIs can change between releases. These pages describe version 0.2.0 as it behaves, which in some places is less than its options suggest. For example, `Agent.SystemPrompt` does not reach the model in an ordinary session. Read [Known limitations](known-limitations.md) before you design around a feature.
+Legate is on the 0.x line and public APIs can change between releases. These pages describe version 0.2.0 as it behaves, which in some places is less than its options suggest. For example, `Agent.ToolSelection` does not limit the tools of an ordinary session. Read [Known limitations](known-limitations.md) before you design around a feature.
 
 The runtime is written in F# and its public API uses .NET tasks, delegates and async streams, so neither language needs special handling.
 

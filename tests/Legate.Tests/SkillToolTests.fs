@@ -206,6 +206,7 @@ let private load (store: IAgentPackageStore) (agentId: AgentId) (skillName: stri
             TurnId = turnId
             Timestamp = stamp
             SkillName = skillName
+            File = null
         }
         CancellationToken.None
     |> fun task -> task.GetAwaiter().GetResult()
@@ -271,9 +272,9 @@ let ``Content load returns the full SKILL.md with its companion list and journal
         upload
             store
             [
-                ".agent/skills/deploy/SKILL.md", "# Deploy\nDeploys things.\n"
-                ".agent/skills/deploy/refs/api.md", "api notes"
-                ".agent/skills/deploy/runbook.md", "runbook"
+                ".agents/skills/deploy/SKILL.md", "# Deploy\nDeploys things.\n"
+                ".agents/skills/deploy/refs/api.md", "api notes"
+                ".agents/skills/deploy/runbook.md", "runbook"
             ]
 
     let loaded = ResizeArray<SkillLoadedEvent>()
@@ -281,10 +282,10 @@ let ``Content load returns the full SKILL.md with its companion list and journal
 
     text.Contains("# Deploy\nDeploys things.") |> should equal true
     text.Contains("# Skill: deploy") |> should equal true
-    text.Contains(".agent/skills/deploy/refs/api.md") |> should equal true
-    text.Contains(".agent/skills/deploy/runbook.md") |> should equal true
+    text.Contains(".agents/skills/deploy/refs/api.md") |> should equal true
+    text.Contains(".agents/skills/deploy/runbook.md") |> should equal true
     // SKILL.md itself is content, never a companion.
-    text.Contains("- .agent/skills/deploy/SKILL.md") |> should equal false
+    text.Contains("- .agents/skills/deploy/SKILL.md") |> should equal false
 
     loaded.Count |> should equal 1
     let event = loaded[0]
@@ -297,8 +298,8 @@ let ``Content load returns the full SKILL.md with its companion list and journal
     |> should
         equal
         [
-            ".agent/skills/deploy/refs/api.md"
-            ".agent/skills/deploy/runbook.md"
+            ".agents/skills/deploy/refs/api.md"
+            ".agents/skills/deploy/runbook.md"
         ]
 
 [<Fact>]
@@ -309,7 +310,7 @@ let ``Content load with no companions reports none`` () =
         upload
             store
             [
-                ".agent/skills/solo/SKILL.md", "# Solo\n"
+                ".agents/skills/solo/SKILL.md", "# Solo\n"
             ]
 
     let loaded = ResizeArray<SkillLoadedEvent>()
@@ -329,8 +330,8 @@ let ``Unknown names error listing the available skills ordinally with no event``
         upload
             store
             [
-                ".agent/skills/beta/SKILL.md", "---\nname: beta\n---\n# Beta\n"
-                ".agent/skills/alpha/SKILL.md", "---\nname: alpha\n---\n# Alpha\n"
+                ".agents/skills/beta/SKILL.md", "---\nname: beta\n---\n# Beta\n"
+                ".agents/skills/alpha/SKILL.md", "---\nname: alpha\n---\n# Alpha\n"
             ]
 
     let loaded = ResizeArray<SkillLoadedEvent>()
@@ -365,7 +366,7 @@ let ``Over-bound content truncates at the discovery bound with the marker`` () =
         upload
             store
             [
-                ".agent/skills/big/SKILL.md", oversized
+                ".agents/skills/big/SKILL.md", oversized
             ]
 
     SkillDiscovery.MaxSkillFileBytes |> should equal 262144
@@ -402,7 +403,7 @@ let ``At-bound content passes through without the marker`` () =
         upload
             store
             [
-                ".agent/skills/exact/SKILL.md", exact
+                ".agents/skills/exact/SKILL.md", exact
             ]
 
     let outcome = load store agentId "exact"
@@ -428,10 +429,10 @@ let ``The staged companion list surfaces in the loader result`` () =
                 "skill-tool-tests",
                 entries
                     [
-                        ".agent/skills/deploy/SKILL.md",
+                        ".agents/skills/deploy/SKILL.md",
                         "---\nname: deploy\ndescription: Deploys things.\n---\n# Deploy\n"
-                        ".agent/skills/deploy/refs/api.md", "api notes"
-                        ".agent/skills/deploy/runbook.md", "runbook"
+                        ".agents/skills/deploy/refs/api.md", "api notes"
+                        ".agents/skills/deploy/runbook.md", "runbook"
                     ],
                 CancellationToken.None
             )
@@ -453,10 +454,10 @@ let ``The staged companion list surfaces in the loader result`` () =
 
         // The loader lists live from the store: the same paths discovery
         // staged, in the same ordinal order.
-        outcome.ResultText.Contains(".agent/skills/deploy/refs/api.md")
+        outcome.ResultText.Contains(".agents/skills/deploy/refs/api.md")
         |> should equal true
 
-        outcome.ResultText.Contains(".agent/skills/deploy/runbook.md")
+        outcome.ResultText.Contains(".agents/skills/deploy/runbook.md")
         |> should equal true
 
         match outcome.LoadedEvent with
@@ -530,8 +531,8 @@ let ``A load journals its SkillLoadedEvent under the live turn claim`` () =
         upload
             packages
             [
-                ".agent/skills/deploy/SKILL.md", "# Deploy\n"
-                ".agent/skills/deploy/refs/api.md", "api"
+                ".agents/skills/deploy/SKILL.md", "# Deploy\n"
+                ".agents/skills/deploy/refs/api.md", "api"
             ]
 
     let outcome =
@@ -544,6 +545,7 @@ let ``A load journals its SkillLoadedEvent under the live turn claim`` () =
                 TurnId = claim.TurnId
                 Timestamp = stamp
                 SkillName = "deploy"
+                File = null
             }
             CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
@@ -574,7 +576,7 @@ let ``A load journals its SkillLoadedEvent under the live turn claim`` () =
 
             journaled.Companions
             |> List.ofSeq
-            |> should equal [ ".agent/skills/deploy/refs/api.md" ]
+            |> should equal [ ".agents/skills/deploy/refs/api.md" ]
         | other -> failwith (sprintf "expected SkillLoadedEvent, journaled %s" (other.GetType().Name))
     | JournalWriter.JournalRejected reason -> failwith (sprintf "expected the append to land, rejected: %s" reason)
     | JournalWriter.JournalFailed reason -> failwith (sprintf "expected the append to land, failed: %s" reason)
@@ -593,8 +595,8 @@ let ``A takeover loser loads nothing: zero reads and no event`` () =
         upload
             (packages :> IAgentPackageStore)
             [
-                ".agent/skills/deploy/SKILL.md", "# Deploy\n"
-                ".agent/skills/deploy/refs/api.md", "api"
+                ".agents/skills/deploy/SKILL.md", "# Deploy\n"
+                ".agents/skills/deploy/refs/api.md", "api"
             ]
 
     // Owner A holds the first turn; the clock lapses its lease and owner
@@ -619,6 +621,7 @@ let ``A takeover loser loads nothing: zero reads and no event`` () =
                         TurnId = loser.TurnId
                         Timestamp = stamp
                         SkillName = "deploy"
+                        File = null
                     }
                     CancellationToken.None
 
@@ -664,7 +667,7 @@ let ``The skill call bypasses a denying policy and still verifies the claim`` ()
         upload
             store
             [
-                ".agent/skills/deploy/SKILL.md", "# Deploy\nDeploys things.\n"
+                ".agents/skills/deploy/SKILL.md", "# Deploy\nDeploys things.\n"
             ]
 
     let journaled = ResizeArray<SkillLoadedEvent>()
@@ -733,7 +736,7 @@ let ``A fenced-out claim never invokes the skill tool`` () =
         upload
             store
             [
-                ".agent/skills/deploy/SKILL.md", "# Deploy\n"
+                ".agents/skills/deploy/SKILL.md", "# Deploy\n"
             ]
 
     let journaled = ResizeArray<SkillLoadedEvent>()
@@ -832,8 +835,8 @@ let ``A journaled SkillLoadedEvent replays for fresh readers`` () =
         upload
             packages
             [
-                ".agent/skills/deploy/SKILL.md", "# Deploy\n"
-                ".agent/skills/deploy/refs/api.md", "api"
+                ".agents/skills/deploy/SKILL.md", "# Deploy\n"
+                ".agents/skills/deploy/refs/api.md", "api"
             ]
 
     let outcome =
@@ -846,6 +849,7 @@ let ``A journaled SkillLoadedEvent replays for fresh readers`` () =
                 TurnId = claim.TurnId
                 Timestamp = stamp
                 SkillName = "deploy"
+                File = null
             }
             CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
@@ -891,7 +895,7 @@ let ``A journaled SkillLoadedEvent replays for fresh readers`` () =
 
     skills[0].Companions
     |> List.ofSeq
-    |> should equal [ ".agent/skills/deploy/refs/api.md" ]
+    |> should equal [ ".agents/skills/deploy/refs/api.md" ]
 
 [<Fact>]
 let ``A fenced-out loser appends zero usage and skill events`` () =

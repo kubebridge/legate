@@ -48,6 +48,7 @@
     {
       "title": "Reference",
       "pages": [
+        "agent-bundle-spec.md",
         { "file": "configuration.md", "label": "Configuration" },
         { "file": "event-types.md", "label": "Event types" },
         "built-in-tools.md",

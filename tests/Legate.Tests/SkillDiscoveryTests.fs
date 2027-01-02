@@ -208,7 +208,7 @@ module SkillDiscoveryTests =
             do!
                 (workspace :> IWorkspace)
                     .WriteFile(
-                        ".agent/skills/deploy/refs/api.md",
+                        ".agents/skills/deploy/refs/api.md",
                         Encoding.UTF8.GetBytes "stale",
                         CancellationToken.None
                     )
@@ -221,11 +221,11 @@ module SkillDiscoveryTests =
                     "discovery-tests",
                     entries
                         [
-                            ".agent/skills/deploy/SKILL.md",
+                            ".agents/skills/deploy/SKILL.md",
                             "---\nname: deploy\ndescription: Deploys things.\nallowed-tools: read_file, exec\n---\n# Deploy\n"
-                            ".agent/skills/deploy/refs/api.md", "api notes"
-                            ".agent/skills/broken/SKILL.md", "---\ndescription: Nameless.\n---\n# Nothing\n"
-                            ".agent/skills/garbled/SKILL.md", "---\nname: [unclosed\n---\n# Broken\n"
+                            ".agents/skills/deploy/refs/api.md", "api notes"
+                            ".agents/skills/broken/SKILL.md", "---\ndescription: Nameless.\n---\n# Nothing\n"
+                            ".agents/skills/garbled/SKILL.md", "---\nname: [unclosed\n---\n# Broken\n"
                         ],
                     CancellationToken.None
                 )
@@ -244,10 +244,11 @@ module SkillDiscoveryTests =
 
             // The companion landed at its package-relative path with fresh
             // content; SKILL.md itself is never staged.
-            result.StagedCompanions |> should equal [ ".agent/skills/deploy/refs/api.md" ]
-            workspace.Text ".agent/skills/deploy/refs/api.md" |> should equal "api notes"
+            result.StagedCompanions |> should equal [ ".agents/skills/deploy/refs/api.md" ]
+            workspace.Text ".agents/skills/deploy/refs/api.md" |> should equal "api notes"
 
-            let! skillStaged = (workspace :> IWorkspace).Exists(".agent/skills/deploy/SKILL.md", CancellationToken.None)
+            let! skillStaged =
+                (workspace :> IWorkspace).Exists(".agents/skills/deploy/SKILL.md", CancellationToken.None)
 
             skillStaged |> should equal false
 

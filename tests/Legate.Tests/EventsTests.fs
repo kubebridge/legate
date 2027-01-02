@@ -100,7 +100,12 @@ let sampleEvents: (string * (unit -> SessionEvent)) list =
                 noSequence,
                 stamp,
                 "deploy",
-                ResizeArray<string>([| ".agent/skills/deploy/refs/api.md" |]) :> IReadOnlyList<string>
+                ResizeArray<string>(
+                    [|
+                        ".agents/skills/deploy/refs/api.md"
+                    |]
+                )
+                :> IReadOnlyList<string>
             )
             :> SessionEvent
         "agentInvalid",
@@ -450,8 +455,8 @@ let ``SkillLoaded round-trips its skill name and companions`` () =
                 "deploy",
                 ResizeArray<string>(
                     [|
-                        ".agent/skills/deploy/refs/api.md"
-                        ".agent/skills/deploy/runbook.md"
+                        ".agents/skills/deploy/refs/api.md"
+                        ".agents/skills/deploy/runbook.md"
                     |]
                 )
                 :> IReadOnlyList<string>
@@ -466,8 +471,8 @@ let ``SkillLoaded round-trips its skill name and companions`` () =
     |> should
         equal
         [
-            ".agent/skills/deploy/refs/api.md"
-            ".agent/skills/deploy/runbook.md"
+            ".agents/skills/deploy/refs/api.md"
+            ".agents/skills/deploy/runbook.md"
         ]
 
 [<Fact>]

@@ -2,6 +2,7 @@
 namespace Legate
 
 open System
+open System.Collections.Concurrent
 open System.Collections.Generic
 open System.Runtime.CompilerServices
 open System.Text.Json.Serialization
@@ -13,6 +14,7 @@ open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.DependencyInjection.Extensions
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
+open Microsoft.Extensions.Logging.Abstractions
 open Microsoft.Extensions.Options
 open Legate.Agents
 
@@ -2077,9 +2079,9 @@ module internal SessionClientWiring =
         | null -> Task.FromResult(Array.empty<Agent> :> IReadOnlyList<Agent>)
         | agents -> agents.ListAgents(tenant, token).WaitAsync(token)
 
-    /// Resolves the stored session agent's model for each new attempt. Hosts
-    /// without provider registrations keep their explicitly supplied client.
-    let modelForEntryAsync (store: ISessionStore) (agents: IAgentStore | null) tenant (entry: InboxEntry) ct =
+    /// Reads the agent of the entry's session, as the store has it now, for
+    /// each new attempt. None without a store, or when the store lacks it.
+    let agentForEntryAsync (store: ISessionStore) (agents: IAgentStore | null) tenant (entry: InboxEntry) ct =
         task {
             match agents with
             | null -> return None
@@ -2090,7 +2092,7 @@ module internal SessionClientWiring =
                 | null -> return None
                 | session ->
                     let! agent = catalog.GetAgent(tenant, session.AgentId, ct)
-                    return Option.ofObj agent |> Option.map (fun agent -> agent.Model)
+                    return Option.ofObj agent
         }
 
     /// Resolves one entry's tool set and turn budget asynchronously under
@@ -2191,45 +2193,60 @@ module internal SessionClientWiring =
                 return (table :> IReadOnlyDictionary<string, AITool>, { budget with AskUser = ask })
             }
 
-    /// Builds the per-entry composed system prompt hook from the session's
-    /// host instruction files: read fresh every turn and joined through
-    /// the shared composer. Package instructions, the agent prompt, and
-    /// the skills block stay out: the agent-catalog work owns them. Never
-    /// fails a turn: every failure resolves to no system message.
+    /// Builds the hook that composes a turn's system prompt: the agent's own
+    /// instructions, the list of its skills, then the session's host
+    /// instruction files, which are read fresh every turn. A file that cannot
+    /// be read is logged and left out. Any other failure fails the turn, so
+    /// that it never runs without the agent's instructions.
     /// <param name="store">The durable store session rows persist through.</param>
     /// <param name="tenant">The tenant facade-driven sessions belong to.</param>
+    /// <param name="logger">Reports the files that could not be read.</param>
+    /// <param name="agent">The session's agent, or None when the host has no store.</param>
+    /// <param name="bundle">The agent's bundle, or None when it has none.</param>
     /// <returns>The hook the runner consults at the package-load step.</returns>
-    let systemPromptFor (store: ISessionStore) (tenant: TenantId) : PromptComposition.GetTurnSystemPrompt =
+    let systemPromptFor
+        (store: ISessionStore)
+        (tenant: TenantId)
+        (logger: ILogger)
+        (agent: Agent option)
+        (bundle: AgentBundle option)
+        : PromptComposition.GetTurnSystemPrompt =
         ArgumentNullException.ThrowIfNull(store)
 
-        let hook (entry: InboxEntry) (cancellationToken: CancellationToken) : Task<string | null> =
+        let onSkipped (sessionId: SessionId) (path: string) =
+            logger.LogWarning(
+                "The instruction file {Path} of session {SessionId} could not be read, so the turn runs without it.",
+                path,
+                sessionId
+            )
+
+        fun entry cancellationToken ->
             task {
-                try
-                    let! session = store.GetSession(tenant, entry.SessionId, cancellationToken)
+                let! session = store.GetSession(tenant, entry.SessionId, cancellationToken)
 
-                    let paths =
-                        match session with
-                        | null -> null
-                        | live ->
-                            match box live.Options with
-                            | null -> null
-                            | _ -> live.Options.HostInstructionFiles
+                let paths =
+                    match session with
+                    | null -> null
+                    | live when isNull (box live.Options) -> null
+                    | live -> live.Options.HostInstructionFiles
 
-                    let! texts = PromptComposition.readHostFilesAsync paths cancellationToken
-                    let composed = PromptComposition.compose null null null texts
+                let! texts =
+                    PromptComposition.readHostFilesReportingAsync (onSkipped entry.SessionId) paths cancellationToken
 
-                    let outcome: string | null =
-                        if String.IsNullOrWhiteSpace composed then
-                            null
-                        else
-                            composed
+                let instructions: string | null =
+                    agent |> Option.map (fun agent -> agent.SystemPrompt) |> Option.toObj
 
-                    return outcome
-                with _ ->
-                    return null
+                let composed =
+                    PromptComposition.compose null instructions (AgentBundles.skillsText bundle) texts
+
+                let prompt: string | null =
+                    if String.IsNullOrWhiteSpace composed then
+                        null
+                    else
+                        composed
+
+                return prompt
             }
-
-        hook
 
     /// Parses the compaction session model: the facade DefaultModel, then
     /// the configured Llm:DefaultModel, then the agent-file default.
@@ -2378,50 +2395,94 @@ module internal SessionClientWiring =
             let modelClients = provider.GetRequiredService<SessionModelClients>()
             let agentStore = provider.GetService<IAgentStore>()
 
+            let logger: ILogger =
+                match provider.GetService<ILogger<SessionClient>>() with
+                | null -> NullLogger.Instance
+                | registered -> registered
+
+            let findBundle: AgentId -> AgentBundle option =
+                match provider.GetService<AgentBundleCatalog>() with
+                | null -> fun _ -> None
+                | bundles ->
+                    bundles.Validate()
+                    bundles.Find
+
+            // A wrong tool name only shows once the turn's tools are known.
+            // Each one is logged once.
+            let reportedTools = ConcurrentDictionary<string, bool>()
+
+            let reportUnknownTools (bundle: AgentBundle) (tools: IReadOnlyDictionary<string, AITool>) =
+                for agent in bundle.SubAgents do
+                    match agent.ToolSelection with
+                    | null -> ()
+                    | selection ->
+                        for name in selection.BuiltIns do
+                            if not (tools.ContainsKey name) && reportedTools.TryAdd($"{agent.Id}/{name}", true) then
+                                logger.LogWarning(
+                                    "The sub-agent {SubAgent} of {Agent} names the tool {Tool}, which no tool source returned. The sub-agent runs without it.",
+                                    agent.Name,
+                                    bundle.Agent.Name,
+                                    name
+                                )
+
             let baseInputs =
                 resolveInputs store clientOptions.Tenant sources legateOptions.Turns legateOptions.AskUser
 
-            let inputs (available: IReadOnlyList<Agent>) entry (cancellationToken: CancellationToken) =
+            let inputs
+                (available: IReadOnlyList<Agent>)
+                (bundle: AgentBundle option)
+                (entry: InboxEntry)
+                (cancellationToken: CancellationToken)
+                =
                 task {
                     let! setup = baseInputs entry cancellationToken
-                    let tools, options = setup
+                    let hostTools, options = setup
+
+                    let nested =
+                        available
+                        |> Seq.filter (fun agent -> agent.Enabled && not (String.IsNullOrWhiteSpace agent.Description))
+                        |> Seq.toArray
+
+                    let tools =
+                        match bundle with
+                        | Some own ->
+                            // The turn runner binds the skill tool to the turn
+                            // and to its journal.
+                            let tools = BundleTools.add own entry.SessionId (TurnId.New()) None hostTools
+                            reportUnknownTools own tools
+                            tools
+                        | None when nested.Length > 0 ->
+                            let table = Dictionary<string, AITool>(hostTools, StringComparer.Ordinal)
+                            table[TaskTool.ToolName] <- TaskTool.Create(TaskTool.DescriptionFor nested)
+                            table
+                        | None -> hostTools
 
                     match agentStore with
                     | null -> return tools, options
+                    | _ when nested.Length = 0 -> return tools, options
                     | agents ->
-                        let nested =
-                            available
-                            |> Seq.filter (fun agent ->
-                                agent.Enabled && not (String.IsNullOrWhiteSpace agent.Description))
-                            |> Seq.toArray
-                            :> IReadOnlyList<Agent>
+                        let deps: TaskRunner.TaskHookDeps =
+                            {
+                                Store = agents
+                                Tenant = clientOptions.Tenant
+                                Config = legateOptions.Sessions.SubAgents
+                                Depth = 0
+                                ResolveClient =
+                                    if modelClients.AllowsModelOverride then
+                                        Some(fun model -> modelClients.Resolve(model, client))
+                                    else
+                                        None
+                                AgentClient = fun model current -> modelClients.Resolve(model, current)
+                                Journal = None
+                                Bundle = bundle
+                                FindBundle = findBundle
+                            }
 
-                        if nested.Count = 0 then
-                            return tools, options
-                        else
-                            let table = Dictionary<string, AITool>(tools, StringComparer.Ordinal)
-                            table[TaskTool.ToolName] <- TaskTool.Create(TaskTool.DescriptionFor nested)
-
-                            let deps: TaskRunner.TaskHookDeps =
-                                {
-                                    Store = agents
-                                    Tenant = clientOptions.Tenant
-                                    Config = legateOptions.Sessions.SubAgents
-                                    Depth = 0
-                                    ResolveClient =
-                                        if modelClients.AllowsModelOverride then
-                                            Some(fun model -> modelClients.Resolve(model, client))
-                                        else
-                                            None
-                                    AgentClient = fun model current -> modelClients.Resolve(model, current)
-                                    Journal = None
-                                }
-
-                            return
-                                table :> IReadOnlyDictionary<string, AITool>,
-                                { options with
-                                    TaskNested = Some(TaskRunner.createHook deps)
-                                }
+                        return
+                            tools,
+                            { options with
+                                TaskNested = Some(TaskRunner.createHook deps)
+                            }
                 }
 
             // Bounded progressive streaming (issue 379): the per-attempt
@@ -2555,21 +2616,33 @@ module internal SessionClientWiring =
                 fun entry attempt allowed cursor reply seed token started usage skill turnId ->
                     workTracker.Track(fun () ->
                         task {
-                            let! model = modelForEntryAsync store agentStore clientOptions.Tenant entry token
-                            let! available = agentsForEntryAsync agentStore clientOptions.Tenant token
+                            let! agent = agentForEntryAsync store agentStore clientOptions.Tenant entry token
+                            let bundle = agent |> Option.bind (fun agent -> findBundle agent.Id)
 
-                            let selected =
-                                modelClients.Resolve(model |> Option.defaultValue AgentFileParser.defaultModel, client)
+                            // An agent from a bundle has its own sub-agents.
+                            // Any other agent can call the agents in the store.
+                            let! available =
+                                match bundle with
+                                | Some own ->
+                                    Task.FromResult(ResizeArray<Agent>(own.SubAgents) :> IReadOnlyList<Agent>)
+                                | None -> agentsForEntryAsync agentStore clientOptions.Tenant token
+
+                            let model =
+                                agent
+                                |> Option.map (fun agent -> agent.Model)
+                                |> Option.defaultValue AgentFileParser.defaultModel
+
+                            let selected = modelClients.Resolve(model, client)
 
                             let run =
                                 SessionPermissions.createRunner
                                     selected
                                     store
                                     clientOptions.Tenant
-                                    (inputs available)
+                                    (inputs available bundle)
                                     delay
                                     policy
-                                    (Some(systemPromptFor store clientOptions.Tenant))
+                                    (Some(systemPromptFor store clientOptions.Tenant logger agent bundle))
                                     bus.EventStore
                                     streaming
                                     (Some resolveCompaction)

@@ -144,14 +144,11 @@ type SessionOptions() =
     /// id), or null when the session has none. Never logged.
     member val Metadata: IReadOnlyDictionary<string, string> | null = null with get, set
 
-    /// Host instruction file paths appended to every turn's composed
-    /// system prompt (issue 66), or null when the session adds none. The
-    /// paths are a per-session snapshot taken when the session opens (see
-    /// <see cref="P:Legate.Session.Options" />): hosts mutate this list
-    /// before opening. Files read in the listed order and land after the
-    /// package instructions, the agent prompt, and the skills block; each
-    /// missing, unreadable, blank, or over-bound file is skipped, so one
-    /// bad path never fails a turn.
+    /// Files with more instructions for this session, or null for none. Each
+    /// turn reads them again and adds them, in this order, after the agent's
+    /// <see cref="P:Legate.Agent.SystemPrompt" /> and the list of its skills.
+    /// A file that is missing, cannot be read or is larger than 256 KB is
+    /// logged and left out. The list is fixed when the session opens.
     member val HostInstructionFiles: IReadOnlyList<string> | null = null with get, set
 
     /// How the session recovers a turn interrupted by a crash on activation.

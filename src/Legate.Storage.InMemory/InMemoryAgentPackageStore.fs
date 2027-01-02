@@ -83,9 +83,9 @@ type InMemoryAgentPackageStore(database: InMemoryDatabase) =
         }
 
     /// The layout-derivation constants of the normative package layout.
-    let staticSkillsPrefix = ".agent/skills/"
+    let staticSkillsPrefix = ".agents/skills/"
 
-    let staticAgentsPrefix = ".agent/agents/"
+    let staticAgentsPrefix = ".agents/agents/"
 
     /// Derives the package info from the active version's stored layout.
     let infoOf (row: PackageRow) : AgentPackageInfo | null =

@@ -97,7 +97,7 @@
     <Compile Include="SkillDiscoveryTests.fs" />
     <Compile Include="SkillToolTests.fs" />
     <Compile Include="PromptCompositionTests.fs" />
-    <Compile Include="AgentFileParserTests.fs" />
+    <Compile Include="AgentBundlesTests.fs" />
     <Compile Include="FileAgentStoreTests.fs" />
     <Compile Include="SubAgentsTests.fs" />
     <Compile Include="TaskToolTests.fs" />
@@ -195,6 +195,7 @@
 
   <ItemGroup>
     <None Include="TestData/Wire/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/agent-bundle/**/*" LinkBase="AgentBundle" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

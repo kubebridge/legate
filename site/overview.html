@@ -122,7 +122,7 @@
         <p>Interactive and unattended work use the same session model.</p>
       </div>
       <div class="blocks even kinds" style="--across:4">
-        <div class="block" style="--kind:var(--ink)"><h3>Agent</h3><p>The model configuration, system prompt, tools, skills, sub-agents, and permission defaults.</p></div>
+        <div class="block" style="--kind:var(--ink)"><h3>Agent</h3><p>The model configuration, system prompt, tools, skills, sub-agents, and permission defaults. An <a href="https://legate.kubebridge.com/docs/agent-bundle-spec.html">agent bundle</a> keeps its instructions, skills, and sub-agents in one folder.</p></div>
         <div class="block" style="--kind:var(--field-work)"><h3>Session</h3><p>A conversation with an agent. Keeps its state, transcript, inbox, and workspace binding until closed or expired.</p></div>
         <div class="block" style="--kind:var(--ink)"><h3>UserMessage</h3><p>Text, files, or images sent by the user. A message can start a turn, join the queue, or steer running work.</p></div>
         <div class="block" style="--kind:var(--field-wait)"><h3>Reply</h3><p>The host's answer to a permission request. Resumes the suspended turn.</p></div>

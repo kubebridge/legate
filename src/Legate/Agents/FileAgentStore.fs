@@ -8,91 +8,34 @@ open System.Threading
 open System.Threading.Tasks
 open Legate
 open Microsoft.Extensions.DependencyInjection
+open Microsoft.Extensions.DependencyInjection.Extensions
+open Microsoft.Extensions.Hosting
+open Microsoft.Extensions.Logging
+open Microsoft.Extensions.Logging.Abstractions
 
-// File-backed read-only IAgentStore for CLI hosts. Reads merge three
-// layers with later definitions winning: the backing store registered
-// through AgentsBuilder.UseStore, then `.agent/agents/*.md` files in
-// sorted file order, then code-defined AgentsBuilder.Add entries in call
-// order, all keyed by agent Name. Directory and code-defined layers apply
-// to TenantId.Default only, so other tenants see the backing store alone
-// (isolation holds even for single-tenant CLI hosts). Every read re-reads
-// the directories from disk: no mtime cache, no watcher, so a disk change
-// is visible on the next open. Every write throws
-// ReadOnlyAgentStoreException. File agents keep stable ids for the store's
-// lifetime through a name-to-id map: the map is identity, never a content
-// cache, and contents are always re-read.
+// The read-only IAgentStore of a host that adds agents from folders or in
+// code. Reads merge three layers by name, and later layers win: the store from
+// AgentsBuilder.UseStore, the bundles from AgentsBuilder.AddFromDirectory, then
+// the agents from AgentsBuilder.Add. Bundles and agents from code belong to
+// TenantId.Default only, so other tenants see the backing store alone. Every
+// write throws ReadOnlyAgentStoreException.
 
 // ──────────────────────────────────────────────────────────────────────────
 // The store
 
-/// The file-backed read-only agent store. Internal: hosts reach it through
+/// The store that adds agents from folders and from code to the host's own
+/// store. Internal: hosts reach it through
 /// <c>AgentsBuilder.AddFromDirectory</c> and <c>AgentsBuilder.Add</c>, never
 /// by construction.
 type internal FileAgentStore
-    (backing: IAgentStore | null, directories: IReadOnlyList<string>, codeDefined: IReadOnlyList<Agent>) =
+    (backing: IAgentStore | null, bundles: AgentBundleCatalog, codeDefined: IReadOnlyList<Agent>) =
 
     do
-        ArgumentNullException.ThrowIfNull(directories)
+        ArgumentNullException.ThrowIfNull(bundles)
         ArgumentNullException.ThrowIfNull(codeDefined)
 
-    // Stable ids per agent name for the store's lifetime: identity only,
-    // never file contents, which are re-read on every store read.
-    let ids = Dictionary<string, AgentId>(StringComparer.Ordinal)
-
-    /// Reads one directory's `*.md` files in sorted ordinal file order,
-    /// with each file's last-write stamp. A missing directory reads as
-    /// empty so hosts without `.agent` still run.
-    /// <param name="directory">The directory to read.</param>
-    /// <returns>The parsed definitions with their file stamps.</returns>
-    let readDirectory (directory: string) : (AgentFileParser.AgentFileDefinition * DateTimeOffset) list =
-        if Directory.Exists directory then
-            Directory.GetFiles(directory, "*.md", SearchOption.TopDirectoryOnly)
-            |> Array.sortWith (fun left right -> String.Compare(left, right, StringComparison.Ordinal))
-            |> Array.map (fun file ->
-                let definition = AgentFileParser.parseFile file
-                let stamp = DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero)
-                definition, stamp)
-            |> Array.toList
-        else
-            []
-
-    /// Builds the stored agent for one parsed definition, reusing the
-    /// name's stable id across reloads. The definition's allowlist maps
-    /// through SubAgents.toToolSelection: absent means the runtime default,
-    /// present names travel verbatim (unknown names diagnose, never fail).
-    /// <param name="tenant">The tenant the agent is served under.</param>
-    /// <param name="definition">The parsed file definition.</param>
-    /// <param name="stamp">The file's last-write stamp.</param>
-    /// <returns>The stored agent.</returns>
-    let toAgent (tenant: TenantId) (definition: AgentFileParser.AgentFileDefinition) (stamp: DateTimeOffset) : Agent =
-        let id =
-            match ids.TryGetValue definition.Name with
-            | true, existing -> existing
-            | false, _ ->
-                let fresh = AgentId.New()
-                ids[definition.Name] <- fresh
-                fresh
-
-        {
-            Id = id
-            Tenant = tenant
-            Name = definition.Name
-            Description = definition.Description
-            Model = definition.Model
-            SystemPrompt = definition.SystemPrompt
-            EnvironmentVariables = null
-            PermissionDefaults = null
-            ToolSelection = SubAgents.toToolSelection definition.Tools
-            PackageReference = null
-            Enabled = definition.Enabled
-            Schedule = null
-            RowVersion = 0UL
-            CreatedAt = stamp
-            UpdatedAt = stamp
-        }
-
     /// Loads the merged agent view for one tenant: backing rows, then
-    /// directory files, then code-defined entries, later names winning.
+    /// bundles, then code-defined entries, later names winning.
     /// <param name="tenant">The tenant whose agents to load.</param>
     /// <param name="cancellationToken">Token that abandons the load.</param>
     /// <returns>The merged agents sorted by name.</returns>
@@ -109,44 +52,14 @@ type internal FileAgentStore
                 merged[agent.Name] <- agent
 
             if tenant.Equals TenantId.Default then
-                for directory in directories do
-                    for definition, stamp in readDirectory directory do
-                        merged[definition.Name] <- toAgent tenant definition stamp
+                for bundle in bundles.Read() do
+                    merged[bundle.Agent.Name] <- bundle.Agent
 
                 for coded in codeDefined do
                     merged[coded.Name] <- { coded with Tenant = tenant }
 
             return merged.Values |> Seq.sortBy (fun agent -> agent.Name) |> Seq.toList :> IReadOnlyList<Agent>
         }
-
-    /// Lists the load-time diagnostics for the merged directory definitions:
-    /// one AgentInvalidEvent per missing description and per unknown-tools
-    /// allowlist, over the later-definitions-win winners only. The agents
-    /// themselves always stay listed: diagnostics explain, never exclude, so
-    /// an invalid definition is never a silent drop and never fails the
-    /// load. Missing names and bad YAML stay fatal in the parser and surface
-    /// as throws from the reads, never as events here. Backing-store and
-    /// code-defined entries are host-constructed, never parsed, so they
-    /// carry no diagnostics.
-    /// <param name="sessionId">The session the diagnostics run for.</param>
-    /// <param name="turnId">The turn the diagnostics run inside.</param>
-    /// <param name="timestamp">When the diagnostics ran: the stamp every event carries.</param>
-    /// <returns>The diagnostic events for the merged definitions; empty when all parse clean.</returns>
-    member _.ListDiagnostics
-        (sessionId: SessionId, turnId: TurnId, timestamp: DateTimeOffset)
-        : IReadOnlyList<SessionEvent> =
-        let merged =
-            Dictionary<string, AgentFileParser.AgentFileDefinition>(StringComparer.Ordinal)
-
-        for directory in directories do
-            for definition, _stamp in readDirectory directory do
-                merged[definition.Name] <- definition
-
-        merged.Values
-        |> Seq.sortBy (fun definition -> definition.Name)
-        |> Seq.collect (fun definition -> SubAgents.diagnoseDefinition definition sessionId turnId timestamp)
-        |> Seq.toList
-        :> IReadOnlyList<SessionEvent>
 
     interface IAgentStore with
 
@@ -163,7 +76,7 @@ type internal FileAgentStore
             Task.FromException<AgentUpdateOutcome>(
                 ReadOnlyAgentStoreException(
                     "UpdateIfUnchanged",
-                    "The file-based agent store is read-only: agent definitions come from the agent directory and code-defined entries, never from store writes."
+                    "The file-based agent store is read-only: the host adds agents from folders or in code, and those cannot be changed through the store."
                 )
             )
 
@@ -171,7 +84,7 @@ type internal FileAgentStore
             Task.FromException<bool>(
                 ReadOnlyAgentStoreException(
                     "DeleteAgent",
-                    "The file-based agent store is read-only: agent definitions come from the agent directory and code-defined entries, never from store writes."
+                    "The file-based agent store is read-only: the host adds agents from folders or in code, and those cannot be changed through the store."
                 )
             )
 
@@ -194,7 +107,7 @@ type internal FileAgentStore
             Task.FromException<ScheduleOccurrenceOutcome>(
                 ReadOnlyAgentStoreException(
                     "TryConsumeScheduleOccurrence",
-                    "The file-based agent store is read-only: schedule occurrences are consumed through the backing store, never through file definitions."
+                    "The file-based agent store is read-only: a schedule needs a store that the host registers alone, without agents from folders or code."
                 )
             )
 
@@ -216,6 +129,21 @@ module internal FileAgentStoreRegistration =
 
         if agents.HasFileLayers then
             let services = agents.Services
+
+            services.TryAddSingleton<AgentBundleCatalog>(
+                Func<IServiceProvider, AgentBundleCatalog>(fun provider ->
+                    let baseFolder =
+                        match provider.GetService<IHostEnvironment>() with
+                        | null -> Directory.GetCurrentDirectory()
+                        | environment -> environment.ContentRootPath
+
+                    let logger: ILogger =
+                        match provider.GetService<ILogger<AgentBundleCatalog>>() with
+                        | null -> NullLogger.Instance
+                        | registered -> registered
+
+                    AgentBundleCatalog(provider.GetServices<AgentBundleRegistration>(), baseFolder, logger))
+            )
 
             let prior =
                 services
@@ -252,6 +180,7 @@ module internal FileAgentStoreRegistration =
                             | instance -> instance
                         | _ -> null
 
-                    FileAgentStore(backing, agents.FileDirectories, agents.FileAgents) :> IAgentStore)
+                    FileAgentStore(backing, provider.GetRequiredService<AgentBundleCatalog>(), agents.FileAgents)
+                    :> IAgentStore)
             )
             |> ignore

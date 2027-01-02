@@ -174,7 +174,7 @@ await agents.UpdateIfUnchanged(tenant, new Agent
     Id = agentId,
     Tenant = tenant,
     Name = "assistant",
-    SystemPrompt = "",
+    SystemPrompt = "You answer questions about our product.",
     Model = ModelReference.Parse("openai/gpt-4o-mini"),
     Enabled = true,
 }, expectedRowVersion: 0, cancellationToken);
@@ -190,7 +190,7 @@ let assistant: Agent =
         Name = "assistant"
         Description = null
         Model = ModelReference.Parse "openai/gpt-4o-mini"
-        SystemPrompt = ""
+        SystemPrompt = "You answer questions about our product."
         EnvironmentVariables = null
         PermissionDefaults = null
         ToolSelection = null

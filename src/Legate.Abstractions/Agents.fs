@@ -395,8 +395,8 @@ type Agent =
         /// The model the agent runs on; the registry resolves the
         /// reference's provider segment before a turn runs.
         Model: ModelReference
-        /// The agent's instructions. They reach the model only when the agent
-        /// runs as a sub-agent; for a session of its own, supply
+        /// The agent's instructions. The model gets them as the system prompt
+        /// of every turn, before the files in
         /// <see cref="P:Legate.SessionOptions.HostInstructionFiles" />.
         SystemPrompt: string
         /// The environment variable names the agent's workspace sets, or

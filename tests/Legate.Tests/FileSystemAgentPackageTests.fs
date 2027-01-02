@@ -333,8 +333,8 @@ module FileSystemAgentPackageEdgeTests =
                         textEntries
                             [
                                 ("AGENTS.md", "Be helpful.")
-                                (".agent/skills/deploy/SKILL.md", "deploy")
-                                (".agent/agents/helper/AGENT.md", "helper")
+                                (".agents/skills/deploy/SKILL.md", "deploy")
+                                (".agents/agents/helper/AGENT.md", "helper")
                             ],
                         CancellationToken.None
                     )
@@ -345,7 +345,7 @@ module FileSystemAgentPackageEdgeTests =
                 let versionDir = Path.Combine(agentDir, "versions", "1.0.0")
 
                 Assert.True(File.Exists(Path.Combine(versionDir, "AGENTS.md")))
-                Assert.True(File.Exists(Path.Combine(versionDir, ".agent", "skills", "deploy", "SKILL.md")))
+                Assert.True(File.Exists(Path.Combine(versionDir, ".agents", "skills", "deploy", "SKILL.md")))
                 Assert.True(File.Exists(Path.Combine(agentDir, "versions", "1.0.0.json")))
                 Assert.Equal("1.0.0", File.ReadAllText(Path.Combine(agentDir, "active.txt")).Trim())
                 Assert.Equal("layout", File.ReadAllText(Path.Combine(agentDir, "source.txt")))

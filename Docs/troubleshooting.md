@@ -51,7 +51,14 @@ The previous turn failed or was stopped, or its process died. The message was pr
 
 ## The agent ignores its instructions
 
-`Agent.SystemPrompt` is not sent for a session's own agent. Use `SessionOptions.HostInstructionFiles`, as [Agents](agents.md) shows. A file that is missing or unreadable is skipped without a message, so check the path.
+- An agent [from a folder](agents.md#load-an-agent-from-a-folder) keeps its last working version when an edit contains a mistake. Look for "keeps using the version of this agent that loaded before" in the log.
+- A file in `SessionOptions.HostInstructionFiles` that is missing or cannot be read is left out. Look for "could not be read, so the turn runs without it" in the log.
+- To see what the model receives, test with a [scripted model](testing.md). The first message contains all the instructions.
+
+## The agent does not use a skill
+
+- The description does not say when the skill is useful. The agent sees only the [name and description](agent-bundle-spec.md#skills) until it loads the skill.
+- A sub-agent has a `tools` list without `skill`.
 
 ## The agent does not use a tool
 

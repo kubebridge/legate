@@ -17,7 +17,7 @@ if (await agents.GetAgent(TenantId.Default, agentId, cancellationToken) is null)
         Id = agentId,
         Tenant = TenantId.Default,
         Name = "reporter",
-        SystemPrompt = "",
+        SystemPrompt = "You write short reports about yesterday's orders.",
         Model = ModelReference.Parse("openai/gpt-4o-mini"),
         Enabled = true,
         Schedule = new AgentSchedule
@@ -42,7 +42,7 @@ let reporter: Agent =
         Name = "reporter"
         Description = null
         Model = ModelReference.Parse "openai/gpt-4o-mini"
-        SystemPrompt = ""
+        SystemPrompt = "You write short reports about yesterday's orders."
         EnvironmentVariables = null
         PermissionDefaults = null
         ToolSelection = null

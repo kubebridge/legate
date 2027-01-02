@@ -129,7 +129,7 @@ An agent that names no model uses `Legate:Llm:DefaultModel`, or the default mode
 `UseLegate` binds a `SessionClient` to each request. It adds no endpoints and no authentication: anyone who can reach `/ask` can use your model account until you protect the route.
 
 > [!NOTE]
-> To give the agent instructions, use `SessionOptions.HostInstructionFiles`. Version 0.2.0 stores `Agent.SystemPrompt` but does not send it to the model in an ordinary session. [Agents](agents.md#give-an-agent-instructions) shows how.
+> To give the agent instructions, set its `SystemPrompt`, or [load it from a folder](agents.md#load-an-agent-from-a-folder) that holds its instructions and skills.
 
 ## Keep sessions after a restart
 
