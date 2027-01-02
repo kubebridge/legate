@@ -15,7 +15,7 @@ open Microsoft.Extensions.Logging.Abstractions
 
 // The read-only IAgentStore of a host that adds agents from folders or in
 // code. Reads merge three layers by name, and later layers win: the store from
-// AgentsBuilder.UseStore, the bundles from AgentsBuilder.AddFromDirectory, then
+// AgentsBuilder.UseStore, the bundles from AgentsBuilder.AddFromBundle, then
 // the agents from AgentsBuilder.Add. Bundles and agents from code belong to
 // TenantId.Default only, so other tenants see the backing store alone. Every
 // write throws ReadOnlyAgentStoreException.
@@ -25,7 +25,7 @@ open Microsoft.Extensions.Logging.Abstractions
 
 /// The store that adds agents from folders and from code to the host's own
 /// store. Internal: hosts reach it through
-/// <c>AgentsBuilder.AddFromDirectory</c> and <c>AgentsBuilder.Add</c>, never
+/// <c>AgentsBuilder.AddFromBundle</c> and <c>AgentsBuilder.Add</c>, never
 /// by construction.
 type internal FileAgentStore
     (backing: IAgentStore | null, bundles: AgentBundleCatalog, codeDefined: IReadOnlyList<Agent>) =
@@ -142,7 +142,12 @@ module internal FileAgentStoreRegistration =
                         | null -> NullLogger.Instance
                         | registered -> registered
 
-                    AgentBundleCatalog(provider.GetServices<AgentBundleRegistration>(), baseFolder, logger))
+                    AgentBundleCatalog(
+                        provider.GetServices<AgentBundleRegistration>(),
+                        agents.FileAgents |> Seq.map (fun agent -> agent.Name),
+                        baseFolder,
+                        logger
+                    ))
             )
 
             let prior =

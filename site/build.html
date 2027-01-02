@@ -95,20 +95,13 @@
     <div class="show">
 <div class="tabs">
 <div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet="register"><span class="k">var</span> builder = WebApplication.<span class="f">CreateBuilder</span>(args);
-<span class="k">var</span> agentId = AgentId.<span class="f">Parse</span>(<span class="s">"01ARZ3NDEKTSV4RRFFQ69G5FAV"</span>);
 builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate =&gt;
 {
     legate.Llm.<span class="f">AddOpenAI</span>();
     legate.Agents.<span class="f">Add</span>(<span class="s">"assistant"</span>, agent =&gt;
-    {
-        agent.Id = agentId;
-        agent.Model = ModelReference.<span class="f">Parse</span>(<span class="s">"openai/gpt-4o-mini"</span>);
-    });
+        agent.Model = ModelReference.<span class="f">Parse</span>(<span class="s">"openai/gpt-4o-mini"</span>));
 });</code></pre></div>
-<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet-fs="agent"><span class="k">let</span> agentId = AgentId.<span class="f">Parse</span> <span class="s">"01ARZ3NDEKTSV4RRFFQ69G5FAV"</span>
-
-<span class="k">let</span> assistant (agent: AgentOptions) =
-    agent.Id &lt;- agentId
+<div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="register-runtime"><code data-snippet-fs="agent"><span class="k">let</span> assistant (agent: AgentOptions) =
     agent.Model &lt;- ModelReference.<span class="f">Parse</span> <span class="s">"openai/gpt-4o-mini"</span></code>
 
 <span class="c">// In main:</span>
@@ -150,14 +143,14 @@ app.<span class="f">UseLegate</span>()</code></pre></div>
 <div class="tabs">
 <div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet="handler">app.<span class="f">MapPost</span>(<span class="s">"/ask"</span>, <span class="k">async</span> (SessionClient client) =&gt;
 {
-    <span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(agentId);
+    <span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(<span class="s">"assistant"</span>);
     <span class="k">var</span> result = <span class="k">await</span> client.<span class="f">PromptAndWaitAsync</span>(
         session.Id, <span class="s">"Hello, Legate!"</span>);
     <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText);
 });</code></pre></div>
 <div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="prompt-session"><code data-snippet-fs="ask"><span class="k">let</span> ask (client: SessionClient) =
     <span class="k">task</span> {
-        <span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId)
+        <span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(<span class="s">"assistant"</span>)
         <span class="k">let</span>! result = client.<span class="f">PromptAndWaitAsync</span>(session.Id, <span class="s">"Hello, Legate!"</span>)
         <span class="k">return</span> Results.<span class="f">Ok</span>(result.AssistantText)
     }</code>

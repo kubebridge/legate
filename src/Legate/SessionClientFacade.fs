@@ -168,6 +168,21 @@ type SessionClientOperations =
     static member OpenSessionAsync(client: SessionClient, agentId: AgentId, cancellationToken: CancellationToken) =
         SessionClientOperations.OpenSessionAsync(client, agentId, null, cancellationToken)
 
+    /// Opens with the named agent, fresh interactive defaults and CancellationToken.None.
+    [<Extension>]
+    static member OpenSessionAsync(client: SessionClient, agentName: string) =
+        SessionClientOperations.OpenSessionAsync(client, agentName, null, CancellationToken.None)
+
+    /// Opens with the named agent, the supplied options and CancellationToken.None; null creates fresh interactive defaults.
+    [<Extension>]
+    static member OpenSessionAsync(client: SessionClient, agentName: string, options: SessionOptions | null) =
+        SessionClientOperations.OpenSessionAsync(client, agentName, options, CancellationToken.None)
+
+    /// Opens with the named agent and fresh interactive defaults; the token cancels only this open operation.
+    [<Extension>]
+    static member OpenSessionAsync(client: SessionClient, agentName: string, cancellationToken: CancellationToken) =
+        SessionClientOperations.OpenSessionAsync(client, agentName, null, cancellationToken)
+
     /// Prompts with Queue delivery and CancellationToken.None.
     [<Extension>]
     static member PromptAsync(client: SessionClient, sessionId: SessionId, message: UserMessage) =
@@ -372,6 +387,43 @@ type SessionClientOperations =
                     return raise (AgentDisabledException(agentId, sprintf "Agent %O is disabled." agentId))
                 else
                     return ()
+        }
+
+    /// Finds the enabled agent with a name. Agent stores do not keep names
+    /// unique, so a name that several agents have is refused.
+    /// <param name="client">The session client. Must not be null.</param>
+    /// <param name="agentName">The name, in its exact case.</param>
+    /// <param name="cancellationToken">Abandons the read.</param>
+    static member private RequireAgentByNameAsync
+        (client: SessionClient, agentName: string, cancellationToken: CancellationToken)
+        : Task<Agent> =
+        task {
+            let! registered =
+                match client.Agents with
+                | Some agents -> agents.ListAgents(client.Tenant, cancellationToken)
+                | None -> Task.FromResult(Array.empty<Agent> :> IReadOnlyList<Agent>)
+
+            let named =
+                registered
+                |> Seq.filter (fun agent -> String.Equals(agent.Name, agentName, StringComparison.Ordinal))
+                |> Seq.toList
+
+            match named, named |> List.filter (fun agent -> agent.Enabled) with
+            | _, [ agent ] -> return agent
+            | [], _ ->
+                return
+                    raise (
+                        AgentNotFoundException(
+                            agentName,
+                            $"No agent named '{agentName}' exists in tenant '{client.Tenant}'."
+                        )
+                    )
+            | disabled :: _, [] ->
+                return raise (AgentDisabledException(disabled.Id, $"The agent '{agentName}' is disabled."))
+            | _ ->
+                return
+                    invalidOp
+                        $"Several agents in tenant '{client.Tenant}' are named '{agentName}'. Open the session with the agent's ID."
         }
 
     /// Snapshots the source options for a fork: every field verbatim, with
@@ -611,6 +663,29 @@ type SessionClientOperations =
                 ()
 
             return created
+        }
+
+    /// Opens a session with the agent that has a name. The session keeps the
+    /// agent's id, so it still works when the agent is renamed but keeps its
+    /// id.
+    /// <param name="client">The session client. Must not be null.</param>
+    /// <param name="agentName">The name of the agent the session converses with, in its exact case.</param>
+    /// <param name="options">The options the session opens with, or null for interactive defaults.</param>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The stored session.</returns>
+    /// <exception cref="T:Legate.AgentNotFoundException">The client's tenant has no agent with that name.</exception>
+    /// <exception cref="T:Legate.AgentDisabledException">The agent is disabled.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Several enabled agents have that name.</exception>
+    [<Extension>]
+    static member OpenSessionAsync
+        (client: SessionClient, agentName: string, options: SessionOptions | null, cancellationToken: CancellationToken)
+        : Task<Session> =
+        ArgumentNullException.ThrowIfNull(client)
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentName)
+
+        task {
+            let! agent = SessionClientOperations.RequireAgentByNameAsync(client, agentName, cancellationToken)
+            return! SessionClientOperations.OpenSessionAsync(client, agent.Id, options, cancellationToken)
         }
 
     /// Prompts a session with a delivery mode: Queue appends and acts on

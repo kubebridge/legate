@@ -13,11 +13,11 @@ An example of an agent bundle for Legate: a support agent with one skill and one
 Put the folder next to your application, for example in `agents/support`, and load it:
 
 ```csharp
-legate.Agents.AddFromDirectory("agents/support");
+legate.Agents.AddFromBundle("agents/support");
 ```
 
 ```fsharp
-legate.Agents.AddFromDirectory "agents/support"
+legate.Agents.AddFromBundle("agents/support")
 ```
 
 The specification describes every file: https://legate.kubebridge.com/docs/agent-bundle-spec.html

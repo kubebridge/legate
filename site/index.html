@@ -220,16 +220,12 @@ dotnet add package Legate.Llm.OpenAI</code></pre></div>
 <b>using</b> Legate.Llm.OpenAI;
 
 <b>var</b> builder = WebApplication.CreateBuilder(args);
-<b>var</b> agentId = AgentId.Parse(<q>"01ARZ3NDEKTSV4RRFFQ69G5FAV"</q>);
 
 builder.Services.<em>AddLegate</em>(builder.Configuration, legate =&gt;
 {
     legate.Llm.AddOpenAI();
     legate.Agents.Add(<q>"assistant"</q>, agent =&gt;
-    {
-        agent.Id = agentId;
-        agent.Model = ModelReference.Parse(<q>"openai/gpt-4o-mini"</q>);
-    });
+        agent.Model = ModelReference.Parse(<q>"openai/gpt-4o-mini"</q>));
 });
 
 <b>var</b> app = builder.Build();
@@ -237,7 +233,7 @@ app.<em>UseLegate</em>();
 
 app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
 {
-    <b>var</b> session = <b>await</b> client.<em>OpenSessionAsync</em>(agentId);
+    <b>var</b> session = <b>await</b> client.<em>OpenSessionAsync</em>(<q>"assistant"</q>);
     <b>var</b> result = <b>await</b> client.<em>PromptAndWaitAsync</em>(
         session.Id, <q>"Hello, Legate!"</q>);
     <b>return</b> Results.Ok(result.AssistantText);
@@ -254,15 +250,12 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
 <b>open</b> Legate.AspNetCore
 <b>open</b> Legate.Llm.OpenAI
 
-<b>let</b> agentId = AgentId.Parse <q>"01ARZ3NDEKTSV4RRFFQ69G5FAV"</q>
-
 <b>let</b> assistant (agent: AgentOptions) =
-    agent.Id &lt;- agentId
     agent.Model &lt;- ModelReference.Parse <q>"openai/gpt-4o-mini"</q>
 
 <b>let</b> ask (client: SessionClient) =
     <b>task</b> {
-        <b>let</b>! session = client.<em>OpenSessionAsync</em>(agentId)
+        <b>let</b>! session = client.<em>OpenSessionAsync</em>(<q>"assistant"</q>)
         <b>let</b>! result = client.<em>PromptAndWaitAsync</em>(session.Id, <q>"Hello, Legate!"</q>)
         <b>return</b> Results.Ok(result.AssistantText)
     }

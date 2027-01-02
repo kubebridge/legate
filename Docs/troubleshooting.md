@@ -35,7 +35,7 @@ for evt in events do
 | `PermissionRequestedEvent` | The turn waits for an [approval](approvals.md). |
 | `TurnFailedEvent` | The turn failed. `TurnFailedEvent.Reason` says why. |
 
-For the first case, check that the `AgentId` is the same as before a restart. Agents need a fixed ID.
+For the first case, compare `Session.AgentId` with the IDs of your agents. An agent gets another ID when you [rename it](agents.md#rename-an-agent).
 
 ## PromptAsync throws "Current target refused execution admission"
 
@@ -51,7 +51,7 @@ The previous turn failed or was stopped, or its process died. The message was pr
 
 ## The agent ignores its instructions
 
-- An agent [from a folder](agents.md#load-an-agent-from-a-folder) keeps its last working version when an edit contains a mistake. Look for "keeps using the version of this agent that loaded before" in the log.
+- An agent [from a bundle](agents.md#load-an-agent-from-a-folder) keeps its last working version when an edit contains a mistake. Look for "keeps using the version of this agent that loaded before" in the log.
 - A file in `SessionOptions.HostInstructionFiles` that is missing or cannot be read is left out. Look for "could not be read, so the turn runs without it" in the log.
 - To see what the model receives, test with a [scripted model](testing.md). The first message contains all the instructions.
 
@@ -95,4 +95,4 @@ If start-up ends with "The cluster start timed out", see [If the first server do
 
 ## A schedule does not run
 
-Schedules stop working when you call `Agents.Add` or `Agents.AddFromDirectory` anywhere. Check also that both `Agent.Enabled` and `AgentSchedule.Enabled` are true. See [Run an agent on a schedule](schedules.md).
+Schedules stop working when you call `Agents.Add` or `Agents.AddFromBundle` anywhere. Check also that both `Agent.Enabled` and `AgentSchedule.Enabled` are true. See [Run an agent on a schedule](schedules.md).

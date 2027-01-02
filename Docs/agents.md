@@ -1,36 +1,57 @@
 # Agents
 
-An agent is a named definition that sessions refer to by ID. This page shows how to define agents in code, in a folder or in a database, choose a model for each, and let one agent hand work to another.
+An agent is a named set of instructions and settings that sessions work with. This page shows how to define agents in code, in a folder or in a database, choose a model for each, and let one agent hand work to another.
 
 ## Register an agent in code
 
 ```csharp tab="C#"
-var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
-
 legate.Agents.Add("support", agent =>
+    agent.SystemPrompt = "You answer questions from customers of an online shop.");
+```
+
+```fsharp tab="F#"
+legate.Agents.Add(
+    "support",
+    fun agent -> agent.SystemPrompt <- "You answer questions from customers of an online shop."
+)
+```
+
+The model gets `SystemPrompt` in every turn. Open a session with the agent's name:
+
+```csharp tab="C#"
+var session = await client.OpenSessionAsync("support");
+```
+
+```fsharp tab="F#"
+let! session = client.OpenSessionAsync("support")
+```
+
+Write the name in the same case. A name that no agent has throws `AgentNotFoundException`.
+
+An agent added this way is enabled and belongs to `TenantId.Default`.
+
+### Rename an agent
+
+A session stores the ID of its agent, and Legate makes that ID from the agent's name. It stays the same when the application restarts, and when you move the agent from code to a folder. It changes when you rename the agent, and the existing sessions can then no longer run.
+
+To keep them, set `Id` to the old value, which you find in `Session.AgentId`:
+
+```csharp tab="C#"
+legate.Agents.Add("helpdesk", agent =>
 {
-    agent.Id = agentId;
+    agent.Id = AgentId.Parse("7SYM948F7PEJ8WFFFPSNZPAQ87");
     agent.SystemPrompt = "You answer questions from customers of an online shop.";
 });
 ```
 
 ```fsharp tab="F#"
-let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-
 legate.Agents.Add(
-    "support",
+    "helpdesk",
     fun agent ->
-        agent.Id <- agentId
+        agent.Id <- AgentId.Parse "7SYM948F7PEJ8WFFFPSNZPAQ87"
         agent.SystemPrompt <- "You answer questions from customers of an online shop."
 )
 ```
-
-The model gets `SystemPrompt` in every turn.
-
-Generate the ID once with `AgentId.New()` and keep it in your source or configuration. Stored sessions point to it. If you leave it out, the agent gets a new ID each time the process starts, and older sessions can no longer run.
-
-An agent added this way is enabled and belongs to `TenantId.Default`.
-
 ## Load an agent from a folder
 
 Longer instructions are easier to edit in files. Put them in a folder with a file named `AGENTS.md`:
@@ -46,24 +67,31 @@ You answer questions from customers of an online shop.
 - Never promise a delivery date.
 ```
 
-Then register the folder:
+Then load the folder:
 
 ```csharp tab="C#"
-legate.Agents.AddFromDirectory(
-    "agents/support", agent => agent.Id = agentId);
+legate.Agents.AddFromBundle("agents/support");
 ```
 
 ```fsharp tab="F#"
-legate.Agents.AddFromDirectory(
-    "agents/support",
-    fun agent -> agent.Id <- agentId
-)
+legate.Agents.AddFromBundle("agents/support")
 ```
 
-The folder can also hold [skills](#add-a-skill) and the agent's own sub-agents. The [agent bundle specification](agent-bundle-spec.md) describes all the files and has a template to download.
+Such a folder is called an agent bundle. It can also hold [skills](#add-a-skill) and the agent's own sub-agents. The [agent bundle specification](agent-bundle-spec.md) describes all the files and has a template to download.
 
-Call `AddFromDirectory` once for each agent. The function you pass starts with the values from the folder and can change them, for example to use another model in production. It is optional. Without it, Legate makes the agent's ID from its name, so the ID stays the same until you rename the agent.
+Call `AddFromBundle` once for each agent. To change a setting in code, for example to use another model in production, pass a function. It starts with the values from the bundle:
 
+```csharp tab="C#"
+legate.Agents.AddFromBundle("agents/support", agent =>
+    agent.Model = ModelReference.Parse("openai/gpt-4o"));
+```
+
+```fsharp tab="F#"
+legate.Agents.AddFromBundle(
+    "agents/support",
+    fun agent -> agent.Model <- ModelReference.Parse "openai/gpt-4o"
+)
+```
 Changes to the files apply from the next turn, without a restart.
 
 ### Ship the folder with your application
@@ -77,6 +105,8 @@ Add the folder to the project file, so that it is copied when you build and publ
 ```
 
 A relative path starts at the application's content root, which is normally the folder you start the application from. In a cluster, every node needs the same files.
+
+You can also [make one zip file](agent-bundle-spec.md#zip-files) of the folder and load that instead, with `AddFromBundle("agents/support.zip")`.
 
 > [!WARNING]
 > Anyone who can change these files decides what the agent does. Protect them like your code.
@@ -100,14 +130,14 @@ You do not have to register the skill. `name` must be the name of its folder.
 
 The agent sees the name and description of each skill in every turn. When a question matches, it loads the rest with a tool named `skill`, which Legate adds. Say in the description which requests the skill is for, because the agent decides from that text alone.
 
-A skill can have more files, such as tables and scripts. [Skills](agent-bundle-spec.md#skills) in the specification shows how. Only agents from a folder can have skills.
+A skill can have more files, such as tables and scripts. [Skills](agent-bundle-spec.md#skills) in the specification shows how. Only agents from a bundle can have skills.
 
 ## Add instructions to one session
 
 Name extra files when you open a session:
 
 ```csharp tab="C#"
-var session = await client.OpenSessionAsync(agentId, new SessionOptions
+var session = await client.OpenSessionAsync("support", new SessionOptions
 {
     HostInstructionFiles = [Path.GetFullPath("instructions/holiday-sale.md")],
 });
@@ -115,7 +145,7 @@ var session = await client.OpenSessionAsync(agentId, new SessionOptions
 
 ```fsharp tab="F#"
 let options = SessionOptions(HostInstructionFiles = [| Path.GetFullPath "instructions/holiday-sale.md" |])
-let! session = client.OpenSessionAsync(agentId, options)
+let! session = client.OpenSessionAsync("support", options)
 ```
 
 Legate reads the files at the start of every turn and adds them after the agent's own instructions, in the order you list them. An edit applies to the next turn of existing sessions.
@@ -128,18 +158,13 @@ Set the agent's `Model`:
 
 ```csharp tab="C#"
 legate.Agents.Add("researcher", agent =>
-{
-    agent.Id = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAW");
-    agent.Model = ModelReference.Parse("anthropic/claude-sonnet-5");
-});
+    agent.Model = ModelReference.Parse("anthropic/claude-sonnet-5"));
 ```
 
 ```fsharp tab="F#"
 legate.Agents.Add(
     "researcher",
-    fun agent ->
-        agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAW"
-        agent.Model <- ModelReference.Parse "anthropic/claude-sonnet-5"
+    fun agent -> agent.Model <- ModelReference.Parse "anthropic/claude-sonnet-5"
 )
 ```
 
@@ -155,7 +180,6 @@ When at least one enabled agent has a description, the model gets a tool named `
 ```csharp tab="C#"
 legate.Agents.Add("reviewer", agent =>
 {
-    agent.Id = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAX");
     agent.Description = "Checks a draft reply for tone and factual errors.";
     agent.SystemPrompt = "You review customer replies. List problems only.";
 });
@@ -165,7 +189,6 @@ legate.Agents.Add("reviewer", agent =>
 legate.Agents.Add(
     "reviewer",
     fun agent ->
-        agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAX"
         agent.Description <- "Checks a draft reply for tone and factual errors."
         agent.SystemPrompt <- "You review customer replies. List problems only."
 )
@@ -180,7 +203,7 @@ The sub-agent runs inside the same turn, with its own `SystemPrompt` and `Model`
 
 With a depth of 1, a sub-agent cannot start another. Leave `Description` unset on every agent if you do not want the `task` tool at all.
 
-An agent from a folder can only call the [sub-agents in that folder](agent-bundle-spec.md#sub-agents). If its `AGENTS.md` has a description, agents from code or a database can call it, and it then works with its own skills.
+An agent from a bundle can only call the [sub-agents in that bundle](agent-bundle-spec.md#sub-agents). If its `AGENTS.md` has a description, agents from code or a database can call it, and it then works with its own skills.
 
 ## Keep agents in a database
 
@@ -225,11 +248,13 @@ let support: Agent =
 let! outcome = agents.UpdateIfUnchanged(TenantId.Default, support, 0UL, cancellationToken)
 ```
 
+Names do not have to be unique in the database. If several enabled agents have the same name, open sessions with the `AgentId` instead.
+
 Pass `0` to create an agent. F# records need a value for every field, including those the store fills in. To change an agent, read it first and pass its `Agent.RowVersion`. The result is `AgentUpdated`, or `AgentUpdateConflict` when somebody else changed it in between.
 
 > [!NOTE]
-> Calling `Agents.Add` or `Agents.AddFromDirectory` even once makes the whole agent store read-only. Updates then throw `ReadOnlyAgentStoreException`, and [schedules](schedules.md) do not run. Use either code and folders, or the database.
+> Calling `Agents.Add` or `Agents.AddFromBundle` even once makes the whole agent store read-only. Updates then throw `ReadOnlyAgentStoreException`, and [schedules](schedules.md) do not run. Use either code and bundles, or the database.
 
 ## Fields without effect
 
-These `Agent` members are stored but do nothing for an ordinary session in 0.2.0: `ToolSelection`, `PermissionDefaults`, `EnvironmentVariables` and `PackageReference`. To control tools per agent, check the agent in your [tool source](tools.md#offer-different-tools-to-different-agents).
+These `Agent` members are stored but do nothing for an ordinary session in 0.3.0: `ToolSelection`, `PermissionDefaults`, `EnvironmentVariables` and `PackageReference`. To control tools per agent, check the agent in your [tool source](tools.md#offer-different-tools-to-different-agents).

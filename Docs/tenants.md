@@ -165,7 +165,7 @@ A tenant that is not bound throws `SessionScopeRejectedException`. Tenants are f
 
 ## Add agents for each tenant
 
-`Agents.Add` and `Agents.AddFromDirectory` only register agents for `TenantId.Default`. For any other tenant they are invisible, and a prompt then waits for ever. Store each tenant's agents in its database:
+`Agents.Add` and `Agents.AddFromBundle` only register agents for `TenantId.Default`. For any other tenant they are invisible, and a prompt then waits for ever. Store each tenant's agents in its database:
 
 ```csharp tab="C#"
 var agents = provider.GetRequiredService<IAgentStore>();

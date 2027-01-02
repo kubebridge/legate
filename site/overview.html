@@ -60,7 +60,7 @@
   <section class="example-code" aria-labelledby="example-title">
     <h3 id="example-title">With your host configured</h3>
 <div class="tabs">
-<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="example-title"><code><span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(agentId, ct);
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="example-title"><code><span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(<span class="s">"assistant"</span>, ct);
 
 <span class="k">await</span> client.<span class="f">PromptAsync</span>(
     session.Id, <span class="s">"Review the project."</span>, ct);
@@ -69,7 +69,7 @@
     Console.<span class="f">WriteLine</span>(evt.<span class="f">GetType</span>().Name);</code></pre></div>
 <div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="example-title"><code><span class="k">open</span> FSharp.Control
 
-<span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId, ct)
+<span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(<span class="s">"assistant"</span>, ct)
 <span class="k">let</span>! receipt = client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Review the project."</span>, ct)
 
 <span class="k">for</span> evt <span class="k">in</span> client.<span class="f">Subscribe</span>(session.Id, ct) <span class="k">do</span>

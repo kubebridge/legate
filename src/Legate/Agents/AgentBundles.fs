@@ -11,17 +11,17 @@ open System.Threading.Tasks
 open Legate
 open Microsoft.Extensions.Logging
 
-// Agent bundles: one folder per agent, with an AGENTS.md, skills and
-// sub-agents. Docs/agent-bundle-spec.md is the specification and this file
+// Agent bundles: one folder or zip file per agent, with an AGENTS.md, skills
+// and sub-agents. Docs/agent-bundle-spec.md is the specification and this file
 // implements it, so change them together.
 
 /// The files of one bundle, in the form the skill tool reads packages. A
 /// bundle has one version and cannot be written to.
 [<Sealed>]
-type internal BundleFiles(root: string, skills: string list) =
+type internal BundleFiles(source: IBundleSource, skills: string list) =
 
     static let readOnly () =
-        NotSupportedException "An agent bundle on disk is read-only."
+        NotSupportedException "An agent bundle is read-only."
 
     /// The version the files are read under.
     static member Version = "bundle"
@@ -34,25 +34,13 @@ type internal BundleFiles(root: string, skills: string list) =
             )
 
         member _.ReadFile(_, _, _, path, _) =
-            let file = Path.Combine(root, AgentPackagePaths.Normalise path)
-
-            let stream: Stream | null =
-                if File.Exists file then
-                    new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite ||| FileShare.Delete)
-                else
-                    null
-
-            Task.FromResult stream
+            Task.FromResult(source.Open(AgentPackagePaths.Normalise path))
 
         member _.ListFiles(_, _, _, prefix, _) =
-            let folder = Path.Combine(root, AgentPackagePaths.Normalise prefix)
-
             let files =
-                if Directory.Exists folder then
-                    Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
-                    |> Array.map (fun file -> Path.GetRelativePath(root, file).Replace('\\', '/'))
-                else
-                    Array.empty
+                AgentPackagePaths.Normalise prefix
+                |> BundleSource.allFiles source
+                |> List.toArray
 
             Array.Sort(files, StringComparer.Ordinal)
             Task.FromResult(files :> IReadOnlyList<string>)
@@ -71,8 +59,8 @@ type internal BundleFiles(root: string, skills: string list) =
 /// One loaded bundle.
 type internal AgentBundle =
     {
-        /// The folder the bundle was read from.
-        Root: string
+        /// The folder or zip file the bundle was read from.
+        Source: IBundleSource
         /// The agent that <c>AGENTS.md</c> defines.
         Agent: Agent
         /// The agent's skills, in name order.
@@ -83,7 +71,7 @@ type internal AgentBundle =
         Files: IAgentPackageStore
     }
 
-/// Reads bundles from disk.
+/// Reads bundles.
 module internal AgentBundles =
 
     /// The page that describes the format, named in startup errors.
@@ -107,63 +95,76 @@ module internal AgentBundles =
         let hash = SHA256.HashData(Encoding.UTF8.GetBytes(scope + "\n" + name))
         AgentId.Parse(Ulid(ReadOnlySpan<byte>(hash, 0, 16)).ToString())
 
+    /// The ID of an agent that the host adds from a folder or in code without
+    /// setting one. Both use the same rule, so an agent keeps its sessions when
+    /// it moves from code to a folder.
+    /// <param name="name">The agent's name.</param>
+    /// <returns>The agent's ID.</returns>
+    let agentIdOf (name: string) : AgentId = idOf "legate/agent" name
+
     /// Finds a file by its exact name, also where the file system ignores
     /// case, so that a bundle that loads on one machine loads on all.
-    let private findFile (folder: string) (name: string) : string option =
-        let names =
-            Directory.GetFiles folder
-            |> Array.map (fun file -> string (Path.GetFileName file))
+    let private findFile (source: IBundleSource) (folder: string) (name: string) : string option =
+        let names = source.FilesIn folder
 
-        if Array.contains name names then
-            Some(Path.Combine(folder, name))
+        if List.contains name names then
+            Some(BundleSource.combine folder name)
         else
             match
                 names
-                |> Array.tryFind (fun other -> String.Equals(other, name, StringComparison.OrdinalIgnoreCase))
+                |> List.tryFind (fun other -> String.Equals(other, name, StringComparison.OrdinalIgnoreCase))
             with
-            | Some other -> fail $"Rename '{Path.Combine(folder, other)}' to '{name}': the case of the name matters."
+            | Some other ->
+                let path = source.Describe(BundleSource.combine folder other)
+                fail $"Rename '{path}' to '{name}': the case of the name matters."
             | None -> None
 
     /// Lists the folders below one of the bundle's folders, each with the
     /// file that defines it.
-    let private definitions (parent: string) (fileName: string) : (string * string) list =
-        if not (Directory.Exists parent) then
-            []
-        else
-            [
-                for folder in
-                    Directory.GetDirectories parent
-                    |> Array.sortWith (fun a b -> String.CompareOrdinal(a, b)) do
-                    let name = string (Path.GetFileName folder)
+    let private definitions (source: IBundleSource) (parent: string) (fileName: string) : (string * string) list =
+        [
+            for name in source.FoldersIn parent do
+                let folder = BundleSource.combine parent name
 
-                    if name.Length > MaxNameLength || not (namePattern.IsMatch name) then
-                        fail
-                            $"Rename the folder '{folder}'. Its name can have up to {MaxNameLength} lowercase letters, digits and single hyphens, for example 'refund-policy'."
+                if name.Length > MaxNameLength || not (namePattern.IsMatch name) then
+                    fail
+                        $"Rename the folder '{source.Describe folder}'. Its name can have up to {MaxNameLength} lowercase letters, digits and single hyphens, for example 'refund-policy'."
 
-                    match findFile folder fileName with
-                    | Some file -> name, file
-                    | None -> fail $"The folder '{folder}' has no {fileName}."
-            ]
+                match findFile source folder fileName with
+                | Some file -> name, file
+                | None -> fail $"The folder '{source.Describe folder}' has no {fileName}."
+        ]
 
-    /// Explains why a folder is not a bundle.
-    let private missingAgentsFile (root: string) : 'T =
-        let hasAgentsFile (folder: string) =
-            File.Exists(Path.Combine(folder, "AGENTS.md"))
+    /// Explains why a folder or a zip file is not a bundle.
+    let private missingAgentsFile (source: IBundleSource) : 'T =
+        let child =
+            source.FoldersIn ""
+            |> List.tryFind (fun folder -> source.FilesIn folder |> List.contains "AGENTS.md")
 
-        match Directory.GetDirectories root |> Array.tryFind hasAgentsFile with
-        | Some child ->
+        let oldFile =
+            source.FilesIn ""
+            |> List.tryFind (fun file -> file.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+
+        match source.Format, child, oldFile with
+        | Folder, Some child, _ ->
             fail
-                $"The folder '{root}' has no AGENTS.md, but the folder '{Path.GetFileName child}' in it does. Call AddFromDirectory once for each agent, with the folder that holds its AGENTS.md."
-        | None ->
-            match Directory.GetFiles(root, "*.md") |> Array.tryHead with
-            | Some file ->
-                fail
-                    $"The folder '{root}' has no AGENTS.md. Legate no longer reads separate agent files such as '{Path.GetFileName file}'. Give each agent its own folder with an AGENTS.md: {SpecUrl}"
-            | None -> fail $"The folder '{root}' has no AGENTS.md, so it is not an agent bundle: {SpecUrl}"
+                $"The folder '{source.Location}' has no AGENTS.md, but the folder '{child}' in it does. Call AddFromBundle once for each agent, with the folder that holds its AGENTS.md."
+        | Folder, None, Some file ->
+            fail
+                $"The folder '{source.Location}' has no AGENTS.md. Legate no longer reads separate agent files such as '{file}'. Give each agent its own folder with an AGENTS.md: {SpecUrl}"
+        | Folder, None, None ->
+            fail $"The folder '{source.Location}' has no AGENTS.md, so it is not an agent bundle: {SpecUrl}"
+        | Zip, Some child, _ ->
+            fail
+                $"The zip file '{source.Location}' has no AGENTS.md at its top, but the folder '{child}' in it does. Make one zip file for each agent, from the folder that holds its AGENTS.md."
+        | Zip, None, _ ->
+            fail $"The zip file '{source.Location}' has no AGENTS.md, so it is not an agent bundle: {SpecUrl}"
 
-    let private toAgent (id: AgentId) (path: string) (definition: AgentFileParser.AgentFileDefinition) : Agent =
-        let stamp = DateTimeOffset(File.GetLastWriteTimeUtc path, TimeSpan.Zero)
-
+    let private toAgent
+        (id: AgentId)
+        (stamp: DateTimeOffset)
+        (definition: AgentFileParser.AgentFileDefinition)
+        : Agent =
         {
             Id = id
             Tenant = TenantId.Default
@@ -182,66 +183,63 @@ module internal AgentBundles =
             UpdatedAt = stamp
         }
 
-    let private read (root: string) (configure: Agent -> Agent) : AgentBundle =
-        if not (Directory.Exists root) then
-            fail $"The agent bundle folder '{root}' does not exist."
+    let private read (source: IBundleSource) (configure: Agent -> Agent) : AgentBundle =
+        /// Parses a file under the name that errors show.
+        let parse (parser: string -> string -> 'T) (path: string) : 'T =
+            let shown = source.Describe path
+
+            match source.Open path with
+            | null -> fail $"The agent bundle file '{shown}' does not exist."
+            | content -> parser shown (AgentFileParser.readText shown content)
 
         let agentsFile =
-            findFile root "AGENTS.md"
-            |> Option.defaultWith (fun () -> missingAgentsFile root)
+            findFile source "" "AGENTS.md"
+            |> Option.defaultWith (fun () -> missingAgentsFile source)
 
-        let definition = AgentFileParser.parseAgent agentsFile
+        let definition = parse AgentFileParser.parseAgent agentsFile
 
         let agent =
-            toAgent (idOf "legate/agent" definition.Name) agentsFile definition |> configure
+            toAgent (agentIdOf definition.Name) (source.ModifiedAt agentsFile) definition
+            |> configure
 
         let skills =
-            definitions (Path.Combine(root, ".agents", "skills")) "SKILL.md"
-            |> List.map (fun (name, file) -> AgentFileParser.parseSkill name file)
+            definitions source ".agents/skills" "SKILL.md"
+            |> List.map (fun (name, file) -> parse (AgentFileParser.parseSkill name) file)
 
         let subAgents =
-            definitions (Path.Combine(root, ".agents", "agents")) "AGENT.md"
+            definitions source ".agents/agents" "AGENT.md"
             |> List.map (fun (name, file) ->
-                AgentFileParser.parseSubAgent name file
-                |> toAgent (idOf $"legate/agent/{agent.Id}" name) file)
+                parse (AgentFileParser.parseSubAgent name) file
+                |> toAgent (idOf $"legate/agent/{agent.Id}" name) (source.ModifiedAt file))
 
         {
-            Root = root
+            Source = source
             Agent = agent
             Skills = skills
             SubAgents = subAgents
-            Files = BundleFiles(root, skills |> List.map (fun skill -> skill.Name))
+            Files = BundleFiles(source, skills |> List.map (fun skill -> skill.Name))
         }
 
     /// Loads one bundle.
-    /// <param name="root">The full path of the bundle's folder.</param>
+    /// <param name="source">The bundle's files.</param>
     /// <param name="configure">Applies the host's own settings to the agent.</param>
     /// <returns>The bundle.</returns>
-    /// <exception cref="T:Legate.ExecutionSetupException">The folder is not a valid bundle.</exception>
-    let load (root: string) (configure: Agent -> Agent) : AgentBundle =
-        try
-            read root configure
-        with
-        | :? IOException as error -> fail $"The agent bundle '{root}' could not be read: {error.Message}"
-        | :? UnauthorizedAccessException as error ->
-            fail $"The agent bundle '{root}' could not be read: {error.Message}"
+    /// <exception cref="T:Legate.ExecutionSetupException">The bundle is not valid.</exception>
+    let load (source: IBundleSource) (configure: Agent -> Agent) : AgentBundle =
+        BundleSource.reading source.Location (fun () -> read source configure)
 
     /// Lists the folders that look like part of the bundle and are not read.
-    /// <param name="root">The full path of the bundle's folder.</param>
+    /// <param name="source">The bundle's files.</param>
     /// <returns>The folders, relative to the bundle.</returns>
-    let ignoredFolders (root: string) : string list =
+    let ignoredFolders (source: IBundleSource) : string list =
         [
-            "skills", "SKILL.md"
-            "agents", "AGENT.md"
-            ".agent", "*.md"
+            "skills", "/SKILL.md"
+            "agents", "/AGENT.md"
+            ".agent", ".md"
         ]
-        |> List.filter (fun (folder, file) ->
-            let path = Path.Combine(root, folder)
-
-            Directory.Exists path
-            && Directory.EnumerateFiles(path, file, SearchOption.AllDirectories)
-               |> Seq.isEmpty
-               |> not)
+        |> List.filter (fun (folder, ending) ->
+            BundleSource.allFiles source folder
+            |> List.exists (fun path -> path.EndsWith(ending, StringComparison.OrdinalIgnoreCase)))
         |> List.map fst
 
     /// The list of skills the model chooses from, or null without skills.
@@ -255,7 +253,7 @@ module internal AgentBundles =
         | _ -> null
 
 /// One bundle the host registered.
-/// <param name="path">The bundle's folder, as the host wrote it.</param>
+/// <param name="path">The bundle's folder or zip file, as the host wrote it.</param>
 /// <param name="configure">Applies the host's own settings to the agent.</param>
 [<Sealed>]
 type internal AgentBundleRegistration(path: string, configure: Agent -> Agent) =
@@ -267,7 +265,7 @@ type internal AgentBundleRegistration(path: string, configure: Agent -> Agent) =
 /// loaded, a later mistake in its files is logged and the last good version
 /// stays in use, so that an edit never stops a running application.
 [<Sealed>]
-type internal LiveAgentBundle(root: string, configure: Agent -> Agent, logger: ILogger) =
+type internal LiveAgentBundle(openSource: unit -> IBundleSource, configure: Agent -> Agent, logger: ILogger) =
 
     let gate = obj ()
     let mutable current: AgentBundle option = None
@@ -281,19 +279,17 @@ type internal LiveAgentBundle(root: string, configure: Agent -> Agent, logger: I
         | Some loaded -> { configured with Id = loaded.Agent.Id }
         | None -> configured
 
-    member _.Root = root
-
     /// The bundle as it is on disk now, or the last version that loaded.
     member _.Read() : AgentBundle =
         lock gate (fun () ->
             match current with
             | None ->
-                let loaded = AgentBundles.load root configureKeepingId
+                let loaded = AgentBundles.load (openSource ()) configureKeepingId
                 current <- Some loaded
                 loaded
             | Some last ->
                 try
-                    let loaded = AgentBundles.load root configureKeepingId
+                    let loaded = AgentBundles.load (openSource ()) configureKeepingId
                     current <- Some loaded
                     reported <- ""
                     loaded
@@ -310,26 +306,36 @@ type internal LiveAgentBundle(root: string, configure: Agent -> Agent, logger: I
 
 /// Every bundle the host registered.
 /// <param name="registrations">The registered bundles, in call order.</param>
+/// <param name="replaced">The names of the agents from code, which replace a bundle with the same name.</param>
 /// <param name="baseFolder">The folder that relative paths start from.</param>
 /// <param name="logger">Reports problems that do not stop the application.</param>
 [<Sealed>]
-type internal AgentBundleCatalog(registrations: AgentBundleRegistration seq, baseFolder: string, logger: ILogger) =
+type internal AgentBundleCatalog
+    (registrations: AgentBundleRegistration seq, replaced: string seq, baseFolder: string, logger: ILogger) =
+
+    let replaced = Set.ofSeq replaced
 
     let bundles =
         registrations
         |> Seq.map (fun registration ->
-            LiveAgentBundle(Path.GetFullPath(registration.Path, baseFolder), registration.Configure, logger))
+            LiveAgentBundle(
+                BundleSource.at (Path.GetFullPath(registration.Path, baseFolder)),
+                registration.Configure,
+                logger
+            ))
         |> Seq.toList
 
     /// Reads every bundle, in call order.
     member _.Read() : AgentBundle list =
         bundles |> List.map (fun bundle -> bundle.Read())
 
-    /// Finds the bundle of an agent.
+    /// Finds the bundle of an agent. An agent from code can have the name and
+    /// the ID of a bundle that it replaces, and gets nothing from it.
     /// <param name="id">The agent's ID.</param>
     /// <returns>The bundle, or None when the agent does not come from one.</returns>
     member this.Find(id: AgentId) : AgentBundle option =
-        this.Read() |> List.tryFind (fun bundle -> bundle.Agent.Id.Equals id)
+        this.Read()
+        |> List.tryFind (fun bundle -> bundle.Agent.Id.Equals id && not (replaced.Contains bundle.Agent.Name))
 
     /// Stops startup when a bundle is not valid.
     /// <exception cref="T:System.InvalidOperationException">A bundle is not valid, or two bundles define the same agent.</exception>
@@ -345,16 +351,16 @@ type internal AgentBundleCatalog(registrations: AgentBundleRegistration seq, bas
                 match same with
                 | first :: second :: _ ->
                     invalidOp
-                        $"The agent bundles '{first.Root}' and '{second.Root}' have the same {what} '{value}'. Give each agent its own."
+                        $"The agent bundles '{first.Source.Location}' and '{second.Source.Location}' have the same {what} '{value}'. Give each agent its own."
                 | _ -> ()
 
         rejectDuplicates "name" (fun bundle -> bundle.Agent.Name)
         rejectDuplicates "ID" (fun bundle -> string bundle.Agent.Id)
 
         for bundle in loaded do
-            for folder in AgentBundles.ignoredFolders bundle.Root do
+            for folder in AgentBundles.ignoredFolders bundle.Source do
                 logger.LogWarning(
                     "The folder {Folder} of the agent bundle {Root} is not used. Skills belong in .agents/skills and sub-agents in .agents/agents.",
                     folder,
-                    bundle.Root
+                    bundle.Source.Location
                 )

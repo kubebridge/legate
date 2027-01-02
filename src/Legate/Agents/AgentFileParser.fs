@@ -39,13 +39,15 @@ let fail (path: string) (problem: string) : 'T =
     raise (ExecutionSetupException $"The agent bundle file '{path}' {problem}")
 
 /// Reads one file of a bundle as text, with line feeds as line breaks.
-/// <param name="path">The file to read.</param>
+/// <param name="path">The file, as errors name it.</param>
+/// <param name="content">The content of the file.</param>
 /// <returns>The text.</returns>
-let readText (path: string) : string =
-    if FileInfo(path).Length > int64 SkillDiscovery.MaxSkillFileBytes then
+let readText (path: string) (content: Stream) : string =
+    if content.Length > int64 SkillDiscovery.MaxSkillFileBytes then
         fail path $"is larger than {SkillDiscovery.MaxSkillFileBytes / 1024} KB. Move the details to a skill."
 
-    File.ReadAllText(path).Replace("\r\n", "\n")
+    use reader = new StreamReader(content)
+    reader.ReadToEnd().Replace("\r\n", "\n")
 
 /// Splits a file into its frontmatter and the text below it.
 let private split (path: string) (text: string) : string * string =
@@ -127,10 +129,11 @@ let private toolsField (path: string) (fields: Dictionary<string, YamlNode>) : s
     | _ -> notAList ()
 
 /// Reads a bundle's <c>AGENTS.md</c>.
-/// <param name="path">The file to read.</param>
+/// <param name="path">The file, as errors name it.</param>
+/// <param name="text">The text of the file.</param>
 /// <returns>The bundle's agent.</returns>
-let parseAgent (path: string) : AgentFileDefinition =
-    let yaml, body = split path (readText path)
+let parseAgent (path: string) (text: string) : AgentFileDefinition =
+    let yaml, body = split path text
     let fields = fieldsOf path yaml
 
     // The session's own agent always gets every tool, so a list here would
@@ -151,10 +154,11 @@ let parseAgent (path: string) : AgentFileDefinition =
 
 /// Reads the <c>AGENT.md</c> of a sub-agent.
 /// <param name="name">The name of the sub-agent's folder.</param>
-/// <param name="path">The file to read.</param>
+/// <param name="path">The file, as errors name it.</param>
+/// <param name="text">The text of the file.</param>
 /// <returns>The sub-agent.</returns>
-let parseSubAgent (name: string) (path: string) : AgentFileDefinition =
-    let yaml, body = split path (readText path)
+let parseSubAgent (name: string) (path: string) (text: string) : AgentFileDefinition =
+    let yaml, body = split path text
     let fields = fieldsOf path yaml
 
     match textField path fields "name" with
@@ -175,10 +179,11 @@ let parseSubAgent (name: string) (path: string) : AgentFileDefinition =
 
 /// Reads the <c>SKILL.md</c> of a skill.
 /// <param name="name">The name of the skill's folder.</param>
-/// <param name="path">The file to read.</param>
+/// <param name="path">The file, as errors name it.</param>
+/// <param name="text">The text of the file.</param>
 /// <returns>The skill.</returns>
-let parseSkill (name: string) (path: string) : SkillDiscovery.SkillSummary =
-    match SkillDiscovery.parseSkillDocument (readText path) with
+let parseSkill (name: string) (path: string) (text: string) : SkillDiscovery.SkillSummary =
+    match SkillDiscovery.parseSkillDocument text with
     | Error reason -> fail path $"is not a valid skill: {reason}."
     | Ok skill when skill.Name <> name ->
         fail path $"has the name '{skill.Name}', but its folder is '{name}'. Use the same name for both."

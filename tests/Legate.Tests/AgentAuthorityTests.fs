@@ -650,7 +650,7 @@ let ``File agent refreshes the next turn through UpdatedAt`` () =
         let agents =
             FileAgentStore(
                 backing,
-                AgentBundleCatalog([ AgentBundleRegistration(dir, id) ], dir, NullLogger.Instance),
+                AgentBundleCatalog([ AgentBundleRegistration(dir, id) ], [], dir, NullLogger.Instance),
                 [||]
             )
             :> IAgentStore

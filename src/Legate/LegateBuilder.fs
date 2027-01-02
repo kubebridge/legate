@@ -317,16 +317,16 @@ type PoliciesBuilder internal (services: IServiceCollection) =
 /// What a host sets on an agent it registers in code with
 /// <see cref="M:Legate.AgentsBuilder.Add(System.String,System.Action{Legate.AgentOptions})" />,
 /// or changes on one it loads with
-/// <see cref="M:Legate.AgentsBuilder.AddFromDirectory(System.String,System.Action{Legate.AgentOptions})" />.
-/// The name comes from that call or from the agent's file, and the agent
-/// belongs to <see cref="F:Legate.TenantId.Default" />.
+/// <see cref="M:Legate.AgentsBuilder.AddFromBundle(System.String,System.Action{Legate.AgentOptions})" />.
+/// The name comes from that call or from the bundle, and the agent belongs to
+/// <see cref="F:Legate.TenantId.Default" />.
 [<Sealed>]
 type AgentOptions() =
 
-    /// The agent's durable identifier. For an agent registered in code it
-    /// defaults to a new one, so set it when stored sessions must find the
-    /// agent after a restart. For an agent from a folder it defaults to one
-    /// that comes from the agent's name and stays the same.
+    /// The agent's durable identifier, which stored sessions refer to. It
+    /// defaults to one that comes from the agent's name, so it stays the same
+    /// after a restart and changes when you rename the agent. Set it to
+    /// rename an agent that already has sessions.
     member val Id: AgentId = AgentId.New() with get, set
 
     /// What the agent is for, or null. An agent with a description can be
@@ -398,10 +398,10 @@ type AgentOptions() =
 /// defaults to a builder-scoped no-op.
 ///
 /// Agents come from three places. When two have the same name, one added with
-/// <c>Add</c> wins over one from <c>AddFromDirectory</c>, and both win over the
-/// store from <c>UseStore</c>. Agents from <c>Add</c> and
-/// <c>AddFromDirectory</c> belong to <see cref="F:Legate.TenantId.Default" />;
-/// other tenants see the store alone.
+/// <c>Add</c> wins over one from <c>AddFromBundle</c>, and both win over the
+/// store from <c>UseStore</c>. Agents from <c>Add</c> and <c>AddFromBundle</c>
+/// belong to <see cref="F:Legate.TenantId.Default" />; other tenants see the
+/// store alone.
 [<Sealed>]
 type AgentsBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
@@ -432,22 +432,23 @@ type AgentsBuilder internal (services: IServiceCollection) =
         services.Replace(ServiceDescriptor(typeof<IAgentStore>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
 
-    /// Loads an agent from a folder that holds its <c>AGENTS.md</c>, its skills
-    /// and its sub-agents. Startup fails when the folder is not valid. Later
-    /// changes to the files apply from the next turn. See the agent bundle
-    /// specification at
+    /// Loads an agent from its bundle: a folder, or a zip file of that folder,
+    /// that holds its <c>AGENTS.md</c>, its skills and its sub-agents. Startup
+    /// fails when the bundle is not valid. Later changes to it apply from the
+    /// next turn. See the agent bundle specification at
     /// https://legate.kubebridge.com/docs/agent-bundle-spec.html.
-    /// <param name="path">The agent's folder. A relative path starts at the application's content root.</param>
-    member this.AddFromDirectory(path: string) : unit =
-        this.AddFromDirectory(path, Action<AgentOptions>(ignore))
+    /// <param name="path">The agent's folder or zip file. A relative path starts at the application's content root.</param>
+    member this.AddFromBundle(path: string) : unit =
+        this.AddFromBundle(path, Action<AgentOptions>(ignore))
 
-    /// Loads an agent from a folder that holds its <c>AGENTS.md</c>, its skills
-    /// and its sub-agents, and changes the settings that do not belong in the
-    /// folder, such as the agent's ID. Startup fails when the folder is not
-    /// valid. Later changes to the files apply from the next turn.
-    /// <param name="path">The agent's folder. A relative path starts at the application's content root.</param>
-    /// <param name="configure">Changes the agent's settings. They start with the values from the folder. It runs each time the folder is read.</param>
-    member _.AddFromDirectory(path: string, configure: Action<AgentOptions>) : unit =
+    /// Loads an agent from its bundle: a folder, or a zip file of that folder,
+    /// that holds its <c>AGENTS.md</c>, its skills and its sub-agents. Changes
+    /// the settings that do not belong in the bundle, such as the agent's ID.
+    /// Startup fails when the bundle is not valid. Later changes to it apply
+    /// from the next turn.
+    /// <param name="path">The agent's folder or zip file. A relative path starts at the application's content root.</param>
+    /// <param name="configure">Changes the agent's settings. They start with the values from the bundle. It runs each time the bundle is read.</param>
+    member _.AddFromBundle(path: string, configure: Action<AgentOptions>) : unit =
         ArgumentException.ThrowIfNullOrWhiteSpace(path)
         ArgumentNullException.ThrowIfNull(configure)
 
@@ -461,7 +462,7 @@ type AgentsBuilder internal (services: IServiceCollection) =
 
     /// Registers a code-defined agent on
     /// <see cref="F:Legate.TenantId.Default" />. It wins over an agent with the
-    /// same name from the store or from a folder.
+    /// same name from the store or from a bundle.
     /// <param name="name">The agent name keying the entry.</param>
     /// <param name="configure">Sets the agent's properties.</param>
     member _.Add(name: string, configure: Action<AgentOptions>) : unit =
@@ -473,7 +474,8 @@ type AgentsBuilder internal (services: IServiceCollection) =
 
         ArgumentNullException.ThrowIfNull(configure)
 
-        let options = AgentOptions()
+        let name = name.Trim()
+        let options = AgentOptions(Id = Agents.AgentBundles.agentIdOf name)
         configure.Invoke(options)
         let now = DateTimeOffset.UtcNow
 
@@ -482,7 +484,7 @@ type AgentsBuilder internal (services: IServiceCollection) =
                 {
                     Id = options.Id
                     Tenant = TenantId.Default
-                    Name = name.Trim()
+                    Name = name
                     Description = null
                     Model = options.Model
                     SystemPrompt = ""

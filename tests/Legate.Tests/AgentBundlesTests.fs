@@ -4,6 +4,7 @@ module Legate.Tests.AgentBundlesTests
 open System
 open System.Collections.Generic
 open System.IO
+open System.IO.Compression
 open System.Threading
 open System.Threading.Tasks
 open FsUnit.Xunit
@@ -58,11 +59,35 @@ let private withBundleAsync (files: (string * string) list) (test: string -> Tas
 
 let private agentsFile = "AGENTS.md", "---\nname: support\n---\nHelp customers.\n"
 
-let private load (root: string) = AgentBundles.load root id
+let private load (root: string) =
+    AgentBundles.load (BundleSource.at root ()) id
 
 /// Loads a folder that is not a valid bundle and returns the error text.
 let private problemOf (files: (string * string) list) : string =
     withBundle files (fun root -> Assert.Throws<ExecutionSetupException>(fun () -> load root |> ignore).Message)
+
+/// Writes a zip file with these entries. A path that ends in '/' is a folder.
+let private writeZip (file: string) (entries: (string * string) list) : unit =
+    use target = new FileStream(file, FileMode.Create)
+    use archive = new ZipArchive(target, ZipArchiveMode.Create)
+
+    for path, content in entries do
+        let entry = archive.CreateEntry path
+
+        if not (path.EndsWith '/') then
+            use writer = new StreamWriter(entry.Open())
+            writer.Write content
+
+/// Writes a zip file, runs the test on its path, and deletes it.
+let private withZip (entries: (string * string) list) (test: string -> 'T) : 'T =
+    withBundle [] (fun root ->
+        let file = Path.Combine(root, "support.zip")
+        writeZip file entries
+        test file)
+
+/// Loads a zip file that is not a valid bundle and returns the error text.
+let private zipProblemOf (entries: (string * string) list) : string =
+    withZip entries (fun file -> Assert.Throws<ExecutionSetupException>(fun () -> load file |> ignore).Message)
 
 /// Collects what is logged.
 type RecordingLogger() =
@@ -136,7 +161,7 @@ let ``The template that the specification offers is a valid bundle`` () =
     |> List.map (fun agent -> agent.Name)
     |> should equal [ "reviewer" ]
 
-    AgentBundles.ignoredFolders root |> should be Empty
+    AgentBundles.ignoredFolders bundle.Source |> should be Empty
 
 [<Fact>]
 let ``Only AGENTS.md with a name is required`` () =
@@ -187,6 +212,19 @@ let ``The ID comes from the name and is the same in another folder`` () =
     idOf "support" |> should equal (AgentId.Parse "7SYM948F7PEJ8WFFFPSNZPAQ87")
 
 [<Fact>]
+let ``An agent from code has the same ID as one from a folder with its name`` () =
+    let services = ServiceCollection()
+    services.AddLegate(fun builder -> builder.Agents.Add(" support ", ignore))
+    use provider = services.BuildServiceProvider()
+
+    let agents =
+        provider.GetRequiredService<IAgentStore>().ListAgents(TenantId.Default, CancellationToken.None).Result
+
+    let agent = Seq.exactlyOne agents
+    agent.Name |> should equal "support"
+    agent.Id |> should equal (AgentId.Parse "7SYM948F7PEJ8WFFFPSNZPAQ87")
+
+[<Fact>]
 let ``The host can change the settings of an agent from a folder`` () =
     let id = AgentId.New()
 
@@ -194,7 +232,7 @@ let ``The host can change the settings of an agent from a folder`` () =
         let services = ServiceCollection()
 
         services.AddLegate(fun builder ->
-            builder.Agents.AddFromDirectory(
+            builder.Agents.AddFromBundle(
                 root,
                 fun agent ->
                     agent.Id <- id
@@ -226,10 +264,13 @@ let ``The host can change the settings of an agent from a folder`` () =
 [<InlineData("---\nname: support\nmodel: gpt-5\n---\nHi.", "has the model 'gpt-5'. Write it as provider/model")>]
 [<InlineData("---\nname: support\ntools: [read_file]\n---\nHi.", "has 'tools', which only works in the AGENT.md")>]
 let ``A problem in AGENTS.md names the file and the fix`` (content: string, expected: string) =
-    let problem = problemOf [ "AGENTS.md", content ]
-
-    problem |> should haveSubstring "AGENTS.md'"
-    problem |> should haveSubstring expected
+    for problem in
+        [
+            problemOf [ "AGENTS.md", content ]
+            zipProblemOf [ "AGENTS.md", content ]
+        ] do
+        problem |> should haveSubstring "AGENTS.md'"
+        problem |> should haveSubstring expected
 
 [<Theory>]
 [<InlineData(".agents/agents/billing/AGENT.md", "---\ntools: [exec]\n---\nHi.", "has no 'description'")>]
@@ -254,7 +295,9 @@ let ``A problem in AGENTS.md names the file and the fix`` (content: string, expe
              "Its name can have up to 64 lowercase letters, digits and single hyphens")>]
 [<InlineData(".agents/skills/a--b/SKILL.md", "---\nname: a--b\ndescription: d\n---\nHi.", "single hyphens")>]
 let ``A problem in a skill or sub-agent names the file and the fix`` (path: string, content: string, expected: string) =
-    problemOf [ agentsFile; path, content ] |> should haveSubstring expected
+    let files = [ agentsFile; path, content ]
+    problemOf files |> should haveSubstring expected
+    zipProblemOf files |> should haveSubstring expected
 
 [<Fact>]
 let ``A file over the limit is refused`` () =
@@ -287,13 +330,135 @@ let ``A folder that does not exist is named in full`` () =
     let root = Path.Combine(Path.GetTempPath(), "legate-no-such-bundle")
 
     Assert.Throws<ExecutionSetupException>(fun () -> load root |> ignore).Message
-    |> should equal $"The agent bundle folder '{root}' does not exist."
+    |> should equal $"The agent bundle '{root}' does not exist."
+
+// ──────────────────────────────────────────────────────────────────────────
+// Zip files
+
+let private zipFiles =
+    [
+        "AGENTS.md", "---\nname: support\nmodel: openai/gpt-5\n---\nHelp customers.\n"
+        ".agents/skills/refunds/SKILL.md", "---\nname: refunds\ndescription: Handle a refund\n---\n# Refunds\n"
+        ".agents/skills/refunds/reference/limits.md", "Up to 100."
+        ".agents/agents/billing/AGENT.md", "---\ndescription: Looks up invoices\n---\nFind invoices.\n"
+        "README.md", "Not part of the agent."
+    ]
+
+/// Everything that two forms of one bundle must have in common.
+let private contentsOf (bundle: AgentBundle) =
+    let tenant, id = bundle.Agent.Tenant, bundle.Agent.Id
+
+    let listed =
+        bundle.Files.ListFiles(tenant, id, BundleFiles.Version, ".agents/skills/refunds", CancellationToken.None).Result
+        |> Seq.toList
+
+    let texts =
+        [
+            for path in listed do
+                use content =
+                    bundle.Files.ReadFile(tenant, id, BundleFiles.Version, path, CancellationToken.None).Result
+                    |> nonNull
+
+                use reader = new StreamReader(content)
+                path, reader.ReadToEnd()
+        ]
+
+    let agents =
+        bundle.Agent :: bundle.SubAgents
+        |> List.map (fun agent -> agent.Id, agent.Name, agent.Description, agent.Model, agent.SystemPrompt)
+
+    agents, bundle.Skills, texts
+
+[<Fact>]
+let ``A zip file loads the same agent as its folder`` () =
+    let fromFolder = withBundle zipFiles (load >> contentsOf)
+    let fromZip = withZip zipFiles (load >> contentsOf)
+
+    fromZip |> should equal fromFolder
+
+    let _, _, texts = fromZip
+    texts |> List.map fst |> should equal [ fst zipFiles[1]; fst zipFiles[2] ]
+    snd texts[1] |> should equal "Up to 100."
+
+[<Fact>]
+let ``A zip file made from the folder itself loads too`` () =
+    let expected = withZip zipFiles (load >> contentsOf)
+
+    // macOS adds entries of its own.
+    [
+        for path, content in zipFiles do
+            $"support/{path}", content
+
+        "support/.agents/", ""
+        "support/.DS_Store", "x"
+        "__MACOSX/support/._AGENTS.md", "x"
+    ]
+    |> fun entries -> withZip entries (load >> contentsOf)
+    |> should equal expected
+
+    // Windows PowerShell 5.1 can write backslashes.
+    [
+        for path, content in zipFiles do
+            $"support/{path}".Replace('/', '\\'), content
+    ]
+    |> fun entries -> withZip entries (load >> contentsOf)
+    |> should equal expected
+
+[<Fact>]
+let ``A zip file without an agent, or with several, explains what to do`` () =
+    let empty = zipProblemOf [ "notes.txt", "Hi." ]
+
+    empty
+    |> should haveSubstring "support.zip' has no AGENTS.md, so it is not an agent bundle"
+
+    empty |> should haveSubstring AgentBundles.SpecUrl
+
+    zipProblemOf
+        [
+            "billing/AGENTS.md", snd agentsFile
+            "support/AGENTS.md", snd agentsFile
+        ]
+    |> should haveSubstring "Make one zip file for each agent"
+
+    zipProblemOf
+        [
+            agentsFile
+            ".agents/skills/refunds/", ""
+        ]
+    |> should haveSubstring "has no SKILL.md"
+
+[<Fact>]
+let ``A file that is not a zip file is refused`` () =
+    withBundle [ "support.zip", "Hi." ] (fun root ->
+        let file = Path.Combine(root, "support.zip")
+
+        Assert.Throws<ExecutionSetupException>(fun () -> load file |> ignore).Message
+        |> should startWith $"The agent bundle '{file}' is not a valid zip file:")
+
+[<Fact>]
+let ``Only large files of the agent itself are refused`` () =
+    let large = String('0', int BundleSource.MaxUnpackedBytes + 1)
+
+    withZip [ agentsFile; "video.raw", large ] load
+    |> fun bundle -> bundle.Agent.Name |> should equal "support"
+
+    zipProblemOf
+        [
+            agentsFile
+            ".agents/skills/refunds/video.raw", large
+        ]
+    |> should haveSubstring "unpacks to more than 32 MB"
 
 // ──────────────────────────────────────────────────────────────────────────
 // Catalog
 
 let private catalogOf (logger: ILogger) (roots: string list) =
-    AgentBundleCatalog(roots |> List.map (fun root -> AgentBundleRegistration(root, id)), Path.GetTempPath(), logger)
+    AgentBundleCatalog(
+        roots |> List.map (fun root -> AgentBundleRegistration(root, id)),
+        [],
+        Path.GetTempPath(),
+        logger
+    )
 
 [<Fact>]
 let ``Two bundles with one name stop startup`` () =
@@ -359,6 +524,44 @@ let ``An edit applies on the next read and a broken one keeps the last version``
 
         write "---\nname: helpdesk\n---\nFixed.\n"
         (read ()).SystemPrompt |> should equal "Fixed.")
+
+[<Fact>]
+let ``A new zip file applies on the next read and a broken one keeps the last version`` () =
+    withZip [ agentsFile ] (fun file ->
+        let logger = RecordingLogger()
+        let catalog = catalogOf logger [ file ]
+
+        let prompt () =
+            (catalog.Read() |> List.exactlyOne).Agent.SystemPrompt
+
+        prompt () |> should equal "Help customers."
+
+        writeZip
+            file
+            [
+                "AGENTS.md", "---\nname: support\n---\nHelp everyone.\n"
+            ]
+
+        prompt () |> should equal "Help everyone."
+
+        File.WriteAllText(file, "Half an upload")
+        prompt () |> should equal "Help everyone."
+        prompt () |> should equal "Help everyone."
+
+        File.Delete file
+        prompt () |> should equal "Help everyone."
+
+        logger.Lines |> List.map fst |> should equal [ LogLevel.Error; LogLevel.Error ]
+        snd logger.Lines[0] |> should haveSubstring "is not a valid zip file"
+        snd logger.Lines[1] |> should haveSubstring "does not exist"
+
+        writeZip
+            file
+            [
+                "AGENTS.md", "---\nname: support\n---\nFixed.\n"
+            ]
+
+        prompt () |> should equal "Fixed.")
 
 // ──────────────────────────────────────────────────────────────────────────
 // Sessions
@@ -508,7 +711,7 @@ let ``A session sends the instructions and offers the bundle's skills and sub-ag
             let! calls, _, log =
                 runTurn
                     (fun builder ->
-                        builder.Agents.AddFromDirectory root
+                        builder.Agents.AddFromBundle root
                         builder.Agents.Add("other", fun agent -> agent.Description <- "Another agent"))
                     "support"
                     [ ScriptStep.Text "Done" ]
@@ -550,7 +753,7 @@ let ``A session that changes its agent gets the new instructions, skills and sub
             let! _, calls, _ =
                 withHost
                     (fun builder ->
-                        builder.Agents.AddFromDirectory root
+                        builder.Agents.AddFromBundle root
                         builder.Agents.Add("writer", fun agent -> agent.SystemPrompt <- "Write poems."))
                     [
                         ScriptStep.Text "One"
@@ -594,7 +797,7 @@ let ``The skill tool reads a skill and its files`` () : Task =
         task {
             let! calls, journal, _ =
                 runTurn
-                    (fun builder -> builder.Agents.AddFromDirectory root)
+                    (fun builder -> builder.Agents.AddFromBundle root)
                     "support"
                     [
                         call "skill" [ "name", "refunds" ]
@@ -620,6 +823,55 @@ let ``The skill tool reads a skill and its files`` () : Task =
         })
 
 [<Fact>]
+let ``An agent from a zip file is opened by name and reads its skill files`` () : Task =
+    withBundleAsync [] (fun root ->
+        task {
+            let file = Path.Combine(root, "support.zip")
+            writeZip file supportBundle
+
+            let! _, calls, _ =
+                withHost
+                    (fun builder -> builder.Agents.AddFromBundle file)
+                    [
+                        call
+                            "skill"
+                            [
+                                "name", "refunds"
+                                "file", "reference/limits.md"
+                            ]
+                        ScriptStep.Text "Done"
+                    ]
+                    (fun legate _ ->
+                        task {
+                            let! session = legate.OpenSessionAsync "support"
+                            do! prompt legate session
+                        })
+
+            systemText (fst calls[0])
+            |> List.exactlyOne
+            |> should startWith "Help customers."
+
+            lastResult (fst calls[1]) |> should equal "Up to 100."
+        })
+
+[<Fact>]
+let ``An agent from code that replaces a folder gets nothing from it`` () : Task =
+    withBundleAsync supportBundle (fun root ->
+        task {
+            let! calls, _, _ =
+                runTurn
+                    (fun builder ->
+                        builder.Agents.AddFromBundle root
+                        builder.Agents.Add("support", fun agent -> agent.SystemPrompt <- "From code."))
+                    "support"
+                    [ ScriptStep.Text "Done" ]
+
+            let messages, tools = List.exactlyOne calls
+            systemText messages |> should equal [ "From code." ]
+            toolNames tools |> should equal [ "read_file"; "send_email" ]
+        })
+
+[<Fact>]
 let ``A long skill reaches the model whole`` () : Task =
     let body = String('x', TurnLoop.DefaultMaxToolResultChars * 3)
 
@@ -632,7 +884,7 @@ let ``A long skill reaches the model whole`` () : Task =
             task {
                 let! calls, _, _ =
                     runTurn
-                        (fun builder -> builder.Agents.AddFromDirectory root)
+                        (fun builder -> builder.Agents.AddFromBundle root)
                         "support"
                         [
                             call "skill" [ "name", "long" ]
@@ -648,7 +900,7 @@ let ``A sub-agent runs with its own instructions, tools and the bundle's skills`
         task {
             let! calls, _, _ =
                 runTurn
-                    (fun builder -> builder.Agents.AddFromDirectory root)
+                    (fun builder -> builder.Agents.AddFromBundle root)
                     "support"
                     [
                         call
@@ -679,7 +931,7 @@ let ``An agent from code can call a bundle's agent, which brings its own skills`
             let! calls, journal, _ =
                 runTurn
                     (fun builder ->
-                        builder.Agents.AddFromDirectory root
+                        builder.Agents.AddFromBundle root
                         builder.Agents.Add("front", ignore))
                     "front"
                     [
@@ -722,7 +974,7 @@ let ``An invalid bundle stops startup with its message`` () : Task =
             task {
                 let! error =
                     Assert.ThrowsAsync<InvalidOperationException>(fun () ->
-                        runTurn (fun builder -> builder.Agents.AddFromDirectory root) "support" [] :> Task)
+                        runTurn (fun builder -> builder.Agents.AddFromBundle root) "support" [] :> Task)
 
                 error.Message
                 |> should haveSubstring "has the model 'gpt-5'. Write it as provider/model"

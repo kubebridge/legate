@@ -1,6 +1,6 @@
 # Agent bundle specification
 
-An agent bundle is a folder that defines one agent: its instructions, the skills it can load, and the sub-agents it can give work to. This page describes every file in the folder. [Agents](agents.md#load-an-agent-from-a-folder) shows how to use one in your application, and there is a [template](#start-from-the-template) to start from.
+An agent bundle is a folder that defines one agent: its instructions, the skills it can load, and the sub-agents it can give work to. This page describes every file in the folder, and how to pack it as a [zip file](#zip-files). [Agents](agents.md#load-an-agent-from-a-folder) shows how to use one in your application, and there is a [template](#start-from-the-template) to start from.
 
 ## Folder layout
 
@@ -130,6 +130,19 @@ If your application does not offer a tool on the list, Legate logs a warning and
 - Save files as UTF-8. Each file can have up to 256 KB.
 - Keys that are not on this page are ignored. You can use them for your own notes, like `version` and `author` in the example.
 
+## Zip files
+
+A bundle can also be a zip file of the folder. `AGENTS.md` is then at the top of the zip file, or in a single folder at the top:
+
+```bash
+cd agents
+zip -r support.zip support
+```
+
+In PowerShell on Windows, use `Compress-Archive agents/support agents/support.zip`.
+
+Legate reads the zip file into memory and writes nothing to disk. `AGENTS.md` and the files in `.agents` can have up to 32 MB in total when they are unpacked. All other rules are the same as for a folder.
+
 ## When a file has a mistake
 
 Legate checks the bundle when your application starts. If something is wrong, the application does not start, and the error names the file and what to change:
@@ -138,7 +151,7 @@ Legate checks the bundle when your application starts. If something is wrong, th
 The agent bundle file '/app/agents/support/AGENTS.md' has the model 'gpt-4o-mini'. Write it as provider/model, for example 'openai/gpt-4o-mini'.
 ```
 
-While the application runs, changes to the files apply from the next turn. If a change contains a mistake, Legate logs an error and keeps using the last version that worked.
+While the application runs, changes to the files apply from the next turn. This includes a new version of a zip file. If a change contains a mistake, Legate logs an error and keeps using the last version that worked.
 
 Legate logs a warning if it finds skills or sub-agents in `skills`, `agents` or `.agent` at the top of the bundle, because it only reads them from `.agents`.
 
@@ -156,11 +169,11 @@ unzip agent-bundle.zip -d agents/support
 Then load it where you configure Legate:
 
 ```csharp tab="C#"
-legate.Agents.AddFromDirectory("agents/support");
+legate.Agents.AddFromBundle("agents/support");
 ```
 
 ```fsharp tab="F#"
-legate.Agents.AddFromDirectory "agents/support"
+legate.Agents.AddFromBundle("agents/support")
 ```
 
-[Load an agent from a folder](agents.md#load-an-agent-from-a-folder) explains how to set the agent's ID and how to ship the folder with your application.
+[Load an agent from a folder](agents.md#load-an-agent-from-a-folder) explains how to change settings in code and how to ship the folder with your application.

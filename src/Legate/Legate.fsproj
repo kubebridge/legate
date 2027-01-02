@@ -65,6 +65,7 @@
     <Compile Include="SessionClient.fs" />
     <Compile Include="Agents/AgentFileParser.fs" />
     <Compile Include="Agents/SubAgents.fs" />
+    <Compile Include="Agents/BundleSource.fs" />
     <Compile Include="Agents/AgentBundles.fs" />
     <Compile Include="TaskTool.fs" />
     <Compile Include="CustomTools/CustomToolNames.fs" />

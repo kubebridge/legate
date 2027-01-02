@@ -5,13 +5,13 @@ A session is a stored conversation with one agent, and a turn is one piece of wo
 ## Open a session and prompt it
 
 ```csharp tab="C#"
-var session = await client.OpenSessionAsync(agentId, new SessionOptions { Title = "Refund for order A-100" });
+var session = await client.OpenSessionAsync("support", new SessionOptions { Title = "Refund for order A-100" });
 var result = await client.PromptAndWaitAsync(session.Id, "Refund order A-100.");
 Console.WriteLine($"{result.Status}: {result.AssistantText}");
 ```
 
 ```fsharp tab="F#"
-let! session = client.OpenSessionAsync(agentId, SessionOptions(Title = "Refund for order A-100"))
+let! session = client.OpenSessionAsync("support", SessionOptions(Title = "Refund for order A-100"))
 let! result = client.PromptAndWaitAsync(session.Id, "Refund order A-100.")
 printfn $"{result.Status}: {result.AssistantText}"
 ```
@@ -124,12 +124,12 @@ A turn fails when it reaches 50 model calls or 30 minutes. Change either per ses
 
 ```csharp tab="C#"
 var options = new SessionOptions { MaxIterations = 20, Timeout = TimeSpan.FromMinutes(10) };
-var session = await client.OpenSessionAsync(agentId, options);
+var session = await client.OpenSessionAsync("support", options);
 ```
 
 ```fsharp tab="F#"
 let options = SessionOptions(MaxIterations = 20, Timeout = TimeSpan.FromMinutes 10.0)
-let! session = client.OpenSessionAsync(agentId, options)
+let! session = client.OpenSessionAsync("support", options)
 ```
 
 To change them for every session, set `Legate:Turns:DefaultMaxIterations` and `Legate:Turns:DefaultTimeout`.

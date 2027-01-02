@@ -48,7 +48,7 @@ legate.Permissions.UsePolicy(SupportPolicy())
 
 `Evaluate` is synchronous and runs before every call, so keep it fast. After a refusal the model is told that the call was denied, and the turn goes on.
 
-In 0.2.0 the policy receives the session, turn and tool name. `PermissionRequest.ArgumentPreview` and `PermissionRequest.ToolSourceId` are always empty, so you cannot decide on the arguments here. Check them inside the tool.
+In 0.3.0 the policy receives the session, turn and tool name. `PermissionRequest.ArgumentPreview` and `PermissionRequest.ToolSourceId` are always empty, so you cannot decide on the arguments here. Check them inside the tool.
 
 ## Use configured rules instead
 

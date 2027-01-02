@@ -82,6 +82,7 @@ let private composite (database: InMemoryDatabase) (folders: string list) (coded
     let bundles =
         AgentBundleCatalog(
             folders |> List.map (fun folder -> AgentBundleRegistration(folder, id)),
+            coded |> List.map (fun agent -> agent.Name),
             Path.GetTempPath(),
             NullLogger.Instance
         )
@@ -297,7 +298,7 @@ let ``AddLegate adds agents from folders and code to the store`` () =
 
             services.AddLegate(fun builder ->
                 builder.Agents.UseStore backing
-                builder.Agents.AddFromDirectory root
+                builder.Agents.AddFromBundle root
                 builder.Agents.Add("code-agent", fun agent -> agent.SystemPrompt <- "Code prompt."))
 
             use provider = services.BuildServiceProvider()
