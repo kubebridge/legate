@@ -86,7 +86,6 @@ Replace the contents of the program file:
 using Legate;
 using Legate.Storage.Sqlite;
 using Legate.Workspace.Process;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -103,9 +102,6 @@ builder.Services.AddLegate(legate =>
     legate.Workspace.UseRuntime(new ProcessWorkspaceRuntime(
         new ProcessWorkspaceRuntimeOptions { Root = Path.GetFullPath("workspaces") }, null, null));
 });
-builder.Services.AddSingleton<IChatClient>(services =>
-    services.GetRequiredService<ILlmProvider>()
-        .CreateChatClient(ModelReference.Parse("offline/echo"), null));
 
 using var host = builder.Build();
 await host.StartAsync();
@@ -129,7 +125,6 @@ open System.Threading
 open Legate
 open Legate.Storage.Sqlite
 open Legate.Workspace.Process
-open Microsoft.Extensions.AI
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
@@ -142,9 +137,6 @@ let configure (legate: LegateBuilder) =
     legate.Llm.AddProvider(new OfflineModel())
     let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
     legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
-
-let createClient (services: IServiceProvider) =
-    services.GetRequiredService<ILlmProvider>().CreateChatClient(ModelReference.Parse "offline/echo", null)
 
 let run (client: SessionClient) =
     task {
@@ -165,7 +157,6 @@ let main args =
     builder.Logging.SetMinimumLevel(LogLevel.Warning) |> ignore
     builder.Services.UseSqlite("legate.db")
     builder.Services.AddLegate(configure)
-    builder.Services.AddSingleton<IChatClient>(createClient) |> ignore
 
     use host = builder.Build()
     host.Start()
@@ -197,8 +188,7 @@ The session from the first run is still listed, because SQLite stored it in `leg
 |---|---|
 | `UseSqlite` | Stores sessions and their events in one local file. |
 | `Agents.Add` | Registers an agent. Keep its ID fixed, because stored sessions refer to it. |
-| `Llm.AddProvider` | Names the model provider. |
-| `AddSingleton<IChatClient>` | Supplies the client that every turn calls. |
+| `Llm.AddProvider` | Registers the model provider. Every turn calls a model through it. |
 | `Workspace.UseRuntime` | Satisfies a startup check. [Workspaces](workspaces.md) explains when it does more. |
 
 A **session** is a stored conversation with one agent. Each prompt you send starts a **turn**: the model calls and tool calls that lead to one result. [Sessions and turns](sessions-and-turns.md) covers both.
@@ -222,58 +212,75 @@ dotnet add package Legate.Llm.Google
 Set the key for the terminal you run from. The variable name is a configuration path, so `OPENAI_API_KEY` and similar names are not read.
 
 ```bash tab="OpenAI"
-export Legate__Llm__Providers__openai__ApiKey="<your key>"
+export Legate__Llm__Providers__OpenAI__ApiKey="<your key>"
 ```
 
 ```bash tab="Anthropic"
-export Legate__Llm__Providers__anthropic__ApiKey="<your key>"
+export Legate__Llm__Providers__Anthropic__ApiKey="<your key>"
 ```
 
 ```bash tab="Google"
 export Legate__Llm__Providers__Google__ApiKey="<your key>"
 ```
 
-In PowerShell, write `$env:Legate__Llm__Providers__openai__ApiKey = "<your key>"`.
+In PowerShell, write `$env:Legate__Llm__Providers__OpenAI__ApiKey = "<your key>"`.
 
 Then replace the `AddProvider` line:
 
 ```csharp tab="OpenAI, C#"
 using Legate.Llm.OpenAI;
 
-legate.Llm.AddOpenAI(builder.Configuration);
+legate.Llm.AddOpenAI();
 ```
 
 ```fsharp tab="OpenAI, F#"
 open Legate.Llm.OpenAI
 
-legate.Llm.AddOpenAI(builder.Configuration)
+legate.Llm.AddOpenAI()
 ```
 
 ```csharp tab="Anthropic, C#"
 using Legate.Llm;
 
-legate.Llm.AddAnthropic(builder.Configuration);
+legate.Llm.AddAnthropic();
 ```
 
 ```fsharp tab="Anthropic, F#"
 open Legate.Llm
 
-legate.Llm.AddAnthropic(builder.Configuration)
+legate.Llm.AddAnthropic()
 ```
 
 ```csharp tab="Google, C#"
 using Legate.Llm;
 
-legate.Services.AddGoogle(builder.Configuration);
+legate.Llm.AddGoogle();
 ```
 
 ```fsharp tab="Google, F#"
 open Legate.Llm
 
-legate.Services.AddGoogle(builder.Configuration)
+legate.Llm.AddGoogle()
 ```
 
-Finally, replace `offline/echo` with a model from that provider, such as `openai/gpt-4o-mini`, `anthropic/claude-sonnet-5` or `google/gemini-3.8-flash`, and delete the `OfflineModel` file.
+Finally, delete the `OfflineModel` file. The agent now uses the provider's default model. To use another one, set its `Model` where you register it:
+
+```csharp tab="C#"
+legate.Agents.Add("assistant", agent =>
+{
+    agent.Id = agentId;
+    agent.Model = ModelReference.Parse("openai/gpt-4o");
+});
+```
+
+```fsharp tab="F#"
+legate.Agents.Add(
+    "assistant",
+    fun agent ->
+        agent.Id <- agentId
+        agent.Model <- ModelReference.Parse "openai/gpt-4o"
+)
+```
 
 ## Next steps
 

@@ -29,10 +29,12 @@ open Legate.Agents
 // internal constructor: this facade is its public factory/DI path, never a
 // second client type.
 //
-// Opt-in rule: registering a single IChatClient opts the host into
-// suspendable children (the runner needs a chat client); without one the
-// identity-only children stay and SessionClient still serves Open and the
-// reads. Tool sources resolve per session from the container's
+// Chat client rule: a host that registers no IChatClient gets one made from
+// its providers, and each agent's model picks the provider and model. A
+// registered IChatClient may carry middleware, so every turn goes through
+// it whatever the agent names, unless the host also registers a
+// Func<ModelReference, IChatClient>.
+// Tool sources resolve per session from the container's
 // IEnumerable<IToolSource>; per-session budgets resolve from the session
 // row through TurnLoop.resolveBudget. Resolve the client before starting
 // the host: the factory sets SessionChildFactory on the hosted actor
@@ -1807,32 +1809,188 @@ module internal ClusterSubscriptions =
 // ──────────────────────────────────────────────────────────────────────────
 // Wiring
 
-/// Builds the facade client from the container and wires the session
-/// router to the suspendable behavior for hosts that opted in with an
-/// IChatClient. Internal: hosts resolve SessionClient from DI and call
-/// the SessionClientOperations extensions; nothing here crosses the public
-/// API.
-type internal SessionModelClients(resolveClient: Func<ModelReference, IChatClient> | null) =
+/// Creates chat clients from the registered providers. Internal.
+module internal ProviderClients =
+
+    /// The default model: SessionClientOptions.DefaultModel, then
+    /// Legate:Llm:DefaultModel, then the default of the only provider.
+    /// <param name="provider">The container to read the settings from.</param>
+    /// <param name="providers">The registered providers. Must not be empty.</param>
+    /// <returns>The model for agents that name none.</returns>
+    let defaultModel (provider: IServiceProvider) (providers: ILlmProvider array) : ModelReference =
+        let identities = providers |> Array.map _.Id
+
+        if identities |> Array.exists String.IsNullOrWhiteSpace then
+            raise (ExecutionSetupException "ILlmProvider identities must be nonempty.")
+
+        let distinct = HashSet<string>(identities, StringComparer.OrdinalIgnoreCase)
+
+        if distinct.Count <> identities.Length then
+            raise (ExecutionSetupException "Duplicate ILlmProvider identity.")
+
+        let facade = provider.GetRequiredService<SessionClientOptions>().DefaultModel
+
+        let configured =
+            match box (provider.GetRequiredService<IOptions<LegateOptions>>().Value.Llm) with
+            | :? LlmOptions as llm -> llm.DefaultModel
+            | _ -> null
+
+        let raw =
+            if not (String.IsNullOrWhiteSpace facade) then
+                facade
+            elif not (String.IsNullOrWhiteSpace configured) then
+                configured
+            elif
+                providers.Length = 1
+                && not (String.IsNullOrWhiteSpace providers[0].DefaultModel)
+            then
+                providers[0].Id + "/" + providers[0].DefaultModel
+            else
+                raise (
+                    ExecutionSetupException
+                        "Select Legate:Llm:DefaultModel in provider/model form when providers are ambiguous."
+                )
+
+        let mutable model = Unchecked.defaultof<ModelReference>
+
+        if not (ModelReference.TryParse(raw |> Option.ofObj |> Option.defaultValue "", &model)) then
+            raise (ExecutionSetupException "Select a valid Legate:Llm:DefaultModel in provider/model form.")
+
+        model
+
+    /// Creates the client of one model on the provider that serves it.
+    /// <param name="providers">The registered providers.</param>
+    /// <param name="model">The model to call.</param>
+    /// <returns>The new client.</returns>
+    let create (providers: ILlmProvider array) (model: ModelReference) : IChatClient =
+        let owner =
+            providers
+            |> Array.tryFind (fun candidate ->
+                String.Equals(candidate.Id, model.Provider, StringComparison.OrdinalIgnoreCase))
+
+        match owner with
+        | None ->
+            let known = providers |> Array.map _.Id |> String.concat ", "
+
+            raise (
+                ExecutionSetupException
+                    $"The model '{model}' needs the provider '{model.Provider}', which is not registered. Registered providers: {known}."
+            )
+        | Some owner ->
+            let client =
+                try
+                    owner.CreateChatClient(model, null)
+                with
+                // Provider errors never carry a secret. Anything else might.
+                | :? ProviderException as error -> raise (ExecutionSetupException error.Message)
+                | _ ->
+                    raise (
+                        ExecutionSetupException
+                            $"The provider '{owner.Id}' could not create a client for '{model}'. Check its settings under Legate:Llm:Providers, such as ApiKey."
+                    )
+
+            if isNull (box client) then
+                raise (ExecutionSetupException $"The provider '{owner.Id}' returned no client for '{model}'.")
+
+            client
+
+/// The client Legate creates when the host registers no IChatClient: the
+/// default model on the provider that serves it. Internal.
+type internal DefaultChatClient(provider: IServiceProvider) =
+    let mutable created: (ModelReference * IChatClient) option = None
+
+    /// Creates the client. The container calls this once and owns the result.
+    member _.Create() : IChatClient =
+        let providers = provider.GetServices<ILlmProvider>() |> Seq.toArray
+
+        if providers.Length = 0 then
+            raise (ExecutionSetupException "Register an ILlmProvider, for example with Llm.AddOpenAI.")
+
+        let model = ProviderClients.defaultModel provider providers
+        let client = ProviderClients.create providers model
+        created <- Some(model, client)
+        client
+
+    /// The model <paramref name="client" /> calls when it is this default,
+    /// or None when the host registered it.
+    /// <param name="client">The client the container resolved.</param>
+    member _.ModelOf(client: IChatClient) : ModelReference option =
+        created
+        |> Option.filter (fun (_, mine) -> Object.ReferenceEquals(mine, client))
+        |> Option.map fst
+
+/// Where the client of an agent's model comes from. Internal.
+type internal ModelClientSource =
+    /// The host registered an IChatClient, which every turn must go through.
+    | HostClient
+    /// The host registered a function that creates the client of a model. Next
+    /// to it, the default client and its model when Legate created that one.
+    | HostFactory of factory: Func<ModelReference, IChatClient> * own: (ModelReference * IChatClient) option
+    /// The registered providers, next to the default client and its model.
+    | RegisteredProviders of providers: ILlmProvider array * defaultModel: ModelReference * defaultClient: IChatClient
+
+/// The clients of the models agents name, created on first use. Internal.
+type internal SessionModelClients(source: ModelClientSource) =
     let clients =
         System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<IChatClient>>(StringComparer.Ordinal)
 
-    member _.Resolve(model: ModelReference, fallback: IChatClient) : IChatClient =
-        match resolveClient with
-        | null -> fallback
-        | resolve ->
-            clients
-                .GetOrAdd(
-                    model.Value,
-                    fun _ ->
-                        lazy
-                            (let client = resolve.Invoke(model)
+    let cached (model: ModelReference) (create: unit -> IChatClient) : IChatClient =
+        clients.GetOrAdd(model.Value, (fun _ -> lazy (create ()))).Value
 
-                             if isNull (box client) then
-                                 raise (InvalidOperationException("The model-aware chat client factory returned null."))
+    /// Picks the source from what the host registered.
+    /// <param name="provider">The container to read the registrations from.</param>
+    static member Create(provider: IServiceProvider) : SessionModelClients =
+        let client = provider.GetRequiredService<IChatClient>()
 
-                             client)
-                )
-                .Value
+        let own =
+            provider.GetRequiredService<DefaultChatClient>().ModelOf client
+            |> Option.map (fun model -> model, client)
+
+        let source =
+            match provider.GetService<Func<ModelReference, IChatClient>>(), own with
+            | null, None -> HostClient
+            | null, Some(model, client) ->
+                RegisteredProviders(Seq.toArray (provider.GetServices<ILlmProvider>()), model, client)
+            | factory, own -> HostFactory(factory, own)
+
+        new SessionModelClients(source)
+
+    /// Whether the model may pick another model for a sub-agent. Only a host
+    /// that creates the clients itself allows it, so that a model never
+    /// reaches one the host did not choose.
+    member _.AllowsModelOverride: bool =
+        match source with
+        | HostFactory _ -> true
+        | HostClient
+        | RegisteredProviders _ -> false
+
+    /// The client for an agent's model.
+    /// <param name="model">The agent's model.</param>
+    /// <param name="current">The client to keep when the agent names no model.</param>
+    member _.Resolve(model: ModelReference, current: IChatClient) : IChatClient =
+        let fromFactory (factory: Func<ModelReference, IChatClient>) (model: ModelReference) =
+            cached model (fun () ->
+                let client = factory.Invoke(model)
+
+                if isNull (box client) then
+                    raise (InvalidOperationException("The model-aware chat client factory returned null."))
+
+                client)
+
+        let isUnnamed = model.Equals AgentFileParser.defaultModel
+
+        match source with
+        // The host's function creates every client, so it replaces the default
+        // client too, unless the host registered that one.
+        | HostFactory(factory, Some(defaultModel, defaultClient)) when
+            isUnnamed && Object.ReferenceEquals(current, defaultClient)
+            ->
+            fromFactory factory defaultModel
+        | _ when isUnnamed -> current
+        | HostClient -> current
+        | HostFactory(factory, _) -> fromFactory factory model
+        | RegisteredProviders(_, defaultModel, defaultClient) when model.Equals defaultModel -> defaultClient
+        | RegisteredProviders(providers, _, _) -> cached model (fun () -> ProviderClients.create providers model)
 
     interface IDisposable with
         member _.Dispose() =
@@ -1840,6 +1998,10 @@ type internal SessionModelClients(resolveClient: Func<ModelReference, IChatClien
                 if client.IsValueCreated then
                     client.Value.Dispose()
 
+/// Builds the facade client from the container and wires the session
+/// router to the suspendable behavior. Internal: hosts resolve SessionClient
+/// from DI and call the SessionClientOperations extensions; nothing here
+/// crosses the public API.
 module internal SessionClientWiring =
 
     type PreparedOptions =
@@ -2246,7 +2408,12 @@ module internal SessionClientWiring =
                                     Tenant = clientOptions.Tenant
                                     Config = legateOptions.Sessions.SubAgents
                                     Depth = 0
-                                    ResolveClient = Some(fun model -> modelClients.Resolve(model, client))
+                                    ResolveClient =
+                                        if modelClients.AllowsModelOverride then
+                                            Some(fun model -> modelClients.Resolve(model, client))
+                                        else
+                                            None
+                                    AgentClient = fun model current -> modelClients.Resolve(model, current)
                                     Journal = None
                                 }
 
@@ -2392,9 +2559,7 @@ module internal SessionClientWiring =
                             let! available = agentsForEntryAsync agentStore clientOptions.Tenant token
 
                             let selected =
-                                model
-                                |> Option.map (fun model -> modelClients.Resolve(model, client))
-                                |> Option.defaultValue client
+                                modelClients.Resolve(model |> Option.defaultValue AgentFileParser.defaultModel, client)
 
                             let run =
                                 SessionPermissions.createRunner
@@ -2603,9 +2768,29 @@ module internal SessionClientRegistration =
     let register (services: IServiceCollection) : unit =
         ArgumentNullException.ThrowIfNull(services)
 
+        // A host that never calls UseConfiguration still gets the default
+        // model from the place its provider settings come from.
+        services
+            .AddOptions<LegateOptions>()
+            .PostConfigure<IServiceProvider>(fun options provider ->
+                match box options.Llm with
+                | :? LlmOptions as llm when String.IsNullOrWhiteSpace llm.DefaultModel ->
+                    match (ConfiguredSection.Resolve provider)["Llm:DefaultModel"] with
+                    | null -> ()
+                    | model -> llm.DefaultModel <- model
+                | _ -> ())
+        |> ignore
+
+        services.TryAddSingleton<DefaultChatClient>() |> ignore
+
+        services.TryAddSingleton<IChatClient>(
+            Func<IServiceProvider, IChatClient>(fun provider ->
+                provider.GetRequiredService<DefaultChatClient>().Create())
+        )
+        |> ignore
+
         services.TryAddSingleton<SessionModelClients>(
-            Func<IServiceProvider, SessionModelClients>(fun provider ->
-                new SessionModelClients(provider.GetService<Func<ModelReference, IChatClient>>()))
+            Func<IServiceProvider, SessionModelClients>(SessionModelClients.Create)
         )
         |> ignore
 

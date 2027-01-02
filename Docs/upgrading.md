@@ -14,6 +14,24 @@ Legate is on the 0.x line, and its API can still change between releases. Keep a
 
 Turns that were interrupted are [recovered](durability.md) by the new version.
 
+## Change code written for 0.2.0
+
+Code written for 0.2.0 still compiles. Check these differences in behaviour:
+
+- **Agents run on the model they name.** In 0.2.0, `Agent.Model` was ignored unless you registered a function that creates clients. Now it is used, unless you register your own `IChatClient` without such a function. If the agent's provider is not registered, its turns fail.
+- **That function gets the default model for an agent that names none.** In 0.2.0 it got `legate/default`.
+- **Sub-agents run on their own model** instead of the one of the calling agent. The `model` argument that the calling agent can pass is ignored, unless you register the function.
+- **`Legate:Llm:DefaultModel` also works with the core package**, even if you do not call `UseConfiguration`.
+
+You can then delete some code:
+
+- `AddSingleton<IChatClient>`, if it only creates a client from the provider.
+- `AddSingleton<Func<ModelReference, IChatClient>>`, if it only finds the provider and creates a client.
+- The configuration you pass to `AddOpenAI`, `AddAnthropic` and the other providers. Write `legate.Llm.AddGoogle()` instead of `legate.Services.AddGoogle(configuration)`.
+- An `IToolSource` that always returns the same tools. Pass each tool to `Tools.Add`.
+
+The guides now write the settings sections as `OpenAI` and `Anthropic`. Configuration keys ignore case, so names such as `Legate__Llm__Providers__openai__ApiKey` keep working.
+
 ## Change code written for 0.1.3
 
 The registration methods became simpler in 0.2.0. The compiler points at every line you have to change:

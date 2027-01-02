@@ -3,6 +3,8 @@ namespace Legate
 
 open System
 open System.Collections.Generic
+open System.Threading.Tasks
+open Microsoft.Extensions.AI
 open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.DependencyInjection.Extensions
@@ -15,6 +17,28 @@ open Microsoft.Extensions.Logging
 // Add* appends (providers and tool sources are multi-registration).
 // Generic overloads register through ServiceDescriptor with typeof so the
 // container constructs the type; instance overloads register the value.
+
+// ──────────────────────────────────────────────────────────────────────────
+// Configuration source
+
+/// The <c>Legate</c> section the host passed to UseConfiguration. Internal.
+type internal ConfiguredSection(section: IConfigurationSection) =
+
+    member _.Section = section
+
+    /// The <c>Legate</c> section in use: the one from UseConfiguration, else
+    /// the one in the application's configuration, else an empty one.
+    /// <param name="provider">The container to read from.</param>
+    static member Resolve(provider: IServiceProvider) : IConfigurationSection =
+        match provider.GetService<ConfiguredSection>() with
+        | null ->
+            let configuration =
+                match provider.GetService<IConfiguration>() with
+                | null -> ConfigurationBuilder().Build() :> IConfiguration
+                | application -> application
+
+            configuration.GetSection "Legate"
+        | configured -> configured.Section
 
 // ──────────────────────────────────────────────────────────────────────────
 // Llm
@@ -36,6 +60,36 @@ type LlmBuilder internal (services: IServiceCollection) =
     /// <typeparam name="T">The provider type to construct per container.</typeparam>
     member _.AddProvider<'T when 'T :> ILlmProvider>() : unit =
         services.Add(ServiceDescriptor(typeof<ILlmProvider>, typeof<'T>, ServiceLifetime.Singleton))
+        |> ignore
+
+    /// Registers an LLM provider that is built from its own settings,
+    /// <c>Legate:Llm:Providers:&lt;name&gt;</c>, when the host starts. They
+    /// come from the section given to
+    /// <see cref="M:Legate.LegateBuilder.UseConfiguration(Microsoft.Extensions.Configuration.IConfigurationSection)" />,
+    /// or from the application's configuration when the host gave none.
+    /// Provider packages build on this.
+    /// <param name="name">The name of the settings section, for example <c>OpenAI</c>.</param>
+    /// <param name="create">Builds the provider. The section is empty when nothing is configured. Throw an <see cref="T:System.InvalidOperationException" /> for invalid settings: startup fails with its message, so leave secrets out of it.</param>
+    member _.AddProvider(name: string, create: Func<IConfigurationSection, ILlmProvider>) : unit =
+        ArgumentException.ThrowIfNullOrWhiteSpace(name)
+        ArgumentNullException.ThrowIfNull(create)
+
+        let build (provider: IServiceProvider) : ILlmProvider =
+            let section =
+                (ConfiguredSection.Resolve provider).GetSection("Llm:Providers").GetSection(name)
+
+            let built =
+                try
+                    create.Invoke section
+                with :? InvalidOperationException as error ->
+                    raise (ExecutionSetupException error.Message)
+
+            if isNull (box built) then
+                raise (ExecutionSetupException $"The '{name}' provider registration returned no provider.")
+
+            built
+
+        services.AddSingleton<ILlmProvider>(Func<IServiceProvider, ILlmProvider>(build))
         |> ignore
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -101,14 +155,45 @@ type WorkspaceBuilder internal (services: IServiceCollection) =
 // ──────────────────────────────────────────────────────────────────────────
 // Tools
 
-/// Configures the tool sources sessions resolve tools through. Sources are
-/// optional: a session with no sources simply offers no tools.
+/// The source behind ToolsBuilder.Add: one tool for every session. Internal.
+type internal SingleToolSource(tool: AITool) =
+
+    member _.Tool = tool
+
+    interface IToolSource with
+        member _.GetTools(_, cancellationToken) =
+            cancellationToken.ThrowIfCancellationRequested()
+            Task.FromResult([| tool |] :> IReadOnlyList<AITool>)
+
+/// Configures the tools sessions offer to the model. Tools are optional: a
+/// session with none simply offers no tools.
 [<Sealed>]
 type ToolsBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
     /// The container the builder registers into.
     member _.Services: IServiceCollection = services
+
+    /// Registers one tool for every session. Use a source instead for tools
+    /// that depend on the tenant, the agent or the session.
+    /// <param name="tool">The tool, for example from <c>AIFunctionFactory.Create</c>.</param>
+    /// <exception cref="T:System.ArgumentException">The name breaks the rule in <see cref="P:Legate.ToolNameRules.Pattern" />, or a tool with this name was already added.</exception>
+    member _.Add(tool: AITool) : unit =
+        ArgumentNullException.ThrowIfNull(tool)
+        ToolNameRules.Validate tool.Name |> ignore
+
+        let isTaken =
+            services
+            |> Seq.exists (fun descriptor ->
+                not descriptor.IsKeyedService
+                && match descriptor.ImplementationInstance with
+                   | :? SingleToolSource as added -> added.Tool.Name = tool.Name
+                   | _ -> false)
+
+        if isTaken then
+            raise (ArgumentException($"A tool named '{tool.Name}' was already added.", nameof tool))
+
+        services.AddSingleton<IToolSource>(SingleToolSource tool) |> ignore
 
     /// Registers one tool source instance.
     /// <param name="source">The source contributing tools to sessions.</param>
@@ -244,7 +329,10 @@ type AgentOptions() =
     /// called by other agents.
     member val Description: string | null = null with get, set
 
-    /// The model the agent runs on.
+    /// The model the agent runs on. Leave it out for the default model. The
+    /// provider it names must be registered. It has no effect when the host
+    /// registers its own IChatClient, because every turn then goes through
+    /// that client.
     member val Model: ModelReference = Agents.AgentFileParser.defaultModel with get, set
 
     /// The agent's instructions when it runs as a sub-agent.
@@ -448,9 +536,8 @@ type ClusterBuilder internal (services: IServiceCollection) =
 /// <c>services.AddLegate(configure)</c>: eight sub-builders plus
 /// <see cref="M:Legate.LegateBuilder.UseConfiguration(Microsoft.Extensions.Configuration.IConfigurationSection)" />.
 /// The local actor system registers through AddLegate (Local mode only)
-/// with the session client facade (SessionClient over the suspendable
-/// router wiring for hosts that registered an IChatClient): registration,
-/// options, and startup validation only.
+/// with the session client facade: registration, options, and startup
+/// validation only.
 [<Sealed>]
 type LegateBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
@@ -531,7 +618,7 @@ type LegateBuilder internal (services: IServiceCollection) =
     /// Configures the workspace runtime sessions bind workspaces through.
     member _.Workspace: WorkspaceBuilder = workspace
 
-    /// Configures the tool sources sessions resolve tools through.
+    /// Configures the tools sessions offer to the model.
     member _.Tools: ToolsBuilder = tools
 
     /// Configures the admission, usage, and model policies.
@@ -592,6 +679,9 @@ type LegateBuilder internal (services: IServiceCollection) =
     member _.UseConfiguration(section: IConfigurationSection) : unit =
         ArgumentNullException.ThrowIfNull(section)
         let bound = LegateOptionsBinding.bind section
+
+        services.Replace(ServiceDescriptor.Singleton<ConfiguredSection>(ConfiguredSection section))
+        |> ignore
 
         services.Configure<LegateOptions>(
             Action<LegateOptions>(fun target ->

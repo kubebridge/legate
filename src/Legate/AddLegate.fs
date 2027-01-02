@@ -25,9 +25,9 @@ open Microsoft.Extensions.DependencyInjection.Extensions
 /// listing everything missing. Registers the local and cluster actor
 /// system hosted services (only the mode-matching one starts: Local owns
 /// the in-process router, StaticSeeds and Kubernetes own the session
-/// shard region) and the
-/// session client facade (SessionClient over the suspendable router wiring
-/// for hosts that registered an IChatClient, identity children otherwise).
+/// shard region) and the session client facade. A host that registers no
+/// IChatClient gets one made from its providers: the default model for agents
+/// that name none, and the agent's own model otherwise.
 [<Sealed; AbstractClass; Extension>]
 type LegateServiceCollectionExtensions =
 

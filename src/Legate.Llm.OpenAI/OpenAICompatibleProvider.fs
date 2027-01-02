@@ -184,7 +184,7 @@ type OpenAICompatibleProvider(providerId: string, options: OpenAICompatibleProvi
                             id,
                             Nullable<int>(),
                             Nullable<TimeSpan>(),
-                            $"No API key is configured for provider '{id}': set Legate:Llm:Providers:{id}:ApiKey."
+                            $"No API key is configured for provider '{id}': set Legate:Llm:Providers:{Presets.sectionOf id}:ApiKey."
                         )
                     )
                 | value when String.IsNullOrWhiteSpace value ->
@@ -193,7 +193,7 @@ type OpenAICompatibleProvider(providerId: string, options: OpenAICompatibleProvi
                             id,
                             Nullable<int>(),
                             Nullable<TimeSpan>(),
-                            $"No API key is configured for provider '{id}': set Legate:Llm:Providers:{id}:ApiKey."
+                            $"No API key is configured for provider '{id}': set Legate:Llm:Providers:{Presets.sectionOf id}:ApiKey."
                         )
                     )
                 | value -> value

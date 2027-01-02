@@ -326,7 +326,7 @@ let ``Environment isolation removes ambient bindings and preserves explicit over
             "DOT_WORKSPACE_ROOT", "fixture-workspace"
             "OPENAI_API_KEY", "fixture-key"
             "Dot__Provider", "openai"
-            "Legate:Llm:Providers:openai:ApiKey", "compound-fixture-key"
+            "Legate:Llm:Providers:OpenAI:ApiKey", "compound-fixture-key"
         ]
 
     prepareEnvironment environment "other-config" "other.db" overrides
@@ -2116,15 +2116,15 @@ let ``PrintConfig masks secret values`` () =
     try
         writeYaml
             (Path.Combine(userDot, "appsettings.yaml"))
-            $"Dot:\n  Providers:\n    anthropic:\n      ApiKey: {firstSecret}\nLegate:\n  Llm:\n    Providers:\n      openai:\n        ApiKey: {secondSecret}\n"
+            $"Dot:\n  Providers:\n    Anthropic:\n      ApiKey: {firstSecret}\nLegate:\n  Llm:\n    Providers:\n      OpenAI:\n        ApiKey: {secondSecret}\n"
 
         let exit, stdout, stderr = runPrintConfig dotDll workdir dbPath configBase [] []
 
         let output = stdout + Environment.NewLine + stderr
 
         exit |> should equal 0
-        check stdout "Dot:Providers:anthropic:ApiKey=***"
-        check stdout "Legate:Llm:Providers:openai:ApiKey=***"
+        check stdout "Dot:Providers:Anthropic:ApiKey=***"
+        check stdout "Legate:Llm:Providers:OpenAI:ApiKey=***"
         checkAbsent output firstSecret
         checkAbsent output secondSecret
         checkNoErrors output

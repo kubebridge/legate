@@ -11,7 +11,7 @@ open Microsoft.Extensions.DependencyInjection
 open Xunit
 
 // Registration coverage for the native provider: AddAnthropic binds
-// Legate:Llm:Providers:anthropic and registers one provider instance.
+// Legate:Llm:Providers:Anthropic and registers one provider instance.
 // Scripted transports only; the canned key never leaves the test.
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -43,7 +43,7 @@ let ``AddAnthropic registers the native provider bound from configuration`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Anthropic:ApiKey", "canned-key"
             ]
 
     let provider = registerSingle (fun builder -> builder.Llm.AddAnthropic(config))
@@ -59,8 +59,8 @@ let ``AddAnthropic honours configuration overrides`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
-                "Legate:Llm:Providers:anthropic:Model", "claude-sonnet-4-5-20250929"
+                "Legate:Llm:Providers:Anthropic:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Anthropic:Model", "claude-sonnet-4-5-20250929"
             ]
 
     let provider = registerSingle (fun builder -> builder.Llm.AddAnthropic(config))
@@ -72,7 +72,7 @@ let ``AddAnthropic honours the configure callback`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Anthropic:ApiKey", "canned-key"
             ]
 
     let provider =
@@ -89,8 +89,8 @@ let ``AddAnthropic without a model fails validation`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
-                "Legate:Llm:Providers:anthropic:Model", "   "
+                "Legate:Llm:Providers:Anthropic:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Anthropic:Model", "   "
             ]
 
     let services = ServiceCollection()
@@ -104,7 +104,7 @@ let ``Registration takes an F# function for the options`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Anthropic:ApiKey", "canned-key"
             ]
 
     let services = ServiceCollection()
@@ -118,3 +118,25 @@ let ``Registration takes an F# function for the options`` () =
     |> Seq.map (fun registered -> registered.Id)
     |> Seq.toList
     |> should equal [ "anthropic" ]
+
+[<Fact>]
+let ``AddAnthropic reads the application configuration`` () =
+    let config =
+        buildConfig
+            [
+                "Legate:Llm:Providers:Anthropic:Model", "claude-sonnet-4-5-20250929"
+            ]
+
+    let provider =
+        registerSingle (fun builder ->
+            builder.Services.AddSingleton<IConfiguration>(config) |> ignore
+            builder.Llm.AddAnthropic())
+
+    provider.DefaultModel |> should equal "claude-sonnet-4-5-20250929"
+
+[<Fact>]
+let ``AddAnthropic takes an F# function without a configuration`` () =
+    let provider =
+        registerSingle (fun builder -> builder.Llm.AddAnthropic(fun options -> options.Model <- "claude-opus-4-6"))
+
+    provider.DefaultModel |> should equal "claude-opus-4-6"

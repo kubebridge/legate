@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Legate.Abstractions/Legate.Abstractions.fsproj" />
+    <ProjectReference Include="../Legate/Legate.fsproj" />
   </ItemGroup>
 
   <ItemGroup>

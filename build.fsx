@@ -149,8 +149,8 @@ let runDotCaptureEnv
     info.Environment.Remove("ANTHROPIC_API_KEY") |> ignore
     info.Environment.Remove("OPENAI_API_KEY") |> ignore
     info.Environment.Remove("GOOGLE_API_KEY") |> ignore
-    info.Environment.Remove("Legate__Llm__Providers__anthropic__ApiKey") |> ignore
-    info.Environment.Remove("Legate__Llm__Providers__openai__ApiKey") |> ignore
+    info.Environment.Remove("Legate__Llm__Providers__Anthropic__ApiKey") |> ignore
+    info.Environment.Remove("Legate__Llm__Providers__OpenAI__ApiKey") |> ignore
     info.Environment.Remove("Legate__Llm__Providers__Google__ApiKey") |> ignore
 
     for key, value in extraEnv do

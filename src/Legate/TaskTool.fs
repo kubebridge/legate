@@ -60,7 +60,7 @@ module internal TaskIdentity =
         "Runs a sub-agent as a nested turn (task). "
         + "Pass the sub-agent to run in 'subagent' (required, one name as listed under Available sub-agents), "
         + "the objective in 'task' (required), and an optional model override in 'model' "
-        + "(provider/model form; absent means the session model). "
+        + "(provider/model form; absent means the sub-agent's own model). "
         + "The sub-agent runs with its own filtered tool pool sharing the session workspace and journal: "
         + "ask_user is unavailable inside sub-agents, and 'task' itself is unavailable at the depth limit. "
         + "The nested run applies the same compaction and permission policy as the parent; "
@@ -82,7 +82,7 @@ module internal TaskSchema =
     /// The JSON schema served on the tool's JsonSchema: subagent and task
     /// are required strings, model is an optional provider/model override.
     let json =
-        """{"type":"object","description":"Arguments for the task tool.","properties":{"subagent":{"type":"string","description":"The sub-agent to run, as listed in the task tool description. Required."},"task":{"type":"string","description":"The objective the sub-agent carries out. Required."},"model":{"type":"string","description":"An optional model override in provider/model form. Absent means the session model."}},"required":["subagent","task"],"additionalProperties":false}"""
+        """{"type":"object","description":"Arguments for the task tool.","properties":{"subagent":{"type":"string","description":"The sub-agent to run, as listed in the task tool description. Required."},"task":{"type":"string","description":"The objective the sub-agent carries out. Required."},"model":{"type":"string","description":"An optional model override in provider/model form. Absent means the sub-agent's own model."}},"required":["subagent","task"],"additionalProperties":false}"""
 
     /// The single parsed schema document backing every tool instance; the
     /// JsonSchema elements borrow it, so it lives as long as the process.
@@ -245,6 +245,9 @@ module internal TaskRunner =
             /// Resolves the model-override client, or None to always run
             /// nested turns on the parent client.
             ResolveClient: (ModelReference -> IChatClient) option
+            /// Resolves the client of the sub-agent's own model, given the
+            /// parent's client to keep when the definition names none.
+            AgentClient: ModelReference -> IChatClient -> IChatClient
             /// The fenced single-event journal sink for the nested markers,
             /// or None to journal nothing.
             Journal: (SessionEvent -> Task<JournalWriter.JournalWriteResult>) option
@@ -491,27 +494,25 @@ module internal TaskRunner =
             else
                 Error "Error: The task tool needs a valid model override: pass 'model' in provider/model form."
 
-    /// Resolves the model-override client: a parsed override resolves
-    /// through the hook's resolver, absent means the parent client, and a
-    /// null resolution falls back to the parent client.
-    /// <param name="model">The parsed override, or None for the parent client.</param>
+    /// Resolves the nested run's client: an override the host allows wins,
+    /// then the sub-agent's own model, then the parent client.
+    /// <param name="deps">The nested scope with both resolvers. Must not be null.</param>
+    /// <param name="agent">The sub-agent definition. Must not be null.</param>
+    /// <param name="model">The parsed override, or None.</param>
     /// <param name="parentClient">The parent turn's client. Must not be null.</param>
-    /// <param name="resolveClient">The override resolver, or None to keep the parent client.</param>
     /// <returns>The client the nested run calls.</returns>
     let private resolveNestedClient
+        (deps: TaskHookDeps)
+        (agent: Agent)
         (model: ModelReference option)
         (parentClient: IChatClient)
-        (resolveClient: (ModelReference -> IChatClient) option)
         : IChatClient =
-        match model with
-        | None -> parentClient
-        | Some reference ->
-            match resolveClient with
-            | Some resolve ->
-                let client = resolve reference
+        let client =
+            match model, deps.ResolveClient with
+            | Some reference, Some resolve -> resolve reference
+            | _ -> deps.AgentClient agent.Model parentClient
 
-                if isNull (box client) then parentClient else client
-            | None -> parentClient
+        if isNull (box client) then parentClient else client
 
     /// Continues one suspended nested run with the host's reply: permission
     /// replies resume permission suspensions, question answers resume
@@ -647,8 +648,6 @@ module internal TaskRunner =
                         ArgumentNullException.ThrowIfNull(request.Delay)
                         ArgumentNullException.ThrowIfNull(request.IsLeaseValid)
 
-                        let client = resolveNestedClient model request.Client deps.ResolveClient
-
                         let pool =
                             TaskPool.buildPool request.Tools agent.ToolSelection deps.Depth deps.Config.MaxDepth
 
@@ -681,6 +680,8 @@ module internal TaskRunner =
                             }
 
                         try
+                            let client = resolveNestedClient deps agent model request.Client
+
                             let! completion =
                                 TurnLoop.runSuspendableAsync
                                     client

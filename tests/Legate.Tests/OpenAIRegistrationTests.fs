@@ -44,7 +44,7 @@ let ``AddOpenAI registers the OpenAI preset bound from configuration`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:openai:ApiKey", "canned-key"
+                "Legate:Llm:Providers:OpenAI:ApiKey", "canned-key"
             ]
 
     let provider = registerSingle (fun builder -> builder.Llm.AddOpenAI(config))
@@ -59,9 +59,9 @@ let ``AddOpenAI honours configuration overrides`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:openai:ApiKey", "canned-key"
-                "Legate:Llm:Providers:openai:DefaultModel", "gpt-4o"
-                "Legate:Llm:Providers:openai:Endpoint", "http://127.0.0.1:11434/v1"
+                "Legate:Llm:Providers:OpenAI:ApiKey", "canned-key"
+                "Legate:Llm:Providers:OpenAI:DefaultModel", "gpt-4o"
+                "Legate:Llm:Providers:OpenAI:Endpoint", "http://127.0.0.1:11434/v1"
             ]
 
     let provider = registerSingle (fun builder -> builder.Llm.AddOpenAI(config))
@@ -73,7 +73,7 @@ let ``AddOpenAI honours the configure callback`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:openai:ApiKey", "canned-key"
+                "Legate:Llm:Providers:OpenAI:ApiKey", "canned-key"
             ]
 
     let provider =
@@ -90,7 +90,7 @@ let ``AddAnthropicCompatible registers the Anthropic preset`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Anthropic:ApiKey", "canned-key"
             ]
 
     let provider =
@@ -104,7 +104,7 @@ let ``AddOllamaCloud registers the cloud preset`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:ollamacloud:ApiKey", "canned-key"
+                "Legate:Llm:Providers:OllamaCloud:ApiKey", "canned-key"
             ]
 
     let provider = registerSingle (fun builder -> builder.Llm.AddOllamaCloud(config))
@@ -117,8 +117,8 @@ let ``AddOpenAICompatible registers a named endpoint`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:acme:ApiKey", "canned-key"
-                "Legate:Llm:Providers:acme:DefaultModel", "acme-large"
+                "Legate:Llm:Providers:Acme:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Acme:DefaultModel", "acme-large"
             ]
 
     let provider =
@@ -132,7 +132,7 @@ let ``AddOpenAICompatible takes the model from the configure callback`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:acme:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Acme:ApiKey", "canned-key"
             ]
 
     let provider =
@@ -151,7 +151,7 @@ let ``AddOpenAICompatible without a model fails validation`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:acme:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Acme:ApiKey", "canned-key"
             ]
 
     let services = ServiceCollection()
@@ -169,7 +169,7 @@ let ``AddOpenAICompatible rejects bad provider names`` (name: string) =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:acme:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Acme:ApiKey", "canned-key"
             ]
 
     let services = ServiceCollection()
@@ -184,8 +184,8 @@ let ``Two presets register side by side`` () =
     let config =
         buildConfig
             [
-                "Legate:Llm:Providers:openai:ApiKey", "canned-key"
-                "Legate:Llm:Providers:anthropic:ApiKey", "canned-key"
+                "Legate:Llm:Providers:OpenAI:ApiKey", "canned-key"
+                "Legate:Llm:Providers:Anthropic:ApiKey", "canned-key"
             ]
 
     let services = ServiceCollection()
@@ -200,3 +200,110 @@ let ``Two presets register side by side`` () =
     |> Seq.map (fun registered -> registered.Id)
     |> Set.ofSeq
     |> should equal (Set.ofList [ "anthropic"; "openai" ])
+
+// ──────────────────────────────────────────────────────────────────────────
+// Without a configuration argument
+
+/// Registers through the callback in a container that holds the application's
+/// configuration, as every host builder's does.
+let private registerInHost (config: IConfiguration) (configure: LegateBuilder -> unit) : ILlmProvider =
+    registerSingle (fun builder ->
+        builder.Services.AddSingleton<IConfiguration>(config) |> ignore
+        configure builder)
+
+[<Fact>]
+let ``AddOpenAI reads the application configuration`` () =
+    let config =
+        buildConfig
+            [
+                "Legate:Llm:Providers:OpenAI:DefaultModel", "gpt-4o"
+            ]
+
+    let provider = registerInHost config (fun builder -> builder.Llm.AddOpenAI())
+
+    provider.Id |> should equal "openai"
+    provider.DefaultModel |> should equal "gpt-4o"
+
+[<Fact>]
+let ``AddOpenAI still reads a lower-case section`` () =
+    let config =
+        buildConfig
+            [
+                "Legate:Llm:Providers:openai:DefaultModel", "gpt-4o"
+            ]
+
+    let provider = registerInHost config (fun builder -> builder.Llm.AddOpenAI())
+
+    provider.DefaultModel |> should equal "gpt-4o"
+
+[<Fact>]
+let ``AddOpenAI prefers the section given to UseConfiguration`` () =
+    let application =
+        buildConfig
+            [
+                "Legate:Llm:Providers:OpenAI:DefaultModel", "from-application"
+            ]
+
+    let chosen =
+        buildConfig
+            [
+                "Agents:Llm:Providers:OpenAI:DefaultModel", "from-section"
+            ]
+
+    let provider =
+        registerInHost application (fun builder ->
+            builder.Llm.AddOpenAI()
+            builder.UseConfiguration(chosen.GetSection "Agents"))
+
+    provider.DefaultModel |> should equal "from-section"
+
+[<Fact>]
+let ``AddOpenAI works without any configuration`` () =
+    let provider = registerSingle (fun builder -> builder.Llm.AddOpenAI())
+
+    provider.DefaultModel |> should equal "gpt-4o-mini"
+
+[<Fact>]
+let ``AddOpenAI takes an F# function without a configuration`` () =
+    let provider =
+        registerSingle (fun builder -> builder.Llm.AddOpenAI(fun options -> options.DefaultModel <- "gpt-4o"))
+
+    provider.DefaultModel |> should equal "gpt-4o"
+
+[<Fact>]
+let ``The other presets need no configuration argument`` () =
+    let services = ServiceCollection()
+    let builder = LegateBuilder(services)
+
+    builder.Llm.AddAnthropicCompatible()
+    builder.Llm.AddOllamaCloud()
+    builder.Llm.AddOpenAICompatible("Acme", "http://127.0.0.1:11434/v1", fun options -> options.DefaultModel <- "large")
+
+    use provider = services.BuildServiceProvider()
+
+    provider.GetServices<ILlmProvider>()
+    |> Seq.map (fun registered -> registered.Id)
+    |> List.ofSeq
+    |> should equal [ "anthropic"; "ollamacloud"; "acme" ]
+
+[<Fact>]
+let ``AddOpenAICompatible names its section as the host wrote it`` () =
+    let error =
+        Assert.ThrowsAny<InvalidOperationException>(fun () ->
+            registerSingle (fun builder -> builder.Llm.AddOpenAICompatible("Acme", "http://127.0.0.1:11434/v1"))
+            |> ignore)
+
+    error.Message
+    |> should equal "Invalid Legate:Llm:Providers:Acme: DefaultModel must be a non-empty string."
+
+[<Fact>]
+let ``A missing key names the setting`` () =
+    let provider = registerSingle (fun builder -> builder.Llm.AddOpenAI())
+
+    let error =
+        Assert.Throws<ProviderException>(fun () ->
+            provider.CreateChatClient(ModelReference.Parse "openai/gpt-4o-mini", null)
+            |> ignore)
+
+    error.Message.Contains("set Legate:Llm:Providers:OpenAI:ApiKey")
+    |> should equal true

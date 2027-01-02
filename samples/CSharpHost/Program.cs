@@ -113,24 +113,6 @@ internal sealed class StubScriptedProvider : ILlmProvider
     }
 }
 
-internal sealed class StaticSource : IToolSource
-{
-    private readonly IReadOnlyList<AITool> _tools;
-
-    internal StaticSource(IReadOnlyList<AITool> tools)
-    {
-        ArgumentNullException.ThrowIfNull(tools);
-        _tools = tools;
-    }
-
-    public Task<IReadOnlyList<AITool>> GetTools(ToolSourceContext context, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(_tools);
-    }
-}
-
 // Asks for the scripted gated tool, allows everything else: the turn
 // suspends once and the host resumes it through Reply.
 internal sealed class AskGatedPolicy : IPermissionPolicy
@@ -295,12 +277,11 @@ internal static class CSharpHost
                     legate.Workspace.UseRuntime(new ProcessWorkspaceRuntime(workspaceOptions, null, null));
 
                     legate.Permissions.UsePolicy(new AskGatedPolicy(GatedToolName));
-                    legate.Tools.AddSource(new StaticSource(new AITool[] { GatedTool() }));
+                    legate.Llm.AddProvider(new StubScriptedProvider(scripted));
+                    legate.Tools.Add(GatedTool());
                 });
 
             builder.Services.AddSingleton<ISessionEventStore>(new InMemorySessionEventStore(database));
-            builder.Services.AddSingleton<ILlmProvider>(new StubScriptedProvider(scripted));
-            builder.Services.AddSingleton<IChatClient>(scripted);
 
             var rootBinding = new SessionHostBinding(
                 TenantId.Default,

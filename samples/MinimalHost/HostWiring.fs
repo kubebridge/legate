@@ -152,8 +152,8 @@ let private sessionLeaseDuration () : TimeSpan =
 
 /// Builds the container: InMemory session and event stores over one shared
 /// database by default, the process workspace, scripted-by-default
-/// providers, and the chat client the facade opts into suspendable
-/// children with. Binds the Legate configuration section (cluster mode,
+/// providers, and one chat client for every agent when a live provider is
+/// used. Binds the Legate configuration section (cluster mode,
 /// remoting port/hostname, minimum members, and join timeout arrive from
 /// the environment) and registers the Kubernetes bootstrap hook with 3
 /// required contact points; the hook stays idle unless Cluster:Mode
@@ -196,13 +196,13 @@ let buildServices (services: IServiceCollection) (configuration: IConfiguration)
             builder.UseRedisCoordination(configuration)
 
         if hasKey "ANTHROPIC_API_KEY" then
-            builder.Llm.AddAnthropicCompatible(configuration)
+            builder.Llm.AddAnthropicCompatible()
 
         if hasKey "OPENAI_API_KEY" then
-            builder.Llm.AddOpenAI(configuration)
+            builder.Llm.AddOpenAI()
 
         if hasKey "GOOGLE_API_KEY" then
-            builder.Services.AddGoogle(configuration)
+            builder.Llm.AddGoogle()
 
         // The crash-resume smoke agent: a code-defined entry with the
         // stable id above, the scripted model (the echo transport serves
@@ -245,9 +245,5 @@ let buildServices (services: IServiceCollection) (configuration: IConfiguration)
         )
         |> ignore
     else
-        let client = new EchoChatClient()
-
-        services.AddSingleton<ILlmProvider>(StubScriptedProvider(client) :> ILlmProvider)
+        services.AddSingleton<ILlmProvider>(StubScriptedProvider(new EchoChatClient()))
         |> ignore
-
-        services.AddSingleton<IChatClient>(client :> IChatClient) |> ignore

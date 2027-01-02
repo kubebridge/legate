@@ -183,7 +183,7 @@ type AnthropicProvider(configured: AnthropicLlmOptions) =
                     AnthropicErrors.providerId,
                     Nullable<int>(),
                     Nullable<TimeSpan>(),
-                    $"No API key is configured for provider '{AnthropicErrors.providerId}': set Legate:Llm:Providers:{AnthropicErrors.providerId}:ApiKey."
+                    $"No API key is configured for provider '{AnthropicErrors.providerId}': set {AnthropicLlmOptions.ConfigurationSectionPath}:ApiKey."
                 )
             )
         | key when String.IsNullOrWhiteSpace key ->
@@ -192,7 +192,7 @@ type AnthropicProvider(configured: AnthropicLlmOptions) =
                     AnthropicErrors.providerId,
                     Nullable<int>(),
                     Nullable<TimeSpan>(),
-                    $"No API key is configured for provider '{AnthropicErrors.providerId}': set Legate:Llm:Providers:{AnthropicErrors.providerId}:ApiKey."
+                    $"No API key is configured for provider '{AnthropicErrors.providerId}': set {AnthropicLlmOptions.ConfigurationSectionPath}:ApiKey."
                 )
             )
         | key -> key

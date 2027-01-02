@@ -69,7 +69,7 @@
   <details class="step reveal">
     <summary>Before you begin: packages, credentials, and imports</summary>
     <div class="split">
-      <div class="prose"><p>Use the .NET 10 Web SDK with <code>Legate.AspNetCore</code> and <code>Legate.Llm.OpenAI</code>. Set <code>Legate__Llm__Providers__openai__ApiKey</code> through your deployment's secret configuration.</p>
+      <div class="prose"><p>Use the .NET 10 Web SDK with <code>Legate.AspNetCore</code> and <code>Legate.Llm.OpenAI</code>. Set <code>Legate__Llm__Providers__OpenAI__ApiKey</code> through your deployment's secret configuration.</p>
       <p>The snippets use these namespaces. C# also gets the Web SDK's implicit imports. In F#, open <code>Legate</code> after the ASP.NET Core namespaces, which have their own <code>SessionOptions</code>. Functions go above <code>main</code>, and the lines marked with a comment go inside it. For a key-free scripted version, run <a href="#samples">CSharpWebHost</a>.</p></div>
 <div class="tabs">
 <div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-label="Namespace imports"><code data-snippet="imports"><span class="k">using</span> Legate;
@@ -98,7 +98,7 @@
 <span class="k">var</span> agentId = AgentId.<span class="f">Parse</span>(<span class="s">"01ARZ3NDEKTSV4RRFFQ69G5FAV"</span>);
 builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate =&gt;
 {
-    legate.Llm.<span class="f">AddOpenAI</span>(builder.Configuration);
+    legate.Llm.<span class="f">AddOpenAI</span>();
     legate.Agents.<span class="f">Add</span>(<span class="s">"assistant"</span>, agent =&gt;
     {
         agent.Id = agentId;
@@ -117,7 +117,7 @@ builder.Services.<span class="f">AddLegate</span>(builder.Configuration, legate 
 builder.Services.<span class="f">AddLegate</span>(
     builder.Configuration,
     <span class="k">fun</span> legate -&gt;
-        legate.Llm.<span class="f">AddOpenAI</span>(builder.Configuration)
+        legate.Llm.<span class="f">AddOpenAI</span>()
         legate.Agents.<span class="f">Add</span>(<span class="s">"assistant"</span>, assistant)
 )</code></pre></div>
 </div>

@@ -3,6 +3,12 @@ namespace Legate
 
 open System
 
+/// A setup problem whose message is safe to show as it is. Startup checks and
+/// failed turns pass the message on, and replace that of any other failure
+/// because it can carry a secret.
+type internal ExecutionSetupException(message: string) =
+    inherit InvalidOperationException(message)
+
 // Pure ProviderException-property reason shaping shared by the TurnLoop
 // provider-call failure path and the SessionActor fault fallback (issue
 // 349). Reads the structured properties only (provider id, HTTP status,
@@ -65,13 +71,15 @@ module internal ProviderFailureReason =
         | message -> sprintf "The '%s' provider call failed with %s: %s" providerId statusText message
 
     /// Shapes one faulted-turn error into the fallback reason: provider
-    /// faults carry the detailed provider shape, every other fault keeps
-    /// the legacy type-name shape, and a null error reads as Exception.
+    /// faults carry the detailed provider shape, setup problems carry their
+    /// message, every other fault keeps the legacy type-name shape, and a
+    /// null error reads as Exception.
     /// <param name="error">The fault that escaped the turn, or null.</param>
     /// <returns>The secret-free reason the turn failure carries.</returns>
     let formatFault (error: exn) : string =
         match error with
         | :? ProviderException as providerFailure when not (isNull (box providerFailure)) ->
             formatProviderFailure providerFailure
+        | :? ExecutionSetupException as setup -> boundMessage setup.Message
         | _ when isNull (box error) -> "The turn faulted: Exception."
         | _ -> sprintf "The turn faulted: %s." (error.GetType().Name)

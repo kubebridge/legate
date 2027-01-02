@@ -188,7 +188,7 @@ let ``CreateChatClient requires an API key and never echoes one`` () =
     ex.ProviderId |> should equal "anthropic"
     ex.Status.HasValue |> should equal false
 
-    ex.Message.Contains("Legate:Llm:Providers:anthropic:ApiKey")
+    ex.Message.Contains("Legate:Llm:Providers:Anthropic:ApiKey")
     |> should equal true
 
 [<Fact>]

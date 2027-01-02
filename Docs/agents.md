@@ -49,7 +49,7 @@ A file that is missing or cannot be read is skipped without an error. Check that
 
 ## Choose a model per agent
 
-`Agent.Model` is stored, but by itself it does not change which model is called. Every turn uses the `IChatClient` you registered. To use a different model per agent, also register a function that creates the client for a model:
+Set the agent's `Model`:
 
 ```csharp tab="C#"
 legate.Agents.Add("researcher", agent =>
@@ -57,11 +57,6 @@ legate.Agents.Add("researcher", agent =>
     agent.Id = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAW");
     agent.Model = ModelReference.Parse("anthropic/claude-sonnet-5");
 });
-
-services.AddSingleton<Func<ModelReference, IChatClient>>(provider => model =>
-    provider.GetServices<ILlmProvider>()
-        .Single(candidate => candidate.Id == model.Provider)
-        .CreateChatClient(model, null));
 ```
 
 ```fsharp tab="F#"
@@ -71,17 +66,12 @@ legate.Agents.Add(
         agent.Id <- AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAW"
         agent.Model <- ModelReference.Parse "anthropic/claude-sonnet-5"
 )
-
-let clientFor (provider: IServiceProvider) =
-    Func<_, _>(fun (model: ModelReference) ->
-        provider.GetServices<ILlmProvider>()
-        |> Seq.find (fun candidate -> candidate.Id = model.Provider)
-        |> _.CreateChatClient(model, null))
-
-services.AddSingleton<Func<ModelReference, IChatClient>>(clientFor) |> ignore
 ```
 
-A `ModelReference` has the form `provider/model`. The provider part must match an `ILlmProvider` you registered.
+A `ModelReference` has the form `provider/model`. [Add that provider](model-providers.md#add-a-provider) too, or each turn of this agent fails and the reason names what is missing. An agent without a model uses the [default model](model-providers.md#choose-the-model).
+
+> [!NOTE]
+> If you register an `IChatClient` yourself, every agent uses that client and `Agent.Model` has no effect. [Wrap the client](model-providers.md#wrap-the-client) shows how to have both.
 
 ## Let an agent delegate
 
@@ -106,7 +96,7 @@ legate.Agents.Add(
 )
 ```
 
-The sub-agent runs inside the same turn, with its own `SystemPrompt` and a fresh conversation that contains only the task. It sees the same tools as the session, and its answer goes back to the calling agent as a tool result. Its token use counts towards the turn.
+The sub-agent runs inside the same turn, with its own `SystemPrompt` and `Model` and a fresh conversation that contains only the task. Without a model it uses the one of the calling agent. It sees the same tools as the session, and its answer goes back to the calling agent as a tool result. Its token use counts towards the turn.
 
 | Limit | Default | Setting |
 |---|---|---|

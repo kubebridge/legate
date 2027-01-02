@@ -224,7 +224,7 @@ dotnet add package Legate.Llm.OpenAI</code></pre></div>
 
 builder.Services.<em>AddLegate</em>(builder.Configuration, legate =&gt;
 {
-    legate.Llm.AddOpenAI(builder.Configuration);
+    legate.Llm.AddOpenAI();
     legate.Agents.Add(<q>"assistant"</q>, agent =&gt;
     {
         agent.Id = agentId;
@@ -274,7 +274,7 @@ app.MapPost(<q>"/ask"</q>, <b>async</b> (SessionClient client) =&gt;
     builder.Services.<em>AddLegate</em>(
         builder.Configuration,
         <b>fun</b> legate -&gt;
-            legate.Llm.AddOpenAI(builder.Configuration)
+            legate.Llm.AddOpenAI()
             legate.Agents.Add(<q>"assistant"</q>, assistant)
     )
 

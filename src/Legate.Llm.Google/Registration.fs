@@ -7,13 +7,85 @@ open Legate
 open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 
-/// Host registration for the Google Gemini provider. The host binds the
-/// Legate:Llm:Providers:Google section onto GoogleLlmOptions (API key,
-/// model override, timeout) and registers the provider as an ILlmProvider
-/// singleton for the coordinator's registry; the coordinator still resolves
-/// the per-call API key through its own LlmOptions binding and passes it to
-/// CreateChatClient. Overloads live on a sealed static class because F# let
-/// bindings cannot overload.
+/// Binds the <c>Legate:Llm:Providers:Google</c> section and builds the
+/// provider. Internal.
+module internal GoogleRegistration =
+
+    /// Binds the section over the defaults, applies the callback, and builds
+    /// the provider.
+    /// <param name="configure">Adjusts the bound options, or null to keep them.</param>
+    /// <param name="section">The provider's settings section.</param>
+    let build (configure: Action<GoogleLlmOptions> | null) (section: IConfigurationSection) : ILlmProvider =
+        let options = GoogleLlmOptions()
+        section.Bind(options)
+
+        match configure with
+        | null -> ()
+        | callback -> callback.Invoke(options)
+
+        GoogleProvider(options)
+
+/// Extension methods registering the Google Gemini provider on
+/// <see cref="T:Legate.LlmBuilder" /> (<c>builder.Llm.AddGoogle()</c>). The
+/// provider binds its <c>Legate:Llm:Providers:Google</c> section (notably
+/// <c>ApiKey</c>) over the defaults. Without a configuration argument, the
+/// section comes from the configuration Legate uses.
+[<Sealed; AbstractClass; Extension>]
+type GoogleLlmBuilderExtensions =
+
+    /// Registers the Google Gemini provider (<c>google</c>,
+    /// <c>gemini-3.8-flash</c>) bound from
+    /// <c>Legate:Llm:Providers:Google</c>.
+    /// <param name="builder">The LLM builder receiving the provider.</param>
+    [<Extension>]
+    static member AddGoogle(builder: LlmBuilder) : unit =
+        ArgumentNullException.ThrowIfNull(builder)
+        builder.AddProvider("Google", GoogleRegistration.build null)
+
+    /// Registers the Google Gemini provider bound from
+    /// <c>Legate:Llm:Providers:Google</c>, adjusted by the callback.
+    /// <param name="builder">The LLM builder receiving the provider.</param>
+    /// <param name="configure">Adjusts the bound options when the host starts.</param>
+    [<Extension>]
+    static member AddGoogle(builder: LlmBuilder, configure: Action<GoogleLlmOptions>) : unit =
+        ArgumentNullException.ThrowIfNull(builder)
+        ArgumentNullException.ThrowIfNull(configure)
+        builder.AddProvider("Google", GoogleRegistration.build configure)
+
+    /// Registers the Google Gemini provider bound from
+    /// <c>Legate:Llm:Providers:Google</c> in the given configuration.
+    /// <param name="builder">The LLM builder receiving the provider.</param>
+    /// <param name="configuration">The application configuration root.</param>
+    [<Extension>]
+    static member AddGoogle(builder: LlmBuilder, configuration: IConfiguration) : unit =
+        ArgumentNullException.ThrowIfNull(builder)
+        ArgumentNullException.ThrowIfNull(configuration)
+
+        builder.AddProvider(
+            GoogleRegistration.build null (configuration.GetSection GoogleLlmOptions.ConfigurationSectionPath)
+        )
+
+    /// Registers the Google Gemini provider bound from
+    /// <c>Legate:Llm:Providers:Google</c> in the given configuration,
+    /// adjusted by the callback.
+    /// <param name="builder">The LLM builder receiving the provider.</param>
+    /// <param name="configuration">The application configuration root.</param>
+    /// <param name="configure">Adjusts the bound options before registration.</param>
+    [<Extension>]
+    static member AddGoogle
+        (builder: LlmBuilder, configuration: IConfiguration, configure: Action<GoogleLlmOptions>)
+        : unit =
+        ArgumentNullException.ThrowIfNull(builder)
+        ArgumentNullException.ThrowIfNull(configuration)
+        ArgumentNullException.ThrowIfNull(configure)
+
+        builder.AddProvider(
+            GoogleRegistration.build configure (configuration.GetSection GoogleLlmOptions.ConfigurationSectionPath)
+        )
+
+/// Registers the Google Gemini provider directly on the container. Prefer
+/// <see cref="T:Legate.Llm.GoogleLlmBuilderExtensions" />, which matches the
+/// other providers.
 type GoogleServiceCollectionExtensions =
 
     /// Registers the Google Gemini provider from a configuration section:

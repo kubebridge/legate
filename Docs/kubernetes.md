@@ -158,7 +158,7 @@ spec:
       targetPort: http
 ```
 
-The secret holds the connection string and the model key, under the names `Legate__Storage__Postgres__ConnectionString` and, for OpenAI, `Legate__Llm__Providers__openai__ApiKey`.
+The secret holds the connection string and the model key, under the names `Legate__Storage__Postgres__ConnectionString` and, for OpenAI, `Legate__Llm__Providers__OpenAI__ApiKey`.
 
 Some of these values are not optional:
 

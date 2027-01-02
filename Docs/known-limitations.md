@@ -13,7 +13,7 @@ This page collects what Legate 0.2.0 does not do, or does differently from what 
 ## Agents
 
 - `Agent.SystemPrompt` is only used when the agent runs as a sub-agent. Put instructions for a session in `SessionOptions.HostInstructionFiles`. See [Agents](agents.md).
-- `Agent.Model` has no effect until you register a function that [creates a client per model](agents.md#choose-a-model-per-agent).
+- `Agent.Model` has no effect if you register your own `IChatClient`. Register a function that [creates the client of any model](model-providers.md#wrap-the-client) instead.
 - `Agent.ToolSelection`, `Agent.PermissionDefaults` and `Agent.EnvironmentVariables` have no effect on a session's own agent.
 - Agent packages and skills are not loaded into sessions.
 - `Agents.AddFromDirectory` gives agents new IDs each time the process starts, so sessions stored earlier no longer find theirs.

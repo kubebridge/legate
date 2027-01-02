@@ -10,7 +10,6 @@ open Legate.Storage.InMemory
 open Legate.Workspace.Process
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Http
-open Microsoft.Extensions.AI
 open Microsoft.Extensions.Configuration
 open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.DependencyInjection.Extensions
@@ -60,48 +59,6 @@ module internal Composition =
         if (options provider).Cluster.Mode <> ClusterMode.Local then
             invalidOp
                 "Cluster mode requires explicit session/event stores and workspace runtime; adapter local defaults are not distributed."
-
-    let selectModel (provider: IServiceProvider) =
-        let providers = provider.GetServices<ILlmProvider>() |> Seq.toArray
-
-        if providers.Length = 0 then
-            invalidOp "Register an ILlmProvider and an explicit model."
-
-        let identities = providers |> Array.map (fun p -> p.Id)
-
-        if identities |> Array.exists String.IsNullOrWhiteSpace then
-            invalidOp "ILlmProvider identities must be nonempty."
-
-        if (identities |> Array.distinct).Length <> identities.Length then
-            invalidOp "Duplicate ILlmProvider identity."
-
-        let facade = provider.GetRequiredService<SessionClientOptions>()
-        let configured = (options provider).Llm.DefaultModel
-
-        let raw =
-            if not (String.IsNullOrWhiteSpace facade.DefaultModel) then
-                facade.DefaultModel
-            elif not (String.IsNullOrWhiteSpace configured) then
-                configured
-            elif
-                providers.Length = 1
-                && not (String.IsNullOrWhiteSpace providers[0].DefaultModel)
-            then
-                providers[0].Id + "/" + providers[0].DefaultModel
-            else
-                invalidOp "Select Legate:Llm:DefaultModel in provider/model form when providers are ambiguous."
-
-        let model =
-            try
-                ModelReference.Parse(raw |> Option.ofObj |> Option.defaultValue "")
-            with _ ->
-                invalidOp "Select a valid Legate:Llm:DefaultModel in provider/model form."
-
-        let selected = providers |> Array.tryFind (fun p -> p.Id = model.Provider)
-
-        match selected with
-        | None -> invalidOp "The selected default model has no registered ILlmProvider."
-        | Some p -> p, model
 
     let validate (provider: IServiceProvider) nodeMode =
         match provider.GetService<DefaultProvenance>() with
@@ -249,23 +206,6 @@ type LegateAspNetCoreExtensions =
 
                     provider.GetRequiredService<DefaultProvenance>().Workspace <- box runtime
                     runtime :> IWorkspaceRuntime)
-            )
-            |> ignore
-
-            services.TryAddSingleton<IChatClient>(
-                Func<IServiceProvider, IChatClient>(fun provider ->
-                    let selected, model = Composition.selectModel provider
-
-                    try
-                        let client = selected.CreateChatClient(model, null)
-
-                        if isNull (box client) then
-                            invalidOp "The selected provider returned no IChatClient."
-
-                        client
-                    with _ ->
-                        invalidOp
-                            "The selected provider could not construct IChatClient; check provider-specific settings.")
             )
             |> ignore
 

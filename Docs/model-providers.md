@@ -13,40 +13,40 @@ Legate calls models through `IChatClient` from `Microsoft.Extensions.AI`. This p
 ```csharp tab="OpenAI, C#"
 using Legate.Llm.OpenAI;
 
-legate.Llm.AddOpenAI(builder.Configuration);
+legate.Llm.AddOpenAI();
 ```
 
 ```fsharp tab="OpenAI, F#"
 open Legate.Llm.OpenAI
 
-legate.Llm.AddOpenAI(builder.Configuration)
+legate.Llm.AddOpenAI()
 ```
 
 ```csharp tab="Anthropic, C#"
 using Legate.Llm;
 
-legate.Llm.AddAnthropic(builder.Configuration);
+legate.Llm.AddAnthropic();
 ```
 
 ```fsharp tab="Anthropic, F#"
 open Legate.Llm
 
-legate.Llm.AddAnthropic(builder.Configuration)
+legate.Llm.AddAnthropic()
 ```
 
 ```csharp tab="Google, C#"
 using Legate.Llm;
 
-legate.Services.AddGoogle(builder.Configuration);
+legate.Llm.AddGoogle();
 ```
 
 ```fsharp tab="Google, F#"
 open Legate.Llm
 
-legate.Services.AddGoogle(builder.Configuration)
+legate.Llm.AddGoogle()
 ```
 
-Each reads its section under `Legate:Llm:Providers`:
+Each reads its section under `Legate:Llm:Providers` from your application's configuration:
 
 ```json title="appsettings.json"
 {
@@ -54,7 +54,7 @@ Each reads its section under `Legate:Llm:Providers`:
     "Llm": {
       "DefaultModel": "openai/gpt-4o-mini",
       "Providers": {
-        "openai": { "Timeout": "00:02:00" }
+        "OpenAI": { "Timeout": "00:02:00" }
       }
     }
   }
@@ -64,36 +64,32 @@ Each reads its section under `Legate:Llm:Providers`:
 Keep the key out of this file. Use user secrets in development and an environment variable elsewhere:
 
 ```bash
-export Legate__Llm__Providers__openai__ApiKey="<your key>"
+export Legate__Llm__Providers__OpenAI__ApiKey="<your key>"
 ```
 
 The usual vendor variables, such as `OPENAI_API_KEY`, are not read.
 
 The setting for the default model differs: it is `DefaultModel` for OpenAI and compatible servers, and `Model` for Anthropic and Google.
 
-## Choose the model
-
-A model is written as `provider/model`, for example `anthropic/claude-sonnet-5`.
-
-With `Legate.AspNetCore`, set `Legate:Llm:DefaultModel`. The adapter creates the client.
-
-With the core package you create the client yourself, and that decides the model. `Legate:Llm:DefaultModel` alone does not:
+Settings can also come from code, which wins over the configuration:
 
 ```csharp tab="C#"
-services.AddSingleton<IChatClient>(provider =>
-    provider.GetRequiredService<ILlmProvider>()
-        .CreateChatClient(ModelReference.Parse("openai/gpt-4o-mini"), null));
+legate.Llm.AddOpenAI(options => options.Timeout = TimeSpan.FromMinutes(2));
 ```
 
 ```fsharp tab="F#"
-services.AddSingleton<IChatClient>(fun (provider: IServiceProvider) ->
-    provider
-        .GetRequiredService<ILlmProvider>()
-        .CreateChatClient(ModelReference.Parse "openai/gpt-4o-mini", null))
-|> ignore
+legate.Llm.AddOpenAI(fun options -> options.Timeout <- TimeSpan.FromMinutes 2.0)
 ```
 
-If you register several providers, use `GetServices<ILlmProvider>()` and pick one by `ILlmProvider.Id`. To give each agent its own model, see [Agents](agents.md#choose-a-model-per-agent).
+## Choose the model
+
+A model is written as `provider/model`, with the provider in lower case, for example `anthropic/claude-sonnet-5`. Legate takes the first of these that is set:
+
+1. The agent's own model, as shown in [Agents](agents.md#choose-a-model-per-agent).
+2. `Legate:Llm:DefaultModel`.
+3. The provider's default model, if you added only one provider.
+
+With several providers and no `Legate:Llm:DefaultModel`, the application does not start.
 
 ## Use a compatible server
 
@@ -102,13 +98,13 @@ Many servers offer the OpenAI chat API, among them Ollama, vLLM and most gateway
 ```csharp tab="C#"
 using Legate.Llm.OpenAI;
 
-legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhost:11434/v1");
+legate.Llm.AddOpenAICompatible("Ollama", "http://127.0.0.1:11434/v1");
 ```
 
 ```fsharp tab="F#"
 open Legate.Llm.OpenAI
 
-legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhost:11434/v1")
+legate.Llm.AddOpenAICompatible("Ollama", "http://127.0.0.1:11434/v1")
 ```
 
 ```json title="appsettings.json"
@@ -117,14 +113,14 @@ legate.Llm.AddOpenAICompatible(builder.Configuration, "ollama", "http://localhos
     "Llm": {
       "DefaultModel": "ollama/qwen3:8b",
       "Providers": {
-        "ollama": { "DefaultModel": "qwen3:8b", "ApiKey": "unused" }
+        "Ollama": { "DefaultModel": "qwen3:8b", "ApiKey": "unused" }
       }
     }
   }
 }
 ```
 
-`DefaultModel` is required for a compatible server. The model must support tool calling if your agent has tools.
+The name you give is the name of the settings section. In a model reference it is written in lower case. `DefaultModel` is required for a compatible server. The model must support tool calling if your agent has tools.
 
 ## Retry failed calls
 
@@ -214,6 +210,12 @@ type RetryingChatClient(inner: IChatClient) =
         }
 ```
 
+The built-in providers throw `ProviderException`, which carries the HTTP status and any `Retry-After` the server sent.
+
+## Wrap the client
+
+A wrapper such as `RetryingChatClient` goes around the client that Legate would create. If all agents use one model, register the wrapped client:
+
 ```csharp tab="C#"
 services.AddSingleton<IChatClient>(provider => new RetryingChatClient(
     provider.GetRequiredService<ILlmProvider>()
@@ -228,7 +230,27 @@ services.AddSingleton<IChatClient>(fun (provider: IServiceProvider) ->
 |> ignore
 ```
 
-The built-in providers throw `ProviderException`, which carries the HTTP status and any `Retry-After` the server sent. An `IChatClient` you register yourself is used as it is, with `Legate.AspNetCore` too.
+Legate then uses this client for every agent, and `Agent.Model` has no effect. To keep a model per agent, register a function that creates the client of any model instead:
+
+```csharp tab="C#"
+services.AddSingleton<Func<ModelReference, IChatClient>>(provider => model =>
+    new RetryingChatClient(provider.GetServices<ILlmProvider>()
+        .Single(candidate => candidate.Id == model.Provider)
+        .CreateChatClient(model, null)));
+```
+
+```fsharp tab="F#"
+let clientFor (provider: IServiceProvider) =
+    Func<_, _>(fun (model: ModelReference) ->
+        provider.GetServices<ILlmProvider>()
+        |> Seq.find (fun candidate -> candidate.Id = model.Provider)
+        |> _.CreateChatClient(model, null)
+        |> fun client -> new RetryingChatClient(client) :> IChatClient)
+
+services.AddSingleton<Func<ModelReference, IChatClient>>(clientFor) |> ignore
+```
+
+Legate calls it once per model and keeps the client.
 
 ## Limit cost and concurrency
 
@@ -238,6 +260,6 @@ To follow usage, read `TurnResult.Usage` after each turn. See [Observability](ob
 
 ## Use another client
 
-Any `IChatClient` works, including those from other libraries. Legate still requires one `ILlmProvider` to be registered at start-up. The [Quickstart](quickstart.md#add-a-stand-in-model) shows a class that is both.
+Any `IChatClient` works, including those from other libraries. Register it and Legate uses it for every agent. Legate still requires one `ILlmProvider` to be registered at start-up. The [Quickstart](quickstart.md#add-a-stand-in-model) shows a class that is both.
 
 Legate calls `GetStreamingResponseAsync` first. If that throws `NotSupportedException` before any output, it uses `GetResponseAsync`.

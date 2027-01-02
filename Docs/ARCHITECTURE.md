@@ -69,11 +69,13 @@ successful startup. Reading `Client` before startup succeeds is a read-only
 lazy access that throws. Binding and facade assembly perform no lazy writes.
 
 Each binding provider must register `SessionClientOptions` with the same
-tenant, `ILlmProvider`, `IChatClient`, `ISessionStore` implementing
+tenant, `ILlmProvider`, `ISessionStore` implementing
 `ISessionAbortControlStore`, compatible `ISessionSettlementStore` (explicit or
 implemented by that store), `ISessionEventStore`, `IWorkspaceRuntime`, and
 the tenant's tools, permission policy, model policy, and other execution
-dependencies. Explicit bindings suppress the default binding. The default
+dependencies. Without an `IChatClient`, Legate creates one from the providers
+for each model that an agent names. A registered `IChatClient` serves every
+agent, unless a `Func<ModelReference, IChatClient>` is registered as well. Explicit bindings suppress the default binding. The default
 self-binding is used only when there are no explicit bindings and the host
 has supplied the complete execution dependency set. A receiving-only node may
 therefore have a root container with only routing and cluster dependencies.
