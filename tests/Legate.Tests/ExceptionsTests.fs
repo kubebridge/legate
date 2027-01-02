@@ -123,7 +123,16 @@ let ``AgentNotFoundException carries the agent id`` () =
     let ex = AgentNotFoundException(agent, "Agent 01ABCD not found.")
 
     ex.AgentId |> should equal agent
+    Assert.Null ex.AgentName
     ex.Message |> should equal "Agent 01ABCD not found."
+
+[<Fact>]
+let ``AgentNotFoundException carries the name the call used`` () =
+    let ex = AgentNotFoundException("support", "No agent is named support.")
+
+    ex.AgentName |> should equal "support"
+    ex.AgentId |> should equal Unchecked.defaultof<AgentId>
+    ex.Message |> should equal "No agent is named support."
 
 [<Fact>]
 let ``ReadOnlyAgentStoreException carries the refused operation`` () =

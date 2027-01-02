@@ -229,7 +229,8 @@ let ``Local mode starts the system through AddLegate`` () =
 let ``StaticSeeds mode skips the local system through AddLegate`` () =
     // Self-seed on a free loopback port: the singleton cluster forms, so
     // the MinimumMembers startup gate passes and this test asserts what
-    // it owns (the local system stays down), never the join itself.
+    // it owns (the local system stays down), never the join itself. A busy
+    // test machine can need more than the default five seconds to join.
     let port = freePort ()
 
     let section =
@@ -237,6 +238,7 @@ let ``StaticSeeds mode skips the local system through AddLegate`` () =
             [
                 "Legate:Cluster:Mode", "StaticSeeds"
                 "Legate:Cluster:SeedNodes:0", $"127.0.0.1:%d{port}"
+                "Legate:Cluster:JoinTimeout", "20s"
             ]
 
     let services = ServiceCollection()

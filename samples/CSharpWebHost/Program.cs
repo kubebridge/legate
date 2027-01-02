@@ -9,7 +9,6 @@ using System.Text.Json;
 using SessionOptions = Legate.SessionOptions;
 
 var builder = WebApplication.CreateBuilder(args);
-var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
 builder.Services.AddHealthChecks();
 builder.Services.AddLegate(builder.Configuration, legate =>
 {
@@ -19,7 +18,6 @@ builder.Services.AddLegate(builder.Configuration, legate =>
     legate.Permissions.UsePolicy(new SamplePermissions());
     legate.Agents.Add("assistant", agent =>
     {
-        agent.Id = agentId;
         agent.Model = ModelReference.Parse("scripted/echo");
         agent.SystemPrompt = "Answer briefly.";
     });
@@ -54,7 +52,7 @@ app.MapGet("/_sample/active", () => SampleClient.ActiveCalls);
 app.MapGet("/_sample/waiters", () => Volatile.Read(ref SampleSignals.Waiters));
 app.MapPost("/sessions", async (OpenRequest request, SessionClient client, HttpContext context) =>
 {
-    var session = await client.OpenSessionAsync(agentId,
+    var session = await client.OpenSessionAsync("assistant",
         new SessionOptions { Title = request.Title }, context.RequestAborted);
     return Results.Ok(new { sessionId = session.Id.ToString() });
 });

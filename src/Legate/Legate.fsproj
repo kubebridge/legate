@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <RootNamespace>Legate</RootNamespace>
@@ -65,6 +65,8 @@
     <Compile Include="SessionClient.fs" />
     <Compile Include="Agents/AgentFileParser.fs" />
     <Compile Include="Agents/SubAgents.fs" />
+    <Compile Include="Agents/BundleSource.fs" />
+    <Compile Include="Agents/AgentBundles.fs" />
     <Compile Include="TaskTool.fs" />
     <Compile Include="CustomTools/CustomToolNames.fs" />
     <Compile Include="CustomTools/CustomToolSchema.fs" />

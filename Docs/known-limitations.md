@@ -1,6 +1,6 @@
 # Known limitations
 
-This page collects what Legate 0.2.0 does not do, or does differently from what its API suggests. Read it before you build something that depends on one of these points.
+This page collects what Legate 0.3.0 does not do, or does differently from what its API suggests. Read it before you build something that depends on one of these points.
 
 ## Can lose work or repeat it
 
@@ -12,11 +12,9 @@ This page collects what Legate 0.2.0 does not do, or does differently from what 
 
 ## Agents
 
-- `Agent.SystemPrompt` is only used when the agent runs as a sub-agent. Put instructions for a session in `SessionOptions.HostInstructionFiles`. See [Agents](agents.md).
 - `Agent.Model` has no effect if you register your own `IChatClient`. Register a function that [creates the client of any model](model-providers.md#wrap-the-client) instead.
 - `Agent.ToolSelection`, `Agent.PermissionDefaults` and `Agent.EnvironmentVariables` have no effect on a session's own agent.
-- Agent packages and skills are not loaded into sessions.
-- `Agents.AddFromDirectory` gives agents new IDs each time the process starts, so sessions stored earlier no longer find theirs.
+- Packages in an `IAgentPackageStore` are not loaded into sessions. To give an agent skills, [load it from a folder](agents.md#load-an-agent-from-a-folder).
 
 ## Turns
 
@@ -46,6 +44,6 @@ This page collects what Legate 0.2.0 does not do, or does differently from what 
 - Traffic between nodes is not encrypted.
 - A database can hold only [one Legate schema](upgrading.md#share-a-database).
 - Webhooks that fail are repeated [without a maximum](headless-sessions.md#handle-retries).
-- Schedules do not run if you use `Agents.Add`, and a new schedule [can run at once](schedules.md#the-first-run-may-come-at-once).
+- Schedules do not run if you use `Agents.Add` or `Agents.AddFromBundle`, and a new schedule [can run at once](schedules.md#the-first-run-may-come-at-once).
 - Some settings are accepted and [have no effect](configuration.md#settings-without-effect).
 - Traces have [no session ID](observability.md#traces).

@@ -84,6 +84,8 @@ let private hookDeps
         ResolveClient = None
         AgentClient = fun _ current -> current
         Journal = journal
+        Bundle = None
+        FindBundle = fun _ -> None
     }
 
 /// Builds one parent scope for the hook.

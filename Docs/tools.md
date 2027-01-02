@@ -135,7 +135,7 @@ type RefundTools(supportAgent: AgentId) =
             Task.FromResult<IReadOnlyList<AITool>> tools
 ```
 
-This is the only way to limit tools per agent in 0.2.0, because `Agent.ToolSelection` has no effect on ordinary sessions. Take the tenant from `ToolSourceContext.Tenant` when a tool reads customer data. Never let the model supply it as an argument.
+This is the only way to limit tools per agent in 0.3.0, because `Agent.ToolSelection` has no effect on ordinary sessions. Take the tenant from `ToolSourceContext.Tenant` when a tool reads customer data. Never let the model supply it as an argument.
 
 If `GetTools` throws, the turn fails. When a tool's backend is unavailable, log the problem and return an empty list so the rest of the turn can go on.
 

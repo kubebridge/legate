@@ -875,7 +875,12 @@ let ``The fold classifies a bare event of every kind per the mapped rule`` () =
                         noSequence,
                         stamp,
                         "deploy",
-                        ResizeArray<string>([| ".agent/skills/deploy/refs/api.md" |]) :> IReadOnlyList<string>
+                        ResizeArray<string>(
+                            [|
+                                ".agents/skills/deploy/refs/api.md"
+                            |]
+                        )
+                        :> IReadOnlyList<string>
                     )
                     :> SessionEvent
             | "agentInvalid" ->

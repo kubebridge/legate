@@ -59,6 +59,7 @@ Each turn that starts ends with exactly one of the last three. If a turn is run 
 | `toolCallCompleted` | `ToolCallCompletedEvent` | `toolCallId`, `error`, `resultText` |
 | `permissionRequested` | `PermissionRequestedEvent` | `requestId`, `toolName` |
 | `permissionResolved` | `PermissionResolvedEvent` | `requestId`, `decision` |
+| `skillLoaded` | `SkillLoadedEvent` | `skillName`, `companions`: the skill's other files |
 
 `argumentsJson` is a string that contains JSON. `error` is null when the call succeeded.
 
@@ -76,6 +77,6 @@ Each turn that starts ends with exactly one of the last three. If a turn is run 
 
 ## Events that are never sent
 
-These classes exist, but 0.2.0 does not write them: `SessionClosedEvent`, `QuestionAskedEvent`, `QuestionAnsweredEvent`, `ContextPrunedEvent`, `SkillInvalidEvent` and `AgentInvalidEvent`. To find out whether a session has closed, look at its state with `SessionClient.ListSessionsAsync`.
+These classes exist, but 0.3.0 does not write them: `SessionClosedEvent`, `QuestionAskedEvent`, `QuestionAnsweredEvent`, `ContextPrunedEvent`, `SkillInvalidEvent` and `AgentInvalidEvent`. To find out whether a session has closed, look at its state with `SessionClient.ListSessionsAsync`.
 
 New event types may be added. Ignore the ones you do not know.

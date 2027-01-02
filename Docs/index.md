@@ -5,14 +5,14 @@ Legate runs AI agents inside your .NET application and stores what they do. You 
 Use it when an agent's work takes longer than one HTTP request, needs a person's approval part way through, or must survive a restart. If you need a single model call with no history, call an `IChatClient` directly.
 
 ```csharp tab="C#"
-var session = await client.OpenSessionAsync(agentId);
+var session = await client.OpenSessionAsync("assistant");
 var result = await client.PromptAndWaitAsync(
     session.Id, "Summarise this week's incidents.");
 Console.WriteLine(result.AssistantText);
 ```
 
 ```fsharp tab="F#"
-let! session = client.OpenSessionAsync(agentId)
+let! session = client.OpenSessionAsync("assistant")
 let! result = client.PromptAndWaitAsync(session.Id, "Summarise this week's incidents.")
 printfn $"{result.AssistantText}"
 ```
@@ -44,7 +44,7 @@ Legate runs in your process. There is no separate server to deploy and no hosted
 
 ## What to know before you build
 
-Legate is on the 0.x line and public APIs can change between releases. These pages describe version 0.2.0 as it behaves, which in some places is less than its options suggest. For example, `Agent.SystemPrompt` does not reach the model in an ordinary session. Read [Known limitations](known-limitations.md) before you design around a feature.
+Legate is on the 0.x line and public APIs can change between releases. These pages describe version 0.3.0 as it behaves, which in some places is less than its options suggest. For example, `Agent.ToolSelection` does not limit the tools of an ordinary session. Read [Known limitations](known-limitations.md) before you design around a feature.
 
 The runtime is written in F# and its public API uses .NET tasks, delegates and async streams, so neither language needs special handling.
 

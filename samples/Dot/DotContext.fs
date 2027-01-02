@@ -8,7 +8,7 @@ open System.IO
 // Dot context files (issue 309): pi-style project instructions resolved at
 // session open and passed as SessionOptions.HostInstructionFiles, which the
 // runtime re-reads every turn (missing, unreadable, blank, or over-bound
-// files skip silently, so one bad path never fails a turn). Dot's default
+// files are left out, so one bad path never fails a turn). Dot's default
 // prompt is empty (agents carry SystemPrompt=""), so a present SYSTEM.md
 // occupies the lead host-file slot as the project prompt and every AGENTS.md
 // appends after it; absent files simply contribute nothing.

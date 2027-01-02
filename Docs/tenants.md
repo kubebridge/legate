@@ -165,7 +165,7 @@ A tenant that is not bound throws `SessionScopeRejectedException`. Tenants are f
 
 ## Add agents for each tenant
 
-`Agents.Add` and `Agents.AddFromDirectory` only register agents for `TenantId.Default`. For any other tenant they are invisible, and a prompt then waits for ever. Store each tenant's agents in its database:
+`Agents.Add` and `Agents.AddFromBundle` only register agents for `TenantId.Default`. For any other tenant they are invisible, and a prompt then waits for ever. Store each tenant's agents in its database:
 
 ```csharp tab="C#"
 var agents = provider.GetRequiredService<IAgentStore>();
@@ -174,7 +174,7 @@ await agents.UpdateIfUnchanged(tenant, new Agent
     Id = agentId,
     Tenant = tenant,
     Name = "assistant",
-    SystemPrompt = "",
+    SystemPrompt = "You answer questions about our product.",
     Model = ModelReference.Parse("openai/gpt-4o-mini"),
     Enabled = true,
 }, expectedRowVersion: 0, cancellationToken);
@@ -190,7 +190,7 @@ let assistant: Agent =
         Name = "assistant"
         Description = null
         Model = ModelReference.Parse "openai/gpt-4o-mini"
-        SystemPrompt = ""
+        SystemPrompt = "You answer questions about our product."
         EnvironmentVariables = null
         PermissionDefaults = null
         ToolSelection = null

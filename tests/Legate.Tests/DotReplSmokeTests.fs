@@ -1604,7 +1604,7 @@ let ``Steering commands need text and fork needs a sequence`` () =
 // Context files, skills, templates, export, and session (issue 309): the
 // scripted probes run marker-bearing AGENTS.md/SYSTEM.md through the
 // every-turn re-read, the sample review skill through the skill tool, a
-// temp .agent/templates file through /name, and the journal through
+// temp .agents/templates file through /name, and the journal through
 // /export JSONL/HTML plus /session counts.
 
 [<Fact>]
@@ -1704,7 +1704,7 @@ let ``Skill loads the sample review skill and missing names it`` () =
 let ``Template expands verbatim and missing lists available`` () =
     let dotDll = sampleDll "Dot" "Dot.dll"
     let workdir, dbPath = freshWorkdir ()
-    let templates = Path.Combine(workdir, ".agent", "templates")
+    let templates = Path.Combine(workdir, ".agents", "templates")
 
     try
         Directory.CreateDirectory(templates) |> ignore
@@ -2519,7 +2519,7 @@ let ``Ask policy prompts for the yaml fixture tool`` () =
 let ``Tui parity walks every slash command with identical outcomes`` () =
     let dotDll = sampleDll "Dot" "Dot.dll"
     let workdir, dbPath = freshWorkdir ()
-    let templates = Path.Combine(workdir, ".agent", "templates")
+    let templates = Path.Combine(workdir, ".agents", "templates")
 
     try
         Directory.CreateDirectory(templates) |> ignore

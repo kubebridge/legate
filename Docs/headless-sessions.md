@@ -5,7 +5,7 @@ A headless session does one piece of work with nobody watching, closes itself, a
 ## Open a session that closes itself
 
 ```csharp tab="C#"
-var session = await client.OpenSessionAsync(agentId, new SessionOptions
+var session = await client.OpenSessionAsync("reporter", new SessionOptions
 {
     Title = "Weekly report",
     AutoClose = true,
@@ -24,7 +24,7 @@ let options =
         Timeout = TimeSpan.FromMinutes 15.0
     )
 
-let! session = client.OpenSessionAsync(agentId, options)
+let! session = client.OpenSessionAsync("reporter", options)
 let! receipt = client.PromptAsync(session.Id, "Write the weekly report.")
 ```
 
@@ -88,7 +88,7 @@ legate.AddCompletionDestination(TenantId.Default, "reports", reports)
 Then name it when you open the session:
 
 ```csharp tab="C#"
-var session = await client.OpenSessionAsync(agentId, new SessionOptions
+var session = await client.OpenSessionAsync("reporter", new SessionOptions
 {
     AutoClose = true,
     CompletionDestinationId = "reports",
@@ -97,7 +97,7 @@ var session = await client.OpenSessionAsync(agentId, new SessionOptions
 
 ```fsharp tab="F#"
 let options = SessionOptions(AutoClose = true, CompletionDestinationId = "reports")
-let! session = client.OpenSessionAsync(agentId, options)
+let! session = client.OpenSessionAsync("reporter", options)
 ```
 
 A name that is not registered throws `CompletionRoutingException`. In a cluster, register the same names on every node.
@@ -122,7 +122,7 @@ Every turn of the session that settles is reported, whether it completed, failed
 }
 ```
 
-`summary` is the outcome's text if there is one, and the agent's answer otherwise. `turnId`, `startedAt` and `outputFiles` are always empty in 0.2.0. `SessionOptions.Metadata` is not included, so store the session ID next to your own record when you open the session.
+`summary` is the outcome's text if there is one, and the agent's answer otherwise. `turnId`, `startedAt` and `outputFiles` are always empty in 0.3.0. `SessionOptions.Metadata` is not included, so store the session ID next to your own record when you open the session.
 
 ## Check the signature
 
@@ -181,7 +181,7 @@ app.MapPost("/hooks/legate", Func<_, _> receive) |> ignore
 
 ## Handle retries
 
-- A delivery that does not get a 2xx answer is repeated about once a minute **with no maximum**. `Legate:Completion:MaxDeliveryAttempts` has no effect in 0.2.0.
+- A delivery that does not get a 2xx answer is repeated about once a minute **with no maximum**. `Legate:Completion:MaxDeliveryAttempts` has no effect in 0.3.0.
 - A 4xx answer is retried too. If you want to discard a message, answer with a 2xx.
 - The same message can arrive more than once. `Idempotency-Key` stays the same across attempts. `completedAt` changes, and the signature with it.
 

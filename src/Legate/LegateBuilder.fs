@@ -315,14 +315,18 @@ type PoliciesBuilder internal (services: IServiceCollection) =
 // Agents
 
 /// What a host sets on an agent it registers in code with
-/// <see cref="M:Legate.AgentsBuilder.Add(System.String,System.Action{Legate.AgentOptions})" />.
-/// The name comes from that call, and the agent belongs to
+/// <see cref="M:Legate.AgentsBuilder.Add(System.String,System.Action{Legate.AgentOptions})" />,
+/// or changes on one it loads with
+/// <see cref="M:Legate.AgentsBuilder.AddFromBundle(System.String,System.Action{Legate.AgentOptions})" />.
+/// The name comes from that call or from the bundle, and the agent belongs to
 /// <see cref="F:Legate.TenantId.Default" />.
 [<Sealed>]
 type AgentOptions() =
 
-    /// The agent's durable identifier. Defaults to a new one, so set it when
-    /// stored sessions must find the agent after a restart.
+    /// The agent's durable identifier, which stored sessions refer to. It
+    /// defaults to one that comes from the agent's name, so it stays the same
+    /// after a restart and changes when you rename the agent. Set it to
+    /// rename an agent that already has sessions.
     member val Id: AgentId = AgentId.New() with get, set
 
     /// What the agent is for, or null. An agent with a description can be
@@ -335,7 +339,7 @@ type AgentOptions() =
     /// that client.
     member val Model: ModelReference = Agents.AgentFileParser.defaultModel with get, set
 
-    /// The agent's instructions when it runs as a sub-agent.
+    /// The agent's instructions, which the model gets as its system prompt.
     member val SystemPrompt: string = "" with get, set
 
     /// The environment variables the agent's workspace sets, or null.
@@ -359,33 +363,57 @@ type AgentOptions() =
     /// The agent's schedule, or null when it runs on demand only.
     member val Schedule: AgentSchedule | null = null with get, set
 
-/// Configures the agent store and the agent audit sink. Neither is required:
+    /// Writes these settings over an agent.
+    member internal this.ApplyTo(agent: Agent) : Agent =
+        { agent with
+            Id = this.Id
+            Description = this.Description
+            Model = this.Model
+            SystemPrompt = this.SystemPrompt
+            EnvironmentVariables = this.EnvironmentVariables
+            PermissionDefaults = this.PermissionDefaults
+            ToolSelection = this.ToolSelection
+            PackageReference = this.PackageReference
+            Enabled = this.Enabled
+            Schedule = this.Schedule
+        }
+
+    /// Reads the settings of an agent, so that a host can change some of them.
+    static member internal From(agent: Agent) : AgentOptions =
+        AgentOptions(
+            Id = agent.Id,
+            Description = agent.Description,
+            Model = agent.Model,
+            SystemPrompt = agent.SystemPrompt,
+            EnvironmentVariables = agent.EnvironmentVariables,
+            PermissionDefaults = agent.PermissionDefaults,
+            ToolSelection = agent.ToolSelection,
+            PackageReference = agent.PackageReference,
+            Enabled = agent.Enabled,
+            Schedule = agent.Schedule
+        )
+
+/// Configures the agents and the agent audit sink. Neither is required:
 /// sessions can run without a managed agent catalog, and the audit sink
 /// defaults to a builder-scoped no-op.
 ///
-/// File layers (<c>AddFromDirectory</c> plus <c>Add</c>) merge with later
-/// definitions winning: the backing store from <c>UseStore</c>, then the
-/// directory files in sorted file order, then code-defined entries in call
-/// order, all keyed by agent name. The directory and code-defined layers
-/// serve <see cref="F:Legate.TenantId.Default" /> only; other tenants see
-/// the backing store alone. A missing directory reads as empty, and every
-/// store read re-reads the directories from disk with no watcher.
+/// Agents come from three places. When two have the same name, one added with
+/// <c>Add</c> wins over one from <c>AddFromBundle</c>, and both win over the
+/// store from <c>UseStore</c>. Agents from <c>Add</c> and <c>AddFromBundle</c>
+/// belong to <see cref="F:Legate.TenantId.Default" />; other tenants see the
+/// store alone.
 [<Sealed>]
 type AgentsBuilder internal (services: IServiceCollection) =
     do ArgumentNullException.ThrowIfNull(services)
 
-    let directories = ResizeArray<string>()
     let codeDefined = ResizeArray<Agent>()
+    let mutable hasBundles = false
 
     /// The container the builder registers into.
     member internal _.Services: IServiceCollection = services
 
-    /// Whether the host registered at least one file layer.
-    member internal _.HasFileLayers: bool = directories.Count > 0 || codeDefined.Count > 0
-
-    /// The registered agent directories, in call order.
-    member internal _.FileDirectories: IReadOnlyList<string> =
-        directories :> IReadOnlyList<string>
+    /// Whether the host added an agent next to the store.
+    member internal _.HasFileLayers: bool = hasBundles || codeDefined.Count > 0
 
     /// The code-defined agent templates, in call order.
     member internal _.FileAgents: IReadOnlyList<Agent> =
@@ -404,28 +432,37 @@ type AgentsBuilder internal (services: IServiceCollection) =
         services.Replace(ServiceDescriptor(typeof<IAgentStore>, typeof<'T>, ServiceLifetime.Singleton))
         |> ignore
 
-    /// Registers a directory of agent definition files (`.agent/agents`
-    /// for CLI hosts): every top-level `*.md` file contributes one agent
-    /// whose frontmatter (`name`, `description`, `model`, `tools`,
-    /// `enabled`) plus body-as-system-prompt merge over the backing store
-    /// with later files winning in sorted file order. The directory is re-read on every
-    /// store read, so disk changes apply on the next open with no watcher;
-    /// a missing directory reads as empty. Writes always throw
-    /// <see cref="T:Legate.ReadOnlyAgentStoreException" />.
-    /// <param name="path">The directory holding the `*.md` agent files.</param>
-    member _.AddFromDirectory(path: string) : unit =
-        if isNull (box path) then
-            raise (ArgumentNullException(nameof path))
+    /// Loads an agent from its bundle: a folder, or a zip file of that folder,
+    /// that holds its <c>AGENTS.md</c>, its skills and its sub-agents. Startup
+    /// fails when the bundle is not valid. Later changes to it apply from the
+    /// next turn. See the agent bundle specification at
+    /// https://legate.kubebridge.com/docs/agent-bundle-spec.html.
+    /// <param name="path">The agent's folder or zip file. A relative path starts at the application's content root.</param>
+    member this.AddFromBundle(path: string) : unit =
+        this.AddFromBundle(path, Action<AgentOptions>(ignore))
 
-        if String.IsNullOrWhiteSpace path then
-            raise (ArgumentException("An agent directory path must be a non-empty string.", nameof path))
+    /// Loads an agent from its bundle: a folder, or a zip file of that folder,
+    /// that holds its <c>AGENTS.md</c>, its skills and its sub-agents. Changes
+    /// the settings that do not belong in the bundle, such as the agent's ID.
+    /// Startup fails when the bundle is not valid. Later changes to it apply
+    /// from the next turn.
+    /// <param name="path">The agent's folder or zip file. A relative path starts at the application's content root.</param>
+    /// <param name="configure">Changes the agent's settings. They start with the values from the bundle. It runs each time the bundle is read.</param>
+    member _.AddFromBundle(path: string, configure: Action<AgentOptions>) : unit =
+        ArgumentException.ThrowIfNullOrWhiteSpace(path)
+        ArgumentNullException.ThrowIfNull(configure)
 
-        directories.Add(path)
+        let apply (agent: Agent) =
+            let options = AgentOptions.From agent
+            configure.Invoke options
+            options.ApplyTo agent
+
+        services.AddSingleton(Agents.AgentBundleRegistration(path, apply)) |> ignore
+        hasBundles <- true
 
     /// Registers a code-defined agent on
-    /// <see cref="F:Legate.TenantId.Default" />. Code-defined entries merge
-    /// last, so they win over the same name from the backing store or a
-    /// directory file.
+    /// <see cref="F:Legate.TenantId.Default" />. It wins over an agent with the
+    /// same name from the store or from a bundle.
     /// <param name="name">The agent name keying the entry.</param>
     /// <param name="configure">Sets the agent's properties.</param>
     member _.Add(name: string, configure: Action<AgentOptions>) : unit =
@@ -437,28 +474,30 @@ type AgentsBuilder internal (services: IServiceCollection) =
 
         ArgumentNullException.ThrowIfNull(configure)
 
-        let options = AgentOptions()
+        let name = name.Trim()
+        let options = AgentOptions(Id = Agents.AgentBundles.agentIdOf name)
         configure.Invoke(options)
         let now = DateTimeOffset.UtcNow
 
         codeDefined.Add(
-            {
-                Id = options.Id
-                Tenant = TenantId.Default
-                Name = name.Trim()
-                Description = options.Description
-                Model = options.Model
-                SystemPrompt = options.SystemPrompt
-                EnvironmentVariables = options.EnvironmentVariables
-                PermissionDefaults = options.PermissionDefaults
-                ToolSelection = options.ToolSelection
-                PackageReference = options.PackageReference
-                Enabled = options.Enabled
-                Schedule = options.Schedule
-                RowVersion = 0UL
-                CreatedAt = now
-                UpdatedAt = now
-            }
+            options.ApplyTo
+                {
+                    Id = options.Id
+                    Tenant = TenantId.Default
+                    Name = name
+                    Description = null
+                    Model = options.Model
+                    SystemPrompt = ""
+                    EnvironmentVariables = null
+                    PermissionDefaults = null
+                    ToolSelection = null
+                    PackageReference = null
+                    Enabled = true
+                    Schedule = null
+                    RowVersion = 0UL
+                    CreatedAt = now
+                    UpdatedAt = now
+                }
         )
 
     /// Registers the agent audit sink, replacing the no-op default.

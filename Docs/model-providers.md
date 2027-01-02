@@ -125,7 +125,7 @@ The name you give is the name of the settings section. In a model reference it i
 ## Retry failed calls
 
 > [!NOTE]
-> Legate makes one attempt per model call. A rate limit or a brief outage fails the whole turn. The retry settings under `Legate:Llm:Coordination` have no effect in 0.2.0.
+> Legate makes one attempt per model call. A rate limit or a brief outage fails the whole turn. The retry settings under `Legate:Llm:Coordination` have no effect in 0.3.0.
 
 Wrap the client to retry. This version tries again only until the first piece of the answer has arrived. The F# file needs the [FSharp.Control.TaskSeq](events-and-journal.md#follow-a-session) package, which adds `taskSeq`:
 

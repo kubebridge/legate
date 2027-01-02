@@ -17,7 +17,7 @@ if (await agents.GetAgent(TenantId.Default, agentId, cancellationToken) is null)
         Id = agentId,
         Tenant = TenantId.Default,
         Name = "reporter",
-        SystemPrompt = "",
+        SystemPrompt = "You write short reports about yesterday's orders.",
         Model = ModelReference.Parse("openai/gpt-4o-mini"),
         Enabled = true,
         Schedule = new AgentSchedule
@@ -42,7 +42,7 @@ let reporter: Agent =
         Name = "reporter"
         Description = null
         Model = ModelReference.Parse "openai/gpt-4o-mini"
-        SystemPrompt = ""
+        SystemPrompt = "You write short reports about yesterday's orders."
         EnvironmentVariables = null
         PermissionDefaults = null
         ToolSelection = null
@@ -67,7 +67,7 @@ match! agents.GetAgent(TenantId.Default, agentId, cancellationToken) with
 ```
 
 > [!WARNING]
-> Schedules never run, and nothing is logged, if you also call `Agents.Add` or `Agents.AddFromDirectory` anywhere in the application. Keep all agents in the store.
+> Schedules never run, and nothing is logged, if you also call `Agents.Add` or `Agents.AddFromBundle` anywhere in the application. Keep all agents in the store.
 
 `Cron` has five fields: minute, hour, day of month, month, day of week. `TimeZone` is an IANA name. Saving an agent with an invalid value throws `InvalidAgentScheduleException`. To check a value beforehand, for example in a form:
 

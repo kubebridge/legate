@@ -5,7 +5,7 @@ open System
 open System.IO
 
 // Dot prompt templates (issue 309): Markdown files under
-// <cwd>/.agent/templates/<name>.md expanded verbatim as the next prompt.
+// <cwd>/.agents/templates/<name>.md expanded verbatim as the next prompt.
 // No substitution syntax: the file text becomes the user message unchanged.
 // Unknown names error listing the available names.
 
@@ -13,7 +13,7 @@ open System.IO
 // Resolution
 
 /// The template directory segments under the working directory.
-let private templateSegments = [| ".agent"; "templates" |]
+let private templateSegments = [| ".agents"; "templates" |]
 
 /// The template file extension.
 let templateExtension = ".md"

@@ -36,22 +36,18 @@ using Legate.Llm.OpenAI;
 using SessionOptions = Legate.SessionOptions;
 
 var builder = WebApplication.CreateBuilder(args);
-var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
 builder.Services.AddLegate(builder.Configuration, legate =>
 {
     legate.Llm.AddOpenAI();
     legate.Agents.Add("assistant", agent =>
-    {
-        agent.Id = agentId;
-        agent.Model = ModelReference.Parse("openai/gpt-4o-mini");
-    });
+        agent.Model = ModelReference.Parse("openai/gpt-4o-mini"));
 });
 
 var app = builder.Build();
 app.UseLegate();
 app.MapPost("/ask", async (SessionClient client) =>
 {
-    var session = await client.OpenSessionAsync(agentId);
+    var session = await client.OpenSessionAsync("assistant");
     var result = await client.PromptAndWaitAsync(
         session.Id, "Hello, Legate!");
     return Results.Ok(result.AssistantText);
@@ -67,15 +63,12 @@ open Legate
 open Legate.AspNetCore
 open Legate.Llm.OpenAI
 
-let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-
 let assistant (agent: AgentOptions) =
-    agent.Id <- agentId
     agent.Model <- ModelReference.Parse "openai/gpt-4o-mini"
 
 let ask (client: SessionClient) =
     task {
-        let! session = client.OpenSessionAsync(agentId)
+        let! session = client.OpenSessionAsync("assistant")
         let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
         return Results.Ok(result.AssistantText)
     }
@@ -129,7 +122,7 @@ An agent that names no model uses `Legate:Llm:DefaultModel`, or the default mode
 `UseLegate` binds a `SessionClient` to each request. It adds no endpoints and no authentication: anyone who can reach `/ask` can use your model account until you protect the route.
 
 > [!NOTE]
-> To give the agent instructions, use `SessionOptions.HostInstructionFiles`. Version 0.2.0 stores `Agent.SystemPrompt` but does not send it to the model in an ordinary session. [Agents](agents.md#give-an-agent-instructions) shows how.
+> To give the agent instructions, set its `SystemPrompt`, or [load it from a folder](agents.md#load-an-agent-from-a-folder) that holds its instructions and skills.
 
 ## Keep sessions after a restart
 
@@ -163,7 +156,7 @@ The `/ask` endpoint holds the request open until the turn ends. That suits short
 ```csharp tab="C#"
 app.MapPost("/sessions", async (SessionClient client, CancellationToken cancellationToken) =>
 {
-    var session = await client.OpenSessionAsync(agentId, cancellationToken);
+    var session = await client.OpenSessionAsync("assistant", cancellationToken);
     return Results.Ok(new { id = session.Id.ToString() });
 });
 
@@ -181,7 +174,7 @@ type PromptBody = { Text: string }
 
 let openSession (client: SessionClient) (cancellationToken: CancellationToken) =
     task {
-        let! session = client.OpenSessionAsync(agentId, cancellationToken)
+        let! session = client.OpenSessionAsync("assistant", cancellationToken)
         return Results.Ok {| id = string session.Id |}
     }
 
@@ -210,12 +203,11 @@ public sealed class NightlyReport(ISessionClientFactory clients) : BackgroundSer
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
         using var timer = new PeriodicTimer(TimeSpan.FromHours(24));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             var client = clients.GetClient(TenantId.Default);
-            var session = await client.OpenSessionAsync(agentId, stoppingToken);
+            var session = await client.OpenSessionAsync("assistant", stoppingToken);
             await client.PromptAsync(session.Id, "Write the nightly report.", stoppingToken);
         }
     }
@@ -228,12 +220,11 @@ type NightlyReport(clients: ISessionClientFactory) =
 
     override _.ExecuteAsync(stoppingToken) =
         task {
-            let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
             use timer = new PeriodicTimer(TimeSpan.FromHours 24)
 
             while! timer.WaitForNextTickAsync(stoppingToken) do
                 let client = clients.GetClient(TenantId.Default)
-                let! session = client.OpenSessionAsync(agentId, stoppingToken)
+                let! session = client.OpenSessionAsync("assistant", stoppingToken)
                 do! client.PromptAsync(session.Id, "Write the nightly report.", stoppingToken) :> Task
         }
 ```

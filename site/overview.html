@@ -60,7 +60,7 @@
   <section class="example-code" aria-labelledby="example-title">
     <h3 id="example-title">With your host configured</h3>
 <div class="tabs">
-<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="example-title"><code><span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(agentId, ct);
+<div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="example-title"><code><span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(<span class="s">"assistant"</span>, ct);
 
 <span class="k">await</span> client.<span class="f">PromptAsync</span>(
     session.Id, <span class="s">"Review the project."</span>, ct);
@@ -69,7 +69,7 @@
     Console.<span class="f">WriteLine</span>(evt.<span class="f">GetType</span>().Name);</code></pre></div>
 <div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="example-title"><code><span class="k">open</span> FSharp.Control
 
-<span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId, ct)
+<span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(<span class="s">"assistant"</span>, ct)
 <span class="k">let</span>! receipt = client.<span class="f">PromptAsync</span>(session.Id, <span class="s">"Review the project."</span>, ct)
 
 <span class="k">for</span> evt <span class="k">in</span> client.<span class="f">Subscribe</span>(session.Id, ct) <span class="k">do</span>
@@ -122,7 +122,7 @@
         <p>Interactive and unattended work use the same session model.</p>
       </div>
       <div class="blocks even kinds" style="--across:4">
-        <div class="block" style="--kind:var(--ink)"><h3>Agent</h3><p>The model configuration, system prompt, tools, skills, sub-agents, and permission defaults.</p></div>
+        <div class="block" style="--kind:var(--ink)"><h3>Agent</h3><p>The model configuration, system prompt, tools, skills, sub-agents, and permission defaults. An <a href="https://legate.kubebridge.com/docs/agent-bundle-spec.html">agent bundle</a> keeps its instructions, skills, and sub-agents in one folder.</p></div>
         <div class="block" style="--kind:var(--field-work)"><h3>Session</h3><p>A conversation with an agent. Keeps its state, transcript, inbox, and workspace binding until closed or expired.</p></div>
         <div class="block" style="--kind:var(--ink)"><h3>UserMessage</h3><p>Text, files, or images sent by the user. A message can start a turn, join the queue, or steer running work.</p></div>
         <div class="block" style="--kind:var(--field-wait)"><h3>Reply</h3><p>The host's answer to a permission request. Resumes the suspended turn.</p></div>

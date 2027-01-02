@@ -259,7 +259,7 @@ models; auto-compaction rides the Legate defaults.
 
 ## Skills
 
-Dot uploads a sample `review` skill (`.agent/skills/review/SKILL.md`,
+Dot uploads a sample `review` skill (`.agents/skills/review/SKILL.md`,
 read-only built-ins only) into each ensured agent's package and serves the
 `skill` tool through its own tool source, so the model loads the skill on
 demand with progressive disclosure. Unknown names return the runtime's
@@ -271,13 +271,13 @@ diagnosis all work; a runtime journal seam is future work).
 
 ## Prompt templates
 
-`/<name>` expands `<working-directory>/.agent/templates/<name>.md`
+`/<name>` expands `<working-directory>/.agents/templates/<name>.md`
 verbatim as the next prompt: idle starts a turn, a running turn queues
 behind it like plain input. There is no parameter-substitution syntax;
 the file text becomes the user message unchanged. Unknown names error
 listing the available template names (known commands win over templates).
 One sample ships under `samples/Dot/Templates/commit.md`; copy it into
-`.agent/templates/` to use it.
+`.agents/templates/` to use it.
 
 ## Session info
 
@@ -497,7 +497,7 @@ Attached servers stop with the process.
 | pi allow-all default | Dot allow-all default; `--ask` mirrors per-call approval. |
 | pi container sandboxing | Same expectation: run unsandboxed dot in a container; the root fence is not a sandbox. |
 | pi sessions/transcripts | SQLite-backed Legate sessions (`--sessions`, `--resume`, `/tree`, `/fork`). |
-| pi skills/templates | Dot `review` skill package plus `/.agent/templates/<name>.md` expansion. |
+| pi skills/templates | Dot `review` skill package plus `/.agents/templates/<name>.md` expansion. |
 | pi provider/model flags | `--provider`, `--model`, `/model` over the Legate LLM layer. |
 
 ## Deliberate cuts (each adoptable by a later issue)

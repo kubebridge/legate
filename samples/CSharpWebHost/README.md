@@ -8,7 +8,7 @@ application owns all endpoints; the adapter exposes none automatically.
 dotnet run --project samples/CSharpWebHost -- --urls http://127.0.0.1:5080
 ```
 
-No keys or model network calls. Agent `01ARZ3NDEKTSV4RRFFQ69G5FAV` is registered
+No keys or model network calls. The agent `assistant` is registered
 with model `scripted/echo` on every node. Defaults are paired in-memory metadata
 and events, plus a Process workspace. Metadata is ephemeral. Process executes as
 the host user without a sandbox and is unsafe for untrusted agents.

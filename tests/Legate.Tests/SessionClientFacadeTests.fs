@@ -376,11 +376,9 @@ let private providerHost (configure: LegateBuilder -> unit) : ServiceProvider =
     services.BuildServiceProvider()
 
 /// Prompts a new session of the named agent and returns the result.
-let private promptAgent (provider: IServiceProvider) (client: SessionClient) (name: string) : Task<TurnResult> =
+let private promptAgent (client: SessionClient) (name: string) : Task<TurnResult> =
     task {
-        let! agents = provider.GetRequiredService<IAgentStore>().ListAgents(TenantId.Default, CancellationToken.None)
-        let agent = agents |> Seq.find (fun agent -> agent.Name = name)
-        let! session = client.OpenSessionAsync(agent.Id)
+        let! session = client.OpenSessionAsync name
         return! client.PromptAndWaitAsync(session.Id, "hi")
     }
 
@@ -414,7 +412,7 @@ let ``An agent's model picks the provider and model when the host registers no c
                             "other", "from anthropic/claude"
                             "large", "from openai/large"
                         ] do
-                        let! result = promptAgent provider client name
+                        let! result = promptAgent client name
                         result.AssistantText |> should equal expected
                 })
 
@@ -433,7 +431,7 @@ let ``A model without a registered provider fails the turn and names the provide
         do!
             withClient provider (fun client ->
                 task {
-                    let! result = promptAgent provider client "other"
+                    let! result = promptAgent client "other"
                     result.Status |> should equal TurnStatus.Failed
 
                     match result.Outcome with
@@ -479,7 +477,7 @@ let ``A sub-agent runs on its own model and the caller cannot pick another`` () 
         do!
             withClient provider (fun client ->
                 task {
-                    let! result = promptAgent provider client "caller"
+                    let! result = promptAgent client "caller"
                     result.AssistantText |> should equal "done"
                 })
 
@@ -506,7 +504,7 @@ let ``An agent without a model keeps the registered client next to a client func
         do!
             withClient provider (fun client ->
                 task {
-                    let! result = promptAgent provider client "plain"
+                    let! result = promptAgent client "plain"
                     result.AssistantText |> should equal "registered client"
                 })
     }
@@ -534,9 +532,9 @@ let ``A client function also serves agents without a model when the host registe
         do!
             withClient provider (fun client ->
                 task {
-                    let! plain = promptAgent provider client "plain"
+                    let! plain = promptAgent client "plain"
                     plain.AssistantText |> should equal "wrapped openai/default"
-                    let! large = promptAgent provider client "large"
+                    let! large = promptAgent client "large"
                     large.AssistantText |> should equal "wrapped openai/large"
                 })
 
@@ -1943,6 +1941,78 @@ let ``SetAgent with a disabled agent throws AgentDisabledException`` () : Task =
 
                     let! stored = storedOf client created.Id
                     stored.AgentId |> should equal created.AgentId
+                })
+    }
+
+[<Fact>]
+let ``A session opens with the one enabled agent that has the name`` () : Task =
+    task {
+        let agents = InMemoryStoreFactory.agentStore (InMemoryDatabase())
+
+        let insert (name: string) (enabled: bool) =
+            task {
+                let id = AgentId.New()
+
+                do!
+                    insertAgent
+                        agents
+                        { agentDefinition id enabled with
+                            Name = name
+                        }
+
+                return id
+            }
+
+        let! support = insert "support" true
+        let! _ = insert "support" false
+        let! retired = insert "retired" false
+        let! _ = insert "twice" true
+        let! _ = insert "twice" true
+
+        use provider =
+            (createServicesWithAgents (scripted []) (sourced []) agents).BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let options = SessionOptions(Title = "Refund")
+                    let! session = client.OpenSessionAsync("support", options)
+                    session.AgentId |> should equal support
+                    session.Title |> should equal "Refund"
+
+                    for name in [ "Support"; "other" ] do
+                        let! missing =
+                            Assert.ThrowsAsync<AgentNotFoundException>(fun () -> client.OpenSessionAsync name)
+
+                        missing.AgentName |> should equal name
+
+                        missing.Message
+                        |> should equal $"No agent named '{name}' exists in tenant 'default'."
+
+                    let! disabled =
+                        Assert.ThrowsAsync<AgentDisabledException>(fun () -> client.OpenSessionAsync "retired")
+
+                    disabled.AgentId |> should equal retired
+
+                    let! shared =
+                        Assert.ThrowsAsync<InvalidOperationException>(fun () -> client.OpenSessionAsync "twice")
+
+                    shared.Message |> should haveSubstring "Open the session with the agent's ID."
+                })
+    }
+
+[<Fact>]
+let ``Opening by name without any agents says that there is none`` () : Task =
+    task {
+        use provider = (createServices (scripted []) (sourced [])).BuildServiceProvider()
+
+        return!
+            withClient provider (fun client ->
+                task {
+                    let! missing =
+                        Assert.ThrowsAsync<AgentNotFoundException>(fun () -> client.OpenSessionAsync "support")
+
+                    missing.AgentName |> should equal "support"
                 })
     }
 

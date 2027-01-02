@@ -58,6 +58,9 @@ h2:hover .anchor, h3:hover .anchor, .anchor:focus-visible { opacity: 1; }
 /* Code */
 figure.code, .doc .tabs, pre.sig { position: relative; background: var(--panel); border-radius: 4px; margin: 22px 0; }
 figure.code pre, pre.sig { overflow-x: auto; padding: 20px 24px; font-size: .9375rem; line-height: 1.65; border-radius: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+/* Prose wraps, and stays clear of the copy button. */
+figure.code:where([data-lang="markdown"], [data-lang="text"]) pre { white-space: pre-wrap; overflow-wrap: break-word; }
+figure.code:where([data-lang="text"]) pre:where(:first-child) { padding-right: 88px; }
 figure.code figcaption { padding: 14px 72px 0 24px; font-size: .9375rem; font-weight: 560; color: var(--ink-3); }
 figure.code figcaption + pre { padding-top: 12px; }
 .tabs figure.code { margin: 0; background: none; }

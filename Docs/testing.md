@@ -90,8 +90,6 @@ using Microsoft.Extensions.Hosting;
 
 public static class TestHost
 {
-    public static readonly AgentId Agent = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
-
     public static async Task<IHost> StartAsync(ScriptedModel model, Action<LegateBuilder> configure)
     {
         var builder = Host.CreateApplicationBuilder();
@@ -101,7 +99,7 @@ public static class TestHost
         builder.Services.AddLegate(legate =>
         {
             legate.Llm.AddProvider(model);
-            legate.Agents.Add("test", agent => agent.Id = Agent);
+            legate.Agents.Add("test", agent => agent.SystemPrompt = "Answer briefly.");
             legate.Workspace.UseRuntime(new ProcessWorkspaceRuntime(
                 new ProcessWorkspaceRuntimeOptions { Root = Path.Combine(Path.GetTempPath(), "legate-tests") }, null, null));
             configure(legate);
@@ -125,8 +123,6 @@ open Microsoft.Extensions.DependencyInjection
 open Microsoft.Extensions.Hosting
 open ScriptedModel
 
-let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-
 let start (model: ScriptedModel) (configure: LegateBuilder -> unit) =
     task {
         let builder = Host.CreateApplicationBuilder()
@@ -136,7 +132,7 @@ let start (model: ScriptedModel) (configure: LegateBuilder -> unit) =
 
         builder.Services.AddLegate(fun legate ->
             legate.Llm.AddProvider model
-            legate.Agents.Add("test", fun agent -> agent.Id <- agentId)
+            legate.Agents.Add("test", fun agent -> agent.SystemPrompt <- "Answer briefly.")
             let root = Path.Combine(Path.GetTempPath(), "legate-tests")
             let options = ProcessWorkspaceRuntimeOptions(Root = root)
             legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
@@ -170,7 +166,7 @@ public class OrderToolTests
             legate.Tools.Add(AIFunctionFactory.Create(OrderTools.FindOrder, "find_order")));
         var client = host.Services.GetRequiredService<SessionClient>();
 
-        var session = await client.OpenSessionAsync(TestHost.Agent);
+        var session = await client.OpenSessionAsync("test");
         var result = await client.PromptAndWaitAsync(session.Id, "Where is order A-100?");
 
         Assert.Equal(TurnStatus.Completed, result.Status);
@@ -206,7 +202,7 @@ let ``The model receives the order`` () =
         use! host = TestHost.start model (fun legate -> legate.Tools.Add findOrder)
         let client = host.Services.GetRequiredService<SessionClient>()
 
-        let! session = client.OpenSessionAsync(TestHost.agentId)
+        let! session = client.OpenSessionAsync("test")
         let! result = client.PromptAndWaitAsync(session.Id, "Where is order A-100?")
 
         let toolResult =
@@ -249,7 +245,7 @@ public class ApprovalTests
             legate.Permissions.UsePolicy(new AlwaysAsk());
         });
         var client = host.Services.GetRequiredService<SessionClient>();
-        var session = await client.OpenSessionAsync(TestHost.Agent);
+        var session = await client.OpenSessionAsync("test");
 
         var request = await Assert.ThrowsAsync<PermissionApprovalRequiredException>(
             () => client.PromptAndWaitAsync(session.Id, "Refund A-100."));
@@ -310,7 +306,7 @@ let ``A refund does not run when refused`` () =
                 legate.Permissions.UsePolicy(AlwaysAsk()))
 
         let client = host.Services.GetRequiredService<SessionClient>()
-        let! session = client.OpenSessionAsync(TestHost.agentId)
+        let! session = client.OpenSessionAsync("test")
 
         let! request =
             Assert.ThrowsAsync<PermissionApprovalRequiredException>(fun () ->

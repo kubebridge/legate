@@ -123,8 +123,8 @@ module internal TaskPool =
 
     /// Builds the nested pool from the parent map: terminal tools out,
     /// task itself out once the nested run reaches the depth limit, and
-    /// the definition's built-in allowlist intersected on top (a null or
-    /// empty selection means the runtime default of every tool). Entries
+    /// the definition's built-in allowlist intersected on top (a null
+    /// selection means every tool, an empty list means none). Entries
     /// are shared instances: the nested run filters the map, never
     /// rebinds turn-scoped tools. Tool-source scoping is not re-applied:
     /// sources merged into the parent map cannot be un-merged.
@@ -220,6 +220,114 @@ module internal TaskResult =
         | names ->
             sprintf "Error: unknown sub-agent '%s'. Available sub-agents: %s." requested (String.Join(", ", names))
 
+/// The <c>task</c> function served to the model. Internal: hosts hold the
+/// <see cref="T:Microsoft.Extensions.AI.AIFunction" /> that
+/// <see cref="T:Legate.TaskTool" /> hands back, never this type. The
+/// function validates the call and then raises: the turn loop intercepts
+/// task calls into the nested runner before any invocation, so a direct
+/// call is out of contract.
+[<Sealed>]
+type internal TaskFunction(description: string) =
+    inherit AIFunction()
+
+    do
+        if isNull (box description) then
+            raise (ArgumentNullException(nameof description))
+
+    /// This tool's name for error text.
+    override _.Name = TaskIdentity.name
+
+    /// This tool's description for the model.
+    override _.Description = description
+
+    /// This tool's argument schema.
+    override _.JsonSchema = TaskSchema.document.RootElement
+
+    /// Validates the call's sub-agent and task, then raises: execution
+    /// belongs to the turn loop's nested runner, never to this function.
+    /// A missing or blank sub-agent or task raises
+    /// <see cref="T:Legate.ToolException" />; a well-formed direct call
+    /// raises <see cref="T:System.InvalidOperationException" />.
+    /// Cancellation propagates as-is.
+    override _.InvokeCoreAsync
+        (args: AIFunctionArguments, cancellationToken: CancellationToken)
+        : ValueTask<obj | null> =
+        ValueTask<obj | null>(
+            task {
+                cancellationToken.ThrowIfCancellationRequested()
+
+                let args = if isNull (box args) then AIFunctionArguments() else args
+
+                let subagent = TaskSchema.asText (TaskSchema.argument args "subagent")
+                let taskText = TaskSchema.asText (TaskSchema.argument args "task")
+
+                if String.IsNullOrWhiteSpace subagent then
+                    return
+                        raise (
+                            ToolException(
+                                TaskIdentity.name,
+                                "The task tool needs a sub-agent: pass the sub-agent to run in 'subagent'."
+                            )
+                        )
+                elif String.IsNullOrWhiteSpace taskText then
+                    return
+                        raise (
+                            ToolException(
+                                TaskIdentity.name,
+                                "The task tool needs a task: pass the objective the sub-agent carries out in 'task'."
+                            )
+                        )
+                else
+                    return
+                        raise (
+                            InvalidOperationException(
+                                "The task tool runs through the turn loop's nested runner: invoke it through a turn, never directly."
+                            )
+                        )
+            }
+        )
+
+/// The tools that come with a bundle: the skill tool over its skills and the
+/// task tool over its sub-agents.
+module internal BundleTools =
+
+    /// Adds a bundle's own tools to the tools of a turn.
+    /// <param name="bundle">The bundle of the agent that runs.</param>
+    /// <param name="sessionId">The session the turn belongs to.</param>
+    /// <param name="turnId">The turn that loads the skills.</param>
+    /// <param name="onSkillLoaded">Journals a loaded skill, or None when the turn runner adds that itself.</param>
+    /// <param name="tools">The tools the turn has without the bundle.</param>
+    /// <returns>The tools the agent runs with.</returns>
+    let add
+        (bundle: AgentBundle)
+        (sessionId: SessionId)
+        (turnId: TurnId)
+        (onSkillLoaded: TurnLoop.SkillLoadedHook option)
+        (tools: IReadOnlyDictionary<string, AITool>)
+        : IReadOnlyDictionary<string, AITool> =
+        let table = Dictionary<string, AITool>(tools, StringComparer.Ordinal)
+
+        if not bundle.Skills.IsEmpty then
+            let journal =
+                Func<SkillLoadedEvent, Task>(fun loaded ->
+                    match onSkillLoaded with
+                    | Some hook -> hook loaded CancellationToken.None
+                    | None -> Task.CompletedTask)
+
+            table[SkillTool.ToolName] <-
+                SkillTool.Create(bundle.Files, bundle.Agent.Tenant, bundle.Agent.Id, sessionId, turnId, journal)
+
+        // A calling agent's task tool lists the caller's sub-agents, which
+        // this agent cannot use.
+        match table.TryGetValue TaskIdentity.name with
+        | true, (:? TaskFunction) -> table.Remove TaskIdentity.name |> ignore
+        | _ -> ()
+
+        if not bundle.SubAgents.IsEmpty then
+            table[TaskIdentity.name] <- TaskFunction(TaskIdentity.describe (ResizeArray<Agent>(bundle.SubAgents)))
+
+        table
+
 /// The turn-time nested runner behind the task tool: definition lookup,
 /// pool filtering, the nested loop, the journaled markers, and the resume.
 /// Internal so the TurnLoop hook stays the only runner surface; tests
@@ -251,6 +359,12 @@ module internal TaskRunner =
             /// The fenced single-event journal sink for the nested markers,
             /// or None to journal nothing.
             Journal: (SessionEvent -> Task<JournalWriter.JournalWriteResult>) option
+            /// The bundle of the agent whose turn calls the tool. It can only
+            /// call the sub-agents of that bundle. None for an agent without
+            /// one, which can call every agent in the store.
+            Bundle: AgentBundle option
+            /// Finds the bundle of an agent in the store.
+            FindBundle: AgentId -> AgentBundle option
         }
 
     /// No-op Inject drain: the nested run never folds parent injects.
@@ -422,6 +536,15 @@ module internal TaskRunner =
                     |> Seq.sortWith (fun left right -> String.Compare(left.Name, right.Name, StringComparison.Ordinal))
                     |> List.ofSeq
         }
+
+    /// Lists the sub-agents the calling agent can use.
+    /// <param name="deps">The calling agent's scope. Must not be null.</param>
+    /// <param name="cancellationToken">Abandons the read.</param>
+    /// <returns>The sub-agents in ordinal name order.</returns>
+    let private listCallableAsync (deps: TaskHookDeps) (cancellationToken: CancellationToken) : Task<Agent list> =
+        match deps.Bundle with
+        | Some bundle -> Task.FromResult bundle.SubAgents
+        | None -> listAvailableAsync deps.Store deps.Tenant cancellationToken
 
     /// Builds one settled hook result from shaped text and nested totals.
     /// <param name="text">The shaped result text.</param>
@@ -633,7 +756,7 @@ module internal TaskRunner =
                 if deps.Depth >= deps.Config.MaxDepth then
                     return resultOf (TaskResult.depthExceeded deps.Config.MaxDepth) 0 0L 0L
                 else
-                    let! available = listAvailableAsync deps.Store deps.Tenant request.CancellationToken
+                    let! available = listCallableAsync deps request.CancellationToken
 
                     let definition =
                         available
@@ -648,11 +771,41 @@ module internal TaskRunner =
                         ArgumentNullException.ThrowIfNull(request.Delay)
                         ArgumentNullException.ThrowIfNull(request.IsLeaseValid)
 
+                        // A sub-agent of a bundle shares the tools of its
+                        // caller. An agent that has its own bundle brings its
+                        // own skills and sub-agents.
+                        let bundle, tools =
+                            match deps.Bundle with
+                            | Some own -> Some own, request.Tools
+                            | None ->
+                                match deps.FindBundle agent.Id with
+                                | Some called ->
+                                    Some called,
+                                    BundleTools.add
+                                        called
+                                        request.SessionId
+                                        request.ParentTurnId
+                                        request.Options.OnSkillLoaded
+                                        request.Tools
+                                | None -> None, request.Tools
+
                         let pool =
-                            TaskPool.buildPool request.Tools agent.ToolSelection deps.Depth deps.Config.MaxDepth
+                            TaskPool.buildPool tools agent.ToolSelection deps.Depth deps.Config.MaxDepth
+
+                        let skills =
+                            if pool.ContainsKey SkillTool.ToolName then
+                                AgentBundles.skillsText bundle
+                            else
+                                null
 
                         let nestedTurn = TurnId.New()
-                        let history = historyOf agent taskText
+
+                        let history =
+                            historyOf
+                                { agent with
+                                    SystemPrompt = PromptComposition.compose null agent.SystemPrompt skills null
+                                }
+                                taskText
 
                         let nestedTimeout =
                             if request.Options.Timeout < deps.Config.Timeout then
@@ -660,7 +813,12 @@ module internal TaskRunner =
                             else
                                 deps.Config.Timeout
 
-                        let nestedDeps = { deps with Depth = deps.Depth + 1 }
+                        let nestedDeps =
+                            { deps with
+                                Depth = deps.Depth + 1
+                                Bundle = bundle
+                            }
+
                         let nestedHook = createHook nestedDeps
 
                         let parentCallId =
@@ -744,73 +902,6 @@ module internal TaskRunner =
         ArgumentNullException.ThrowIfNull(deps.Store)
         ArgumentNullException.ThrowIfNull(deps.Config)
         fun request -> runAsync deps request
-
-/// The <c>task</c> function served to the model. Internal: hosts hold the
-/// <see cref="T:Microsoft.Extensions.AI.AIFunction" /> that
-/// <see cref="T:Legate.TaskTool" /> hands back, never this type. The
-/// function validates the call and then raises: the turn loop intercepts
-/// task calls into the nested runner before any invocation, so a direct
-/// call is out of contract.
-[<Sealed>]
-type internal TaskFunction(description: string) =
-    inherit AIFunction()
-
-    do
-        if isNull (box description) then
-            raise (ArgumentNullException(nameof description))
-
-    /// This tool's name for error text.
-    override _.Name = TaskIdentity.name
-
-    /// This tool's description for the model.
-    override _.Description = description
-
-    /// This tool's argument schema.
-    override _.JsonSchema = TaskSchema.document.RootElement
-
-    /// Validates the call's sub-agent and task, then raises: execution
-    /// belongs to the turn loop's nested runner, never to this function.
-    /// A missing or blank sub-agent or task raises
-    /// <see cref="T:Legate.ToolException" />; a well-formed direct call
-    /// raises <see cref="T:System.InvalidOperationException" />.
-    /// Cancellation propagates as-is.
-    override _.InvokeCoreAsync
-        (args: AIFunctionArguments, cancellationToken: CancellationToken)
-        : ValueTask<obj | null> =
-        ValueTask<obj | null>(
-            task {
-                cancellationToken.ThrowIfCancellationRequested()
-
-                let args = if isNull (box args) then AIFunctionArguments() else args
-
-                let subagent = TaskSchema.asText (TaskSchema.argument args "subagent")
-                let taskText = TaskSchema.asText (TaskSchema.argument args "task")
-
-                if String.IsNullOrWhiteSpace subagent then
-                    return
-                        raise (
-                            ToolException(
-                                TaskIdentity.name,
-                                "The task tool needs a sub-agent: pass the sub-agent to run in 'subagent'."
-                            )
-                        )
-                elif String.IsNullOrWhiteSpace taskText then
-                    return
-                        raise (
-                            ToolException(
-                                TaskIdentity.name,
-                                "The task tool needs a task: pass the objective the sub-agent carries out in 'task'."
-                            )
-                        )
-                else
-                    return
-                        raise (
-                            InvalidOperationException(
-                                "The task tool runs through the turn loop's nested runner: invoke it through a turn, never directly."
-                            )
-                        )
-            }
-        )
 
 /// Builds the <c>task</c> built-in tool: the schema the model runs
 /// sub-agents with. The carrier never executes: the turn loop intercepts

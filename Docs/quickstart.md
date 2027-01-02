@@ -90,14 +90,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-var agentId = AgentId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAV");
-
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.UseSqlite("legate.db");
 builder.Services.AddLegate(legate =>
 {
-    legate.Agents.Add("assistant", agent => agent.Id = agentId);
+    legate.Agents.Add("assistant", agent => agent.SystemPrompt = "You are a friendly assistant.");
     legate.Llm.AddProvider(new OfflineModel());
     legate.Workspace.UseRuntime(new ProcessWorkspaceRuntime(
         new ProcessWorkspaceRuntimeOptions { Root = Path.GetFullPath("workspaces") }, null, null));
@@ -107,7 +105,7 @@ using var host = builder.Build();
 await host.StartAsync();
 
 var client = host.Services.GetRequiredService<SessionClient>();
-var session = await client.OpenSessionAsync(agentId, new SessionOptions { Title = $"Session of {DateTime.Now:T}" });
+var session = await client.OpenSessionAsync("assistant", new SessionOptions { Title = $"Session of {DateTime.Now:T}" });
 var result = await client.PromptAndWaitAsync(session.Id, "Hello, Legate!");
 Console.WriteLine($"{result.Status}: {result.AssistantText}");
 
@@ -130,10 +128,8 @@ open Microsoft.Extensions.Hosting
 open Microsoft.Extensions.Logging
 open OfflineModel
 
-let agentId = AgentId.Parse "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-
 let configure (legate: LegateBuilder) =
-    legate.Agents.Add("assistant", fun agent -> agent.Id <- agentId)
+    legate.Agents.Add("assistant", fun agent -> agent.SystemPrompt <- "You are a friendly assistant.")
     legate.Llm.AddProvider(new OfflineModel())
     let options = ProcessWorkspaceRuntimeOptions(Root = Path.GetFullPath "workspaces")
     legate.Workspace.UseRuntime(ProcessWorkspaceRuntime(options, null, null))
@@ -141,7 +137,7 @@ let configure (legate: LegateBuilder) =
 let run (client: SessionClient) =
     task {
         let options = SessionOptions(Title = $"Session of {DateTime.Now:T}")
-        let! session = client.OpenSessionAsync(agentId, options)
+        let! session = client.OpenSessionAsync("assistant", options)
         let! result = client.PromptAndWaitAsync(session.Id, "Hello, Legate!")
         printfn $"{result.Status}: {result.AssistantText}"
 
@@ -187,7 +183,7 @@ The session from the first run is still listed, because SQLite stored it in `leg
 | Call | Purpose |
 |---|---|
 | `UseSqlite` | Stores sessions and their events in one local file. |
-| `Agents.Add` | Registers an agent. Keep its ID fixed, because stored sessions refer to it. |
+| `Agents.Add` | Registers an agent with its instructions. You open sessions with its name. |
 | `Llm.AddProvider` | Registers the model provider. Every turn calls a model through it. |
 | `Workspace.UseRuntime` | Satisfies a startup check. [Workspaces](workspaces.md) explains when it does more. |
 
@@ -268,7 +264,7 @@ Finally, delete the `OfflineModel` file. The agent now uses the provider's defau
 ```csharp tab="C#"
 legate.Agents.Add("assistant", agent =>
 {
-    agent.Id = agentId;
+    agent.SystemPrompt = "You are a friendly assistant.";
     agent.Model = ModelReference.Parse("openai/gpt-4o");
 });
 ```
@@ -277,7 +273,7 @@ legate.Agents.Add("assistant", agent =>
 legate.Agents.Add(
     "assistant",
     fun agent ->
-        agent.Id <- agentId
+        agent.SystemPrompt <- "You are a friendly assistant."
         agent.Model <- ModelReference.Parse "openai/gpt-4o"
 )
 ```
@@ -285,7 +281,7 @@ legate.Agents.Add(
 ## Next steps
 
 <!-- cards -->
-- [Give the agent instructions](agents.md#give-an-agent-instructions) Tell the model how to behave.
+- [Give the agent instructions](agents.md) Tell the model how to behave, in code or in a folder of files.
 - [Add your own tools](tools.md) Let the agent call your .NET code.
 - [Ask before a tool runs](approvals.md) Pause a turn until a person approves.
 - [Host Legate in ASP.NET Core](getting-started-hosted.md) Serve sessions from a web application.

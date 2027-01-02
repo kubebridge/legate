@@ -6,7 +6,8 @@ Legate comes with a few tools. Some appear by themselves when you use a feature,
 
 | Tool | Arguments | Appears when |
 |---|---|---|
-| `task` | `subagent`, `task`, `model` | An enabled agent has a description. See [Agents](agents.md). |
+| `task` | `subagent`, `task`, `model` | The agent can [call other agents](agents.md#let-an-agent-delegate). |
+| `skill` | `name`, `file` | The agent comes from a bundle that contains [skills](agent-bundle-spec.md#skills). |
 | `finish` | `summary`, `output_files` | The session uses `SessionOutcomeMode.Structured`. |
 | `fail` | `error` | The session uses `SessionOutcomeMode.Structured`. |
 
@@ -14,7 +15,9 @@ Legate comes with a few tools. Some appear by themselves when you use a feature,
 
 A sub-agent runs on its own model. The `model` argument of `task` only works if you register a function that [creates the client of any model](model-providers.md#wrap-the-client), so that the model cannot choose one you did not plan for.
 
-These three, and `ask_user` below, are never sent to your permission policy. The tools that a sub-agent calls are.
+`skill` returns the instructions of a skill and a list of its other files. With `file`, it returns one of those files.
+
+These four, and `ask_user` below, are never sent to your permission policy. The tools that a sub-agent calls are.
 
 ## Tools you add
 
@@ -34,10 +37,10 @@ A tool of yours with the same name as a built-in one can hide it, because the fi
 
 ## Ask the user
 
-`ask_user` does not wait for a person in 0.2.0. By default it fails the turn. You can give it a fixed answer instead, which keeps an unattended session going:
+`ask_user` does not wait for a person in 0.3.0. By default it fails the turn. You can give it a fixed answer instead, which keeps an unattended session going:
 
 ```csharp tab="C#"
-var session = await client.OpenSessionAsync(agentId, new SessionOptions
+var session = await client.OpenSessionAsync("assistant", new SessionOptions
 {
     AskUser = new AskUserOptions
     {
@@ -54,7 +57,7 @@ let askUser =
         CannedAnswer = "Nobody is available. Use your best judgement."
     )
 
-let! session = client.OpenSessionAsync(agentId, SessionOptions(AskUser = askUser))
+let! session = client.OpenSessionAsync("assistant", SessionOptions(AskUser = askUser))
 ```
 
 In a chat you do not need this tool. The model asks its question as an ordinary answer, and the user's reply is the next prompt.

@@ -2383,7 +2383,7 @@ type Engine
                 return true
             elif text.StartsWith("/", StringComparison.Ordinal) then
                 // Prompt templates (issue 309): /<name> expands
-                // <cwd>/.agent/templates/<name>.md verbatim as the next
+                // <cwd>/.agents/templates/<name>.md verbatim as the next
                 // prompt (idle starts a turn, running queues behind it, like
                 // plain input). Known commands win above, so a template only
                 // serves names no command owns. Unknown names error listing

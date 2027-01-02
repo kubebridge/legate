@@ -16,12 +16,16 @@ Turns that were interrupted are [recovered](durability.md) by the new version.
 
 ## Change code written for 0.2.0
 
-Code written for 0.2.0 still compiles. Check these differences in behaviour:
+Except for `Agents.AddFromDirectory`, code written for 0.2.0 still compiles. Check these differences:
 
+- **`Agents.AddFromBundle` replaces `Agents.AddFromDirectory`.** The old method read each `.md` file in a folder as an agent. The new one loads a single agent, with its skills and sub-agents. [Move those files](#move-agent-files-to-folders).
+- **`Agents.Add` gives an agent the same ID at every start.** Legate makes it from the name. In 0.2.0 an agent without an `Id` got a new one each time. Keep the IDs that you already set, because stored sessions refer to them.
+- **`Agent.SystemPrompt` is sent in every session.** In 0.2.0 only sub-agents got it. It comes before the files in `SessionOptions.HostInstructionFiles`. If both contain the same text, remove it from one of them.
 - **Agents run on the model they name.** In 0.2.0, `Agent.Model` was ignored unless you registered a function that creates clients. Now it is used, unless you register your own `IChatClient` without such a function. If the agent's provider is not registered, its turns fail.
 - **That function gets the default model for an agent that names none.** In 0.2.0 it got `legate/default`.
 - **Sub-agents run on their own model** instead of the one of the calling agent. The `model` argument that the calling agent can pass is ignored, unless you register the function.
 - **`Legate:Llm:DefaultModel` also works with the core package**, even if you do not call `UseConfiguration`.
+- **Agent packages use the folder `.agents`** instead of `.agent`. If you store packages in an `IAgentPackageStore`, rename the folder in them and upload them again.
 
 You can then delete some code:
 
@@ -29,8 +33,21 @@ You can then delete some code:
 - `AddSingleton<Func<ModelReference, IChatClient>>`, if it only finds the provider and creates a client.
 - The configuration you pass to `AddOpenAI`, `AddAnthropic` and the other providers. Write `legate.Llm.AddGoogle()` instead of `legate.Services.AddGoogle(configuration)`.
 - An `IToolSource` that always returns the same tools. Pass each tool to `Tools.Add`.
+- Code that looks up the ID of an agent to open a session. Write `client.OpenSessionAsync("support")`.
 
 The guides now write the settings sections as `OpenAI` and `Anthropic`. Configuration keys ignore case, so names such as `Legate__Llm__Providers__openai__ApiKey` keep working.
+
+### Move agent files to folders
+
+`AddFromBundle` loads an [agent bundle](agent-bundle-spec.md). For each file that `AddFromDirectory` read, such as `agents/support.md`:
+
+1. Move it to a folder of its own: `agents/support/AGENTS.md`.
+2. Remove `tools` and `enabled` from it. An agent of its own gets every tool, and `enabled` is no longer read.
+3. Call `AddFromBundle("agents/support")`.
+
+If an agent only worked as the sub-agent of another one, move its file into the folder of that agent instead, for example to `agents/support/.agents/agents/reviewer/AGENT.md`. There you can keep `tools`.
+
+Agents from bundles keep their ID when the application restarts. In 0.2.0 they got a new one.
 
 ## Change code written for 0.1.3
 

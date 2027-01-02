@@ -62,7 +62,7 @@ let refundOrder (orderId: string) (refunds: RefundService) (cancellationToken: C
 
 ## Shorten the wait after a crash
 
-In 0.2.0 the first claim on a turn lasts one hour. The first renewal, 15 seconds in, brings it down to one minute. If the process dies in those first 15 seconds, the session is blocked for up to an hour.
+In 0.3.0 the first claim on a turn lasts one hour. The first renewal, 15 seconds in, brings it down to one minute. If the process dies in those first 15 seconds, the session is blocked for up to an hour.
 
 Register `SessionClientOptions` to change that:
 
@@ -84,7 +84,7 @@ A shorter time has a price: the problem described next appears after a minute in
 ## Prompt again after a failed or stopped turn
 
 > [!WARNING]
-> In 0.2.0, the first prompt after a failed or stopped turn can be lost, and the old turn can run again with all its tools.
+> In 0.3.0, the first prompt after a failed or stopped turn can be lost, and the old turn can run again with all its tools.
 
 This happens when the old turn's claim has expired before the new prompt arrives. For a turn that took less than 15 seconds that is an hour after it began, or whatever you set as `LeaseDuration`. For a longer turn it is one minute after its last renewal. `PromptAsync` then throws `InvalidSessionStateException` with "Current target refused execution admission." Legate takes the old turn for one that crashed and recovers it. The new message is dropped.
 

@@ -59,6 +59,6 @@ See [Workspaces](workspaces.md).
 | Package | Purpose |
 |---|---|
 | `Legate.Cluster.Kubernetes` | Lets pods [find each other](kubernetes.md). |
-| `Legate.Coordination.Redis` | Meant to share model limits between nodes. In 0.2.0 it only adds a health check, and limits nothing. |
+| `Legate.Coordination.Redis` | Meant to share model limits between nodes. In 0.3.0 it only adds a health check, and limits nothing. |
 
 A cluster of fixed servers needs no extra package.

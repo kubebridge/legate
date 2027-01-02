@@ -28,7 +28,7 @@ open Legate
 /// <summary>
 /// The normative package-layout derivation over stored entry paths:
 /// instructions from AGENTS.md (agents.md fallback), skill names under
-/// .agent/skills, sub-agent names under .agent/agents. Internal so the
+/// .agents/skills, sub-agent names under .agents/agents. Internal so the
 /// versioned package-manifest work in #107 reuses the derivation.
 /// </summary>
 module internal FileSystemPackageLayout =
@@ -36,12 +36,12 @@ module internal FileSystemPackageLayout =
     /// <summary>
     /// The skills prefix of the normative package layout.
     /// </summary>
-    let skillsPrefix = ".agent/skills/"
+    let skillsPrefix = ".agents/skills/"
 
     /// <summary>
     /// The sub-agents prefix of the normative package layout.
     /// </summary>
-    let agentsPrefix = ".agent/agents/"
+    let agentsPrefix = ".agents/agents/"
 
     /// <summary>
     /// Derives the directory names directly under a prefix carrying the

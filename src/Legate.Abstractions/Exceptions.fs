@@ -224,15 +224,29 @@ type EventLimitExceededException(limitKind: string, limit: int64, observed: int6
     member _.Observed = observed
 
 /// Raised when a call references an agent that does not exist, such as
-/// upserting a custom tool onto a missing agent.
-/// <param name="agentId">The id of the agent that could not be found.</param>
-/// <param name="message">The exception message, without secrets or tool arguments.</param>
+/// upserting a custom tool onto a missing agent or opening a session with an
+/// unknown agent name.
 [<Sealed>]
-type AgentNotFoundException(agentId: AgentId, message: string) =
+type AgentNotFoundException private (agentId: AgentId, agentName: string | null, message: string) =
     inherit LegateException(message)
 
-    /// The id of the agent that could not be found.
+    /// Creates the exception for a call that referred to the agent by id.
+    /// <param name="agentId">The id of the agent that could not be found.</param>
+    /// <param name="message">The exception message, without secrets or tool arguments.</param>
+    new(agentId: AgentId, message: string) = AgentNotFoundException(agentId, null, message)
+
+    /// Creates the exception for a call that referred to the agent by name.
+    /// <param name="agentName">The name of the agent that could not be found.</param>
+    /// <param name="message">The exception message, without secrets or tool arguments.</param>
+    new(agentName: string, message: string) = AgentNotFoundException(Unchecked.defaultof<AgentId>, agentName, message)
+
+    /// The id of the agent that could not be found, or the default value when
+    /// the call referred to it by name.
     member _.AgentId = agentId
+
+    /// The name of the agent that could not be found, or null when the call
+    /// referred to it by id.
+    member _.AgentName: string | null = agentName
 
 /// Raised when a call targets an agent that exists but is disabled, such as
 /// rebinding a session onto an agent the runtime accepts no new sessions

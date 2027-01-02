@@ -38,8 +38,8 @@ type SqliteAgentPackageStore(database: SqliteDatabase) =
     let packagesTable () = database.Table "packages"
     let versionsTable () = database.Table "package_versions"
 
-    let staticSkillsPrefix = ".agent/skills/"
-    let staticAgentsPrefix = ".agent/agents/"
+    let staticSkillsPrefix = ".agents/skills/"
+    let staticAgentsPrefix = ".agents/agents/"
 
     /// Materialises the entries into path-keyed bytes, validating paths and
     /// rejecting duplicate normalised paths before anything is stored.

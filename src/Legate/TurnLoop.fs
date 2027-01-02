@@ -1574,9 +1574,8 @@ module internal TurnLoop =
     /// to this tool reads the skill's SKILL.md from the active package
     /// version and journals a SkillLoadedEvent. The loader bypasses the
     /// permission gate like ask_user: package metadata is already authorized
-    /// by the session bind, so there is nothing for a policy to decide;
-    /// companion files the skill names are read afterward through the normal
-    /// file tools with the policy applied.
+    /// by the session bind, so there is nothing for a policy to decide. The
+    /// same tool reads the skill's other files.
     [<Literal>]
     let SkillToolName = "skill"
 
@@ -2301,9 +2300,10 @@ module internal TurnLoop =
                             // session bind, so it never consults the policy.
                             // The last-moment VerifyClaim fence above still
                             // applies, so a takeover loser never reaches the
-                            // invocation.
-                            let! rawText = invokeAndObserveAsync options tools call linkedToken
-                            let text = truncateToolResult options rawText
+                            // invocation. The result is not cut to
+                            // MaxToolResultChars: the loader has its own
+                            // limit, and half a skill is a wrong skill.
+                            let! text = invokeAndObserveAsync options tools call linkedToken
                             appendToolResult history call.CallId text
                             return! runTools roundIterations roundInput roundOutput rest
                         elif String.Equals(toolName, TaskToolName, StringComparison.Ordinal) then

@@ -270,14 +270,14 @@ module internal SkillDiscovery =
     /// <param name="skillName">The skill name package info listed.</param>
     /// <returns>The package-relative SKILL.md path.</returns>
     let skillFilePath (skillName: string) : string =
-        ".agent/skills/" + skillName + "/SKILL.md"
+        ".agents/skills/" + skillName + "/SKILL.md"
 
     /// The companion prefix of one listed skill name: everything staged
     /// lives under it. Internal so the skill loader (issue 68) lists the
     /// same companions discovery stages.
     /// <param name="skillName">The skill name package info listed.</param>
     /// <returns>The package-relative skill directory prefix.</returns>
-    let skillPrefix (skillName: string) : string = ".agent/skills/" + skillName + "/"
+    let skillPrefix (skillName: string) : string = ".agents/skills/" + skillName + "/"
 
     /// Reads one store stream up to the discovery bound and disposes it.
     /// Internal so the skill loader (issue 68) reuses the same bound;

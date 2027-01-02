@@ -264,7 +264,7 @@ See [Stop a turn](aborting.md) for how a host uses it.
    and fences every side effect with the claim token. On restart it replays
    the journal and resumes or fails the interrupted turn according to policy.
 3. It binds the workspace through `IWorkspaceRuntime`, loads the agent
-   package (`AGENTS.md`, `.agent/skills/*/SKILL.md`, `.agent/agents/*/AGENT.md`),
+   package (`AGENTS.md`, `.agents/skills/*/SKILL.md`, `.agents/agents/*/AGENT.md`),
    and builds an `IChatClient` wrapped by the LLM coordinator (rate limiting,
    queueing, cooldowns, optional distributed admission) and the model policy.
 4. It assembles tools: built-ins (file, exec, skill, task, `ask_user`), custom

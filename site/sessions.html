@@ -72,14 +72,14 @@
     </div>
 <div class="tabs">
 <div class="tab" data-tab="C#"><p class="tab-name">C#</p><pre class="code" tabindex="0" aria-labelledby="send-message"><code><span class="k">var</span> session = <span class="k">await</span> client.<span class="f">OpenSessionAsync</span>(
-    agentId, <span class="k">new</span> SessionOptions { Title = <span class="s">"Review the project"</span> });
+    <span class="s">"assistant"</span>, <span class="k">new</span> SessionOptions { Title = <span class="s">"Review the project"</span> });
 
 <span class="k">var</span> result = <span class="k">await</span> client.<span class="f">PromptAndWaitAsync</span>(
     session.Id, <span class="s">"Summarise this project's structure."</span>);
 
 Console.<span class="f">WriteLine</span>(result.AssistantText);</code></pre></div>
 <div class="tab" data-tab="F#"><p class="tab-name">F#</p><pre class="code" tabindex="0" aria-labelledby="send-message"><code><span class="k">let</span> options = SessionOptions(Title = <span class="s">"Review the project"</span>)
-<span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(agentId, options)
+<span class="k">let</span>! session = client.<span class="f">OpenSessionAsync</span>(<span class="s">"assistant"</span>, options)
 
 <span class="k">let</span>! result =
     client.<span class="f">PromptAndWaitAsync</span>(session.Id, <span class="s">"Summarise this project's structure."</span>)

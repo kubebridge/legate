@@ -182,7 +182,7 @@ public sealed class HostingTests
         var response = await http.PostAsync("/ask", null); response.EnsureSuccessStatusCode();
         Assert.Equal("answer", await response.Content.ReadFromJsonAsync<string>());
         var client = app.Services.GetRequiredService<ISessionClientFactory>().GetClient(TenantId.Default);
-        var session = await client.OpenSessionAsync(Agent);
+        var session = await client.OpenSessionAsync("assistant");
         Assert.Equal(TurnStatus.Completed, (await BuildPageFixture.Wait(client, session)).Status);
         using var token = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         await BuildPageFixture.Read(client, session, token.Token);

@@ -1275,8 +1275,8 @@ let ``Facade turns journal SkillLoadedEvents through the rebound skill tool`` ()
             "permissions-skill-tests",
             packageEntries
                 [
-                    ".agent/skills/deploy/SKILL.md", "# Deploy\nDeploys things.\n"
-                    ".agent/skills/deploy/refs/api.md", "api"
+                    ".agents/skills/deploy/SKILL.md", "# Deploy\nDeploys things.\n"
+                    ".agents/skills/deploy/refs/api.md", "api"
                 ],
             CancellationToken.None
         )
@@ -1349,7 +1349,7 @@ let ``Facade turns journal SkillLoadedEvents through the rebound skill tool`` ()
 
         skills[0].Companions
         |> List.ofSeq
-        |> should equal [ ".agent/skills/deploy/refs/api.md" ]
+        |> should equal [ ".agents/skills/deploy/refs/api.md" ]
 
         // Re-keyed under the running turn, never the stale tool bind.
         skills[0].TurnId |> should not' (equal staleTurnId)

@@ -44,11 +44,11 @@ builder.Services
 
 Good first alerts are a rise of `legate.turns.settled` with status `Failed`, and turns that start but do not settle.
 
-The source also defines `legate.provider.*` and `legate.session.queue.depth`. They are never recorded in 0.2.0.
+The source also defines `legate.provider.*` and `legate.session.queue.depth`. They are never recorded in 0.3.0.
 
 ## Traces
 
-There are two spans: `Legate.Turn` for a turn and `Legate.ToolCall` for each tool. Their session, turn, agent and tenant tags are empty in 0.2.0, so a span cannot be matched to a session.
+There are two spans: `Legate.Turn` for a turn and `Legate.ToolCall` for each tool. Their session, turn, agent and tenant tags are empty in 0.3.0, so a span cannot be matched to a session.
 
 Spans you start inside a tool become children of `Legate.ToolCall`. Add the session ID there from `ToolSourceContext.SessionId`.
 

@@ -15,7 +15,7 @@ Two defaults are too low for almost every service:
 }
 ```
 
-Every few seconds Legate looks for prompts that are stored but not running, for example because the process stopped just after it had accepted them. It skips agents with 4 or more sessions and tenants with 100 or more. In 0.2.0 this counts **all** stored sessions, including closed ones. Once you pass the limit, such prompts wait until somebody sends the next prompt to the same session.
+Every few seconds Legate looks for prompts that are stored but not running, for example because the process stopped just after it had accepted them. It skips agents with 4 or more sessions and tenants with 100 or more. In 0.3.0 this counts **all** stored sessions, including closed ones. Once you pass the limit, such prompts wait until somebody sends the next prompt to the same session.
 
 Prompts you send to a running host start at once and are not affected. Neither is the recovery of interrupted turns.
 
@@ -32,7 +32,7 @@ Prompts you send to a running host start at once and are not affected. Neither i
 
 Set the first two for one session with `SessionOptions.MaxIterations` and `SessionOptions.Timeout`, or for all with `Legate:Turns:DefaultMaxIterations` and `Legate:Turns:DefaultTimeout`. The timeout includes the time spent waiting for the model.
 
-The length of tool output cannot be changed. Let tools return what the model needs, or offer a way to ask for more, such as a page number.
+The length of tool output cannot be changed. Let tools return what the model needs, or offer a way to ask for more, such as a page number. [Skills](agent-bundle-spec.md#skills) are not cut.
 
 `SessionClient.PromptAndWaitAsync` has a limit of its own. It waits as long as the session's timeout, or 5 minutes if there is none, and then throws `DeadlineExceededException`. The turn keeps running.
 
@@ -65,4 +65,4 @@ Each event is one row, and nothing is deleted by default. [Close idle sessions](
 
 ## What Legate does not limit
 
-There is no built-in limit on concurrent turns, on model calls per minute, or on cost. The settings under `Legate:Llm:Coordination` and the Redis package have no effect on turns in 0.2.0. Limit calls [in your model client](model-providers.md#limit-cost-and-concurrency), and limit prompts in the endpoint that accepts them.
+There is no built-in limit on concurrent turns, on model calls per minute, or on cost. The settings under `Legate:Llm:Coordination` and the Redis package have no effect on turns in 0.3.0. Limit calls [in your model client](model-providers.md#limit-cost-and-concurrency), and limit prompts in the endpoint that accepts them.

@@ -6,6 +6,7 @@ module Docs
 open System
 open System.Collections.Generic
 open System.IO
+open System.IO.Compression
 open System.Net
 open System.Reflection
 open System.Text
@@ -1457,6 +1458,20 @@ let private checkLinks (output: string) =
 
     count
 
+/// Packs the agent bundle that the specification offers as a template.
+let private writeTemplate (root: string) (path: string) =
+    let folder = Path.Combine(root, "samples", "agent-bundle")
+    use archive = ZipFile.Open(path, ZipArchiveMode.Create)
+
+    for file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories) |> Array.sort do
+        let entry =
+            archive.CreateEntry(Path.GetRelativePath(folder, file).Replace('\\', '/'))
+
+        // The same files give the same archive in every build.
+        entry.LastWriteTime <- DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)
+        use content = entry.Open()
+        content.Write(File.ReadAllBytes file)
+
 let build (root: string) =
     let output = Path.Combine(root, "artifacts", "pages")
     let site = Path.Combine(root, "site")
@@ -1612,6 +1627,7 @@ let build (root: string) =
             write path (redirect path ("api/index.html" + anchor))
 
     write "search.json" search
+    writeTemplate root (Path.Combine(docs, "agent-bundle.zip"))
     let links = checkLinks output
 
     printfn
