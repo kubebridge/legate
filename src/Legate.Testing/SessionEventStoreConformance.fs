@@ -560,6 +560,30 @@ type SessionEventStoreConformance
         }
 
     [<Fact>]
+    member this.``UsageEvent keeps every token count``() =
+        task {
+            let! sessionId, claim = this.ClaimedSession()
+
+            let usage =
+                UsageEvent(sessionId, claim.TurnId, Nullable(), DateTimeOffset.MinValue, 100L, 20L, 80L, 15L)
+                :> SessionEvent
+
+            let! _ = eventStore.Append(tenant, sessionId, claim.Token, [ usage ], CancellationToken.None)
+            let! replayed = eventStore.Replay(tenant, sessionId, 0L, 10, CancellationToken.None)
+
+            match replayed with
+            | :? EventReplayPage as page ->
+                match Assert.Single page.Events with
+                | :? UsageEvent as stored ->
+                    Assert.Equal(100L, stored.InputTokens)
+                    Assert.Equal(20L, stored.OutputTokens)
+                    Assert.Equal(80L, stored.CachedInputTokens)
+                    Assert.Equal(15L, stored.CacheWriteInputTokens)
+                | _ -> failwith "expected the usage event"
+            | _ -> failwith "expected the replay page"
+        }
+
+    [<Fact>]
     member this.``SkillInvalidEvent stamps and replays``() =
         task {
             let! sessionId, claim = this.ClaimedSession()

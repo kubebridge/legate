@@ -2571,6 +2571,26 @@ let ``titleAsync on a disabled client makes no chat call`` () : Task =
     }
 
 [<Fact>]
+let ``titleAsync makes a single call`` () : Task =
+    task {
+        let client, store, tenant = directTitleSetup ()
+
+        let chat =
+            new CompactionTests.SingleCallCounter(scripted [ ScriptStep.Text "Greeting" ])
+
+        client.AutoTitle <- Some(titleDeps true (chat :> IChatClient) null)
+
+        let! created = store.CreateSession(tenant, storedSession (AgentId.New()) "", CancellationToken.None)
+
+        do! SessionAutoTitle.titleAsync client created.Id (UserMessage.Text "hello") CancellationToken.None
+
+        chat.SingleCalls |> should equal 1
+
+        let! stored = store.GetSession(tenant, created.Id, CancellationToken.None)
+        (require stored).Title |> should equal "Greeting"
+    }
+
+[<Fact>]
 let ``titleAsync without a chat client no-ops`` () : Task =
     task {
         let client, store, tenant = directTitleSetup ()

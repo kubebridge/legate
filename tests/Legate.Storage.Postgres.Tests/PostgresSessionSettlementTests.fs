@@ -40,7 +40,13 @@ type PostgresSessionSettlementTests() =
             AssistantText = "done"
             Status = status
             Iterations = 1
-            Usage = { InputTokens = 3L; OutputTokens = 5L }
+            Usage =
+                {
+                    InputTokens = 3L
+                    OutputTokens = 5L
+                    CachedInputTokens = 0L
+                    CacheWriteInputTokens = 0L
+                }
             Outcome = TurnFinished("done") :> TurnOutcome
         }
 

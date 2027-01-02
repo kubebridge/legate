@@ -139,6 +139,8 @@ This is the only way to limit tools per agent in 0.3.0, because `Agent.ToolSelec
 
 If `GetTools` throws, the turn fails. When a tool's backend is unavailable, log the problem and return an empty list so the rest of the turn can go on.
 
+Return the same tools in the same order as long as nothing has changed. A changed list makes the [provider's prompt cache](model-providers.md#prompt-caching-with-anthropic) start over, and the next calls cost more.
+
 ## Decide who may call a tool
 
 > [!WARNING]

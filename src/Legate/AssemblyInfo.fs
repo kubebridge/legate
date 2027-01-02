@@ -11,6 +11,7 @@ open System.Runtime.CompilerServices
 // a backed one from their registration.
 [<assembly: InternalsVisibleTo("Legate.Tests")>]
 [<assembly: InternalsVisibleTo("Legate.Testing")>]
+[<assembly: InternalsVisibleTo("Legate.Llm.Anthropic")>]
 [<assembly: InternalsVisibleTo("Legate.Llm.Anthropic.Tests")>]
 [<assembly: InternalsVisibleTo("Legate.Storage.InMemory")>]
 [<assembly: InternalsVisibleTo("Legate.Storage.Sqlite")>]

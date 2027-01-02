@@ -12,9 +12,7 @@ open Microsoft.Extensions.AI
 /// mode the SDK adapter sends, and the default cap on output tokens. A plain
 /// class with mutable properties and defaults, so hosts can set properties
 /// before registering and the configuration binder only overrides the keys
-/// the host sets. Prompt-cache breakpoints are caller-applied through the
-/// SDK's own cache-control extensions and pass through the adapter untouched;
-/// there is no provider-level auto-stamping.
+/// the host sets.
 type AnthropicLlmOptions() =
     inherit LlmProviderOptions()
 
@@ -50,6 +48,14 @@ type AnthropicLlmOptions() =
     /// The default cap on output tokens the adapter sends, or null for the
     /// adapter default. Must stay positive when set.
     member val MaxOutputTokens: Nullable<int> = Nullable() with get, set
+
+    /// Whether Anthropic caches the start of each request: the tools, the
+    /// system prompt and the conversation so far. Defaults to true. Reading
+    /// from the cache costs a tenth of the input price or less, and writing
+    /// to it costs a quarter more. Turn it off when most sessions make a
+    /// single model call. Cache marks that the app sets itself are sent
+    /// either way.
+    member val PromptCaching: bool = true with get, set
 
     /// Returns null when every knob is in range, otherwise a message for the
     /// first violation.

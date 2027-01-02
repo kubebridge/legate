@@ -74,8 +74,10 @@ module PostgresClaimFencingTests =
 
             let usage =
                 {
-                    UsageSummary.InputTokens = 1L
+                    InputTokens = 1L
                     OutputTokens = 2L
+                    CachedInputTokens = 0L
+                    CacheWriteInputTokens = 0L
                 }
 
             let! checkpointLost = sessions.CheckpointUsage(tenant, claim, usage, CancellationToken.None)

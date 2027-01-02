@@ -59,7 +59,11 @@ let private completedResult () : TurnResult =
         AssistantText = "done"
         Status = TurnStatus.Completed
         Iterations = 1
-        Usage = { InputTokens = 10L; OutputTokens = 5L }
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 10L
+                OutputTokens = 5L
+            }
         Outcome = TurnFinished("done") :> TurnOutcome
     }
 
@@ -70,6 +74,15 @@ let private settledCompletion () : TurnLoop.TurnLoopCompletion =
         TurnId = TurnId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAX")
         HasPendingInjects = false
         Suspension = None
+    }
+
+/// What the suspend cursor below has spent.
+let private suspendedUsage: UsageSummary =
+    {
+        InputTokens = 3L
+        OutputTokens = 7L
+        CachedInputTokens = 2L
+        CacheWriteInputTokens = 1L
     }
 
 /// Builds a live suspend cursor over one tool call, with no nested resume.
@@ -88,8 +101,7 @@ let private liveCursor () : TurnLoop.TurnLoopSuspension =
         QuestionText = ""
         QuestionOptions = []
         HistorySnapshot = history
-        InputTokens = 3L
-        OutputTokens = 7L
+        Usage = suspendedUsage
         Iterations = 2
         PendingCall = FunctionCallContent("call-1", "probe-tool", args)
         Nested = None
@@ -809,7 +821,7 @@ let ``Suspended cursor round-trips without its nested resume`` () =
                 cursor.RequestId |> should equal "req-1"
                 cursor.ToolCallId |> should equal "call-1"
                 cursor.Kind |> should equal TurnLoop.SuspensionKind.PermissionSuspension
-                cursor.InputTokens |> should equal 3L
+                cursor.Usage |> should equal suspendedUsage
                 cursor.HistorySnapshot.Count |> should equal 1
                 cursor.Nested |> should equal None
                 cursor.OriginTurnId |> should equal (TurnId.Parse("01ARZ3NDEKTSV4RRFFQ69G5FAX"))

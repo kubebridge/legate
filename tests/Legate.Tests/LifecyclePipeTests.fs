@@ -519,7 +519,7 @@ module LifecyclePipeActors =
             AssistantText = "done"
             Status = TurnStatus.Completed
             Iterations = 1
-            Usage = { InputTokens = 0L; OutputTokens = 0L }
+            Usage = TokenUsage.zero
             Outcome = null
         }
 

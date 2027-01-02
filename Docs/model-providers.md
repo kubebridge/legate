@@ -122,6 +122,24 @@ legate.Llm.AddOpenAICompatible("Ollama", "http://127.0.0.1:11434/v1")
 
 The name you give is the name of the settings section. In a model reference it is written in lower case. `DefaultModel` is required for a compatible server. The model must support tool calling if your agent has tools.
 
+## Prompt caching with Anthropic
+
+Every model call sends the whole conversation again. Anthropic can keep the start of a request for five minutes and charge less to read it back, and each use renews the five minutes. `AddAnthropic` does this by default for the tools, the system prompt and the conversation so far.
+
+Reading from the cache costs a tenth of the input price or less, and writing to it costs a quarter more. A turn with one tool call is already cheaper than without the cache. If most of your sessions make a single model call, turn it off:
+
+```csharp tab="C#"
+legate.Llm.AddAnthropic(options => options.PromptCaching = false);
+```
+
+```fsharp tab="F#"
+legate.Llm.AddAnthropic(fun options -> options.PromptCaching <- false)
+```
+
+Anthropic does not cache short requests. The smallest size depends on the model and is 1,024 tokens for `claude-sonnet-5`. The cache also starts over when the system prompt or the tools change, so [keep the list of tools the same](tools.md#offer-different-tools-to-different-agents).
+
+To see how much was read and written, [record the token use](observability.md#record-token-use). If you set `cache_control` on tools yourself, your marks stay, and Legate adds only as many as Anthropic's limit of four allows.
+
 ## Retry failed calls
 
 > [!NOTE]

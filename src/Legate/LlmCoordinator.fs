@@ -631,7 +631,7 @@ module internal LlmCoordination =
                 else
                     let usage: UsageSummary =
                         if isNull (box outcome.Usage) then
-                            { InputTokens = 0L; OutputTokens = 0L }
+                            TokenUsage.zero
                         else
                             outcome.Usage
 

@@ -228,7 +228,17 @@ type SqliteSessionEventStore(database: SqliteDatabase) =
             QuestionAnsweredEvent(sessionId, turnId, stamped, timestamp, source.QuestionId, source.Answer)
             :> SessionEvent
         | :? UsageEvent as source ->
-            UsageEvent(sessionId, turnId, stamped, timestamp, source.InputTokens, source.OutputTokens) :> SessionEvent
+            UsageEvent(
+                sessionId,
+                turnId,
+                stamped,
+                timestamp,
+                source.InputTokens,
+                source.OutputTokens,
+                source.CachedInputTokens,
+                source.CacheWriteInputTokens
+            )
+            :> SessionEvent
         | :? CompactedEvent as source ->
             CompactedEvent(
                 sessionId,

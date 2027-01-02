@@ -16,6 +16,8 @@
     <Compile Include="BuiltinEditTools.fs" />
     <Compile Include="BuiltinSearchTools.fs" />
     <Compile Include="Telemetry.fs" />
+    <Compile Include="TokenUsage.fs" />
+    <Compile Include="SingleCall.fs" />
     <Compile Include="ClaimHeartbeat.fs" />
     <Compile Include="ClaimFence.fs" />
     <Compile Include="CompletionEra.fs" />

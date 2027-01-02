@@ -209,7 +209,11 @@ type InMemoryOperationReadTests() =
                     AssistantText = "done"
                     Status = TurnStatus.Completed
                     Iterations = 1
-                    Usage = { InputTokens = 1L; OutputTokens = 1L }
+                    Usage =
+                        { TokenUsage.zero with
+                            InputTokens = 1L
+                            OutputTokens = 1L
+                        }
                     Outcome = TurnFinished("done") :> TurnOutcome
                 }
 
@@ -416,7 +420,11 @@ type SqliteOperationReadTests() =
                         AssistantText = "persisted"
                         Status = TurnStatus.Completed
                         Iterations = 1
-                        Usage = { InputTokens = 1L; OutputTokens = 1L }
+                        Usage =
+                            { TokenUsage.zero with
+                                InputTokens = 1L
+                                OutputTokens = 1L
+                            }
                         Outcome = TurnFinished("persisted") :> TurnOutcome
                     }
 

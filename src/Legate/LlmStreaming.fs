@@ -29,17 +29,6 @@ open Microsoft.Extensions.AI
 // rather than failing.
 module internal LlmStreaming =
 
-    /// Adds usage counts, treating missing details and missing counters as
-    /// zero. Mirrors the TurnLoop accumulator so streaming and
-    /// non-streaming iterations report identically.
-    let private addDetails (inputTokens: int64 byref) (outputTokens: int64 byref) (details: UsageDetails) =
-        if not (isNull details) then
-            if details.InputTokenCount.HasValue then
-                inputTokens <- inputTokens + details.InputTokenCount.Value
-
-            if details.OutputTokenCount.HasValue then
-                outputTokens <- outputTokens + details.OutputTokenCount.Value
-
     /// True for text worth emitting as a delta: null and empty chunks are
     /// provider keepalives, never deltas.
     let private isDeltaText (text: string) : bool = not (String.IsNullOrEmpty text)
@@ -54,8 +43,7 @@ module internal LlmStreaming =
         (messages: ResizeArray<ChatMessage>)
         (current: ChatMessage option ref)
         (currentMessageId: string ref)
-        (inputTokens: int64 byref)
-        (outputTokens: int64 byref)
+        (usage: UsageDetails)
         (responseId: string ref)
         (conversationId: string ref)
         (modelId: string ref)
@@ -115,8 +103,9 @@ module internal LlmStreaming =
                 for content in update.Contents do
                     if not (isNull content) then
                         match content with
-                        | :? UsageContent as usage when not (isNull usage) ->
-                            addDetails &inputTokens &outputTokens usage.Details
+                        | :? UsageContent as reported when not (isNull reported) ->
+                            if not (isNull reported.Details) then
+                                usage.Add reported.Details
                         | :? TextContent as text when not (isNull text) ->
                             if isDeltaText text.Text then
                                 onTextDelta text.Text
@@ -129,25 +118,36 @@ module internal LlmStreaming =
                             openMessage.Contents.Add(content)
                         | _ -> openMessage.Contents.Add(content)
 
+    /// Joins the text and reasoning chunks of one streamed message, so that
+    /// it goes back to the provider as the blocks it was written in. A
+    /// reasoning block keeps the signature that arrives in its last chunk.
+    let private joinChunks (message: ChatMessage) : IList<AIContent> =
+        let joined =
+            [|
+                ChatResponseUpdate(message.Role, message.Contents)
+            |]
+                .ToChatResponse()
+
+        joined.Messages[0].Contents
+
     /// Builds the accumulated ChatResponse from the streamed messages and
     /// usage totals, stamping the last-seen response-level fields. The
     /// response Text concatenates TextContent only, so reasoning never
     /// reaches the transcript text.
     let private buildResponse
         (messages: ResizeArray<ChatMessage>)
-        (inputTokens: int64)
-        (outputTokens: int64)
+        (usage: UsageDetails)
         (responseId: string)
         (conversationId: string)
         (modelId: string)
         (finishReason: Nullable<ChatFinishReason>)
         (responseRaw: obj)
         : ChatResponse =
+        for message in messages do
+            message.Contents <- joinChunks message
+
         let response = ChatResponse(messages :> IList<ChatMessage>)
 
-        let usage = UsageDetails()
-        usage.InputTokenCount <- Nullable inputTokens
-        usage.OutputTokenCount <- Nullable outputTokens
         response.Usage <- usage
 
         if not (isNull responseId) then
@@ -186,8 +186,10 @@ module internal LlmStreaming =
             let messages = ResizeArray<ChatMessage>()
             let current = ref None
             let currentMessageId = ref Unchecked.defaultof<string>
-            let mutable inputTokens = 0L
-            let mutable outputTokens = 0L
+
+            let usage =
+                UsageDetails(InputTokenCount = Nullable 0L, OutputTokenCount = Nullable 0L)
+
             let responseId = ref Unchecked.defaultof<string>
             let conversationId = ref Unchecked.defaultof<string>
             let modelId = ref Unchecked.defaultof<string>
@@ -209,8 +211,7 @@ module internal LlmStreaming =
                         messages
                         current
                         currentMessageId
-                        &inputTokens
-                        &outputTokens
+                        usage
                         responseId
                         conversationId
                         modelId
@@ -225,8 +226,7 @@ module internal LlmStreaming =
             return
                 buildResponse
                     messages
-                    inputTokens
-                    outputTokens
+                    usage
                     responseId.Value
                     conversationId.Value
                     modelId.Value

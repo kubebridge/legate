@@ -478,8 +478,11 @@ let ``takeover before nested admission yields zero nested effects`` () =
                 {
                     Text = "nested-out"
                     Iterations = 1
-                    InputTokens = 1L
-                    OutputTokens = 1L
+                    Usage =
+                        { TokenUsage.zero with
+                            InputTokens = 1L
+                            OutputTokens = 1L
+                        }
                 }
             )
 

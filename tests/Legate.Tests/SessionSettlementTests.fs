@@ -45,7 +45,7 @@ module SessionSettlementHelpers =
             Status = status
             Iterations = 1
             Usage =
-                {
+                { TokenUsage.zero with
                     InputTokens = 10L
                     OutputTokens = 20L
                 }

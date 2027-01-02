@@ -207,7 +207,7 @@ let private completed text =
         AssistantText = text
         Status = TurnStatus.Completed
         Iterations = 1
-        Usage = { InputTokens = 0L; OutputTokens = 0L }
+        Usage = TokenUsage.zero
         Outcome = null
     }
 
@@ -1057,8 +1057,11 @@ let private suspendCursor
                 ""
         QuestionOptions = []
         HistorySnapshot = ResizeArray<ChatMessage>() :> IList<ChatMessage>
-        InputTokens = 3L
-        OutputTokens = 5L
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 3L
+                OutputTokens = 5L
+            }
         Iterations = 1
         PendingCall = pendingCall
         Nested = None
@@ -1072,11 +1075,7 @@ let private suspendedCompletion (cursor: TurnLoop.TurnLoopSuspension) : TurnLoop
                 AssistantText = ""
                 Status = TurnStatus.Suspended
                 Iterations = cursor.Iterations
-                Usage =
-                    {
-                        InputTokens = cursor.InputTokens
-                        OutputTokens = cursor.OutputTokens
-                    }
+                Usage = cursor.Usage
                 Outcome = null
             }
         TurnId = cursor.OriginTurnId
@@ -2463,12 +2462,12 @@ let ``Compaction wiring compacts and journals CompactedEvent under the token`` (
             buildWiring session.Id (client :> IChatClient) Unchecked.defaultof<IModelPolicy> journal claim.Token
         )
 
-    let inputTokens, outputTokens =
-        hook history 0L 0L CancellationToken.None
+    let usage =
+        hook history TokenUsage.zero CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
 
-    inputTokens |> should equal 4L
-    outputTokens |> should equal 6L
+    usage.InputTokens |> should equal 4L
+    usage.OutputTokens |> should equal 6L
 
     // The rewrite landed: system, marked summary, last two.
     history.Count |> should equal 4
@@ -2505,12 +2504,11 @@ let ``Compaction wiring continues on denial with CompactionFailedEvent`` () =
                 claim.Token
         )
 
-    let inputTokens, outputTokens =
-        hook history 0L 0L CancellationToken.None
+    let usage =
+        hook history TokenUsage.zero CancellationToken.None
         |> fun task -> task.GetAwaiter().GetResult()
 
-    inputTokens |> should equal 0L
-    outputTokens |> should equal 0L
+    usage |> should equal TokenUsage.zero
     client.Calls |> should equal 0
     history.Count |> should equal 7
 
@@ -2828,8 +2826,8 @@ let ``Compact on Running defers to the next boundary exactly once`` () =
                 )
                 :> IList<ChatMessage>
 
-            let! _ = hook history 0L 0L CancellationToken.None
-            let! _ = hook history 0L 0L CancellationToken.None
+            let! _ = hook history TokenUsage.zero CancellationToken.None
+            let! _ = hook history TokenUsage.zero CancellationToken.None
             return completed "done"
         }
 
@@ -4521,7 +4519,7 @@ let ``SetAgent after a failed turn applies at once`` () =
                     AssistantText = ""
                     Status = TurnStatus.Failed
                     Iterations = 1
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = TurnFailed("boom") :> TurnOutcome
                 }
             TurnId = Unchecked.defaultof<TurnId>
@@ -5315,7 +5313,7 @@ let ``Settled Failed turn journals one terminal event with the run turn id`` () 
             AssistantText = ""
             Status = TurnStatus.Failed
             Iterations = 1
-            Usage = { InputTokens = 0L; OutputTokens = 0L }
+            Usage = TokenUsage.zero
             Outcome = TurnFailed("boom") :> TurnOutcome
         }
 

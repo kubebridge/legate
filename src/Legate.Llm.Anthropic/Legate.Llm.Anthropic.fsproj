@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="AssemblyInfo.fs" />
     <Compile Include="AnthropicLlmOptions.fs" />
+    <Compile Include="PromptCacheMarks.fs" />
     <Compile Include="AnthropicProvider.fs" />
     <Compile Include="LlmBuilderExtensions.fs" />
   </ItemGroup>

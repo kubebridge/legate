@@ -140,7 +140,7 @@ let private settledCompletion (text: string) : TurnLoop.TurnLoopCompletion =
                 AssistantText = text
                 Status = TurnStatus.Completed
                 Iterations = 1
-                Usage = { InputTokens = 0L; OutputTokens = 0L }
+                Usage = TokenUsage.zero
                 Outcome = null
             }
         TurnId = Unchecked.defaultof<TurnId>

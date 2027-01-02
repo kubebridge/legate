@@ -94,7 +94,11 @@ let sampleCompletion (sessionId: SessionId) (idempotencyKey: string) : SessionCo
                 AssistantText = "done"
                 Status = TurnStatus.Completed
                 Iterations = 1
-                Usage = { InputTokens = 1L; OutputTokens = 2L }
+                Usage =
+                    { TokenUsage.zero with
+                        InputTokens = 1L
+                        OutputTokens = 2L
+                    }
                 Outcome = null
             }
         Metadata = null

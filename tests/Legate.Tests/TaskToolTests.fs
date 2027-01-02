@@ -653,9 +653,9 @@ let ``Compaction hook runs inside nested turns`` () =
     let hook = TaskRunner.createHook (hookDeps store (SubAgentsOptions()) None)
     let compactions = ref 0
 
-    let compact (_history: IList<ChatMessage>) (input: int64) (output: int64) (_: CancellationToken) =
+    let compact (_history: IList<ChatMessage>) (usage: UsageSummary) (_: CancellationToken) =
         compactions.Value <- compactions.Value + 1
-        Task.FromResult((input, output))
+        Task.FromResult usage
 
     let options =
         { TurnLoop.TurnLoopOptions.Default with

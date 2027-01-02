@@ -115,7 +115,7 @@ Every turn of the session that settles is reported, whether it completed, failed
   "summary": "The report is ready.",
   "outputFiles": [],
   "iterations": 1,
-  "usage": { "inputTokens": 10, "outputTokens": 5 },
+  "usage": { "inputTokens": 10, "outputTokens": 5, "cachedInputTokens": 0, "cacheWriteInputTokens": 0 },
   "startedAt": null,
   "completedAt": "2026-12-27T12:53:43.7963473+00:00",
   "idempotencyKey": "83a871089d594ffdb018b550406dc2e2"

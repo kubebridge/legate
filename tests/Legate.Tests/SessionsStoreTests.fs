@@ -1506,7 +1506,15 @@ let ``A stale token loses the lease and cannot checkpoint or settle`` () =
         (verified :?> TurnLeaseLost).Reason |> should equal "takenOver"
 
         let! checkpoint =
-            store.CheckpointUsage(tenant, claim, { InputTokens = 10L; OutputTokens = 5L }, CancellationToken.None)
+            store.CheckpointUsage(
+                tenant,
+                claim,
+                { TokenUsage.zero with
+                    InputTokens = 10L
+                    OutputTokens = 5L
+                },
+                CancellationToken.None
+            )
 
         (checkpoint :? TurnLeaseLost) |> should equal true
 
@@ -1731,7 +1739,11 @@ let sampleCompletion (sessionId: SessionId) (idempotencyKey: string) : SessionCo
                 AssistantText = "done"
                 Status = TurnStatus.Completed
                 Iterations = 1
-                Usage = { InputTokens = 1L; OutputTokens = 2L }
+                Usage =
+                    { TokenUsage.zero with
+                        InputTokens = 1L
+                        OutputTokens = 2L
+                    }
                 Outcome = null
             }
         Metadata = null

@@ -4,6 +4,7 @@ module Legate.Tests.EventsTests
 open System
 open System.Collections.Generic
 open System.Text.Json
+open System.Text.Json.Nodes
 open System.Text.Json.Serialization
 open FsUnit.Xunit
 open Legate
@@ -327,13 +328,30 @@ let ``QuestionAnswered round-trips its question id and answer`` () =
     answered.Answer |> should equal "eu-west"
 
 [<Fact>]
-let ``Usage round-trips both token counts`` () =
+let ``Usage round-trips every token count`` () =
     let restored =
-        roundTrip "usage" (fun () -> UsageEvent(sessionId, turnId, noSequence, stamp, 50L, 7L) :> SessionEvent)
+        roundTrip "usage" (fun () -> UsageEvent(sessionId, turnId, noSequence, stamp, 50L, 7L, 30L, 5L) :> SessionEvent)
 
     let usage = restored :?> UsageEvent
     usage.InputTokens |> should equal 50L
     usage.OutputTokens |> should equal 7L
+    usage.CachedInputTokens |> should equal 30L
+    usage.CacheWriteInputTokens |> should equal 5L
+
+[<Fact>]
+let ``Usage stored before the cache counts reads them as zero`` () =
+    let current =
+        JsonSerializer.Serialize<SessionEvent>(UsageEvent(sessionId, turnId, noSequence, stamp, 50L, 7L))
+
+    let stored = (nonNull (JsonNode.Parse current)).AsObject()
+    stored.Remove "CachedInputTokens" |> should equal true
+    stored.Remove "CacheWriteInputTokens" |> should equal true
+
+    let usage = deserialize<SessionEvent> (stored.ToJsonString()) :?> UsageEvent
+    usage.InputTokens |> should equal 50L
+    usage.OutputTokens |> should equal 7L
+    usage.CachedInputTokens |> should equal 0L
+    usage.CacheWriteInputTokens |> should equal 0L
 
 [<Fact>]
 let ``Compacted round-trips estimates, summary, and retained tail`` () =

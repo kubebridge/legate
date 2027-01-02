@@ -236,6 +236,12 @@ module internal WireDtos =
         /// Output tokens spent up to the suspend point.
         member val OutputTokens: int64 = 0L with get, set
 
+        /// Input tokens read from the prompt cache up to the suspend point.
+        member val CachedInputTokens: int64 = 0L with get, set
+
+        /// Input tokens written to the prompt cache up to the suspend point.
+        member val CacheWriteInputTokens: int64 = 0L with get, set
+
         /// Model iterations spent up to the suspend point.
         member val Iterations: int = 0 with get, set
 
@@ -632,8 +638,10 @@ module internal WireDtos =
             wire.QuestionText <- cursor.QuestionText
             wire.QuestionOptions <- options
             wire.History <- history
-            wire.InputTokens <- cursor.InputTokens
-            wire.OutputTokens <- cursor.OutputTokens
+            wire.InputTokens <- cursor.Usage.InputTokens
+            wire.OutputTokens <- cursor.Usage.OutputTokens
+            wire.CachedInputTokens <- cursor.Usage.CachedInputTokens
+            wire.CacheWriteInputTokens <- cursor.Usage.CacheWriteInputTokens
             wire.Iterations <- cursor.Iterations
             wire.PendingCall <- cursor.PendingCall)
 
@@ -670,8 +678,13 @@ module internal WireDtos =
             QuestionText = wire.QuestionText
             QuestionOptions = options
             HistorySnapshot = history
-            InputTokens = wire.InputTokens
-            OutputTokens = wire.OutputTokens
+            Usage =
+                {
+                    InputTokens = wire.InputTokens
+                    OutputTokens = wire.OutputTokens
+                    CachedInputTokens = wire.CachedInputTokens
+                    CacheWriteInputTokens = wire.CacheWriteInputTokens
+                }
             Iterations = wire.Iterations
             PendingCall = wire.PendingCall
             Nested = None

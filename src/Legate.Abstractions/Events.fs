@@ -356,22 +356,54 @@ and [<Sealed>] QuestionAnsweredEvent
 /// <param name="timestamp">When the event was raised.</param>
 /// <param name="inputTokens">The input tokens the turn had consumed.</param>
 /// <param name="outputTokens">The output tokens the turn had produced.</param>
+/// <param name="cachedInputTokens">The input tokens read from the provider's prompt cache.</param>
+/// <param name="cacheWriteInputTokens">The input tokens written to the provider's prompt cache.</param>
 and [<Sealed>] UsageEvent
+    [<JsonConstructor>]
     (
         sessionId: SessionId,
         turnId: TurnId,
         sequence: Nullable<int64>,
         timestamp: DateTimeOffset,
         inputTokens: int64,
-        outputTokens: int64
+        outputTokens: int64,
+        cachedInputTokens: int64,
+        cacheWriteInputTokens: int64
     ) =
     inherit SessionEvent(sessionId, turnId, sequence, timestamp)
 
-    /// The input tokens the turn had consumed.
+    /// Creates the event without prompt cache counts.
+    /// <param name="sessionId">The session the event belongs to.</param>
+    /// <param name="turnId">The turn the usage was checkpointed for.</param>
+    /// <param name="sequence">The event's per-session sequence number, or empty while in flight.</param>
+    /// <param name="timestamp">When the event was raised.</param>
+    /// <param name="inputTokens">The input tokens the turn had consumed.</param>
+    /// <param name="outputTokens">The output tokens the turn had produced.</param>
+    new
+        (
+            sessionId: SessionId,
+            turnId: TurnId,
+            sequence: Nullable<int64>,
+            timestamp: DateTimeOffset,
+            inputTokens: int64,
+            outputTokens: int64
+        ) =
+        UsageEvent(sessionId, turnId, sequence, timestamp, inputTokens, outputTokens, 0L, 0L)
+
+    /// The input tokens the turn had consumed. Includes the tokens read from
+    /// and written to the provider's prompt cache.
     member _.InputTokens = inputTokens
 
     /// The output tokens the turn had produced.
     member _.OutputTokens = outputTokens
+
+    /// The input tokens the provider had read from its prompt cache, or 0
+    /// when it reports none.
+    member _.CachedInputTokens = cachedInputTokens
+
+    /// The input tokens the provider had written to its prompt cache, or 0
+    /// when it reports none.
+    member _.CacheWriteInputTokens = cacheWriteInputTokens
 
 /// The conversation was summarised by compaction: the summary replaced
 /// everything between the system message and the last kept messages. The

@@ -73,7 +73,10 @@ let private claimTurn (store: ISessionStore) (sessionId: SessionId) (owner: stri
     | state -> failwith $"Expected a granted claim, observed %s{state.GetType().Name}."
 
 let private sampleUsage () : UsageSummary =
-    { InputTokens = 10L; OutputTokens = 5L }
+    { TokenUsage.zero with
+        InputTokens = 10L
+        OutputTokens = 5L
+    }
 
 let private noSequence = Nullable<int64>()
 

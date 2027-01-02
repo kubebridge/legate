@@ -207,7 +207,7 @@ module internal SessionPermissions =
                     AssistantText = ""
                     Status = TurnStatus.Failed
                     Iterations = 0
-                    Usage = { InputTokens = 0L; OutputTokens = 0L }
+                    Usage = TokenUsage.zero
                     Outcome = TurnFailed(reason) :> TurnOutcome
                 }
             TurnId = turnId

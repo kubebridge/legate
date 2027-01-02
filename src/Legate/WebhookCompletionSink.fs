@@ -215,15 +215,11 @@ module internal WebhookCompletionPayloadMapping =
              usage: UsageSummary,
              outcome: TurnOutcome | null) =
             if isNull (box result) then
-                null, TurnStatus.Completed, 0, { InputTokens = 0L; OutputTokens = 0L }, null
+                null, TurnStatus.Completed, 0, TokenUsage.zero, null
             else
                 result.AssistantText, result.Status, result.Iterations, result.Usage, result.Outcome
 
-        let usage =
-            if isNull (box usage) then
-                { InputTokens = 0L; OutputTokens = 0L }
-            else
-                usage
+        let usage = if isNull (box usage) then TokenUsage.zero else usage
 
         let idempotencyKey =
             let key = completion.IdempotencyKey

@@ -10,6 +10,7 @@
   <!-- Compile order is explicit: register every new file here, in dependency order. -->
   <ItemGroup>
     <Compile Include="AnthropicProviderTests.fs" />
+    <Compile Include="PromptCachingTests.fs" />
     <Compile Include="AnthropicRegistrationTests.fs" />
   </ItemGroup>
 

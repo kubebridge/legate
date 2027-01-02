@@ -605,8 +605,11 @@ let ``Failed persistence never exposes success with missing context`` () : Task 
                 SessionId = sessionId
                 TurnId = turnId
                 Attempt = 1
-                InputTokens = 0L
-                OutputTokens = 0L
+                Usage =
+                    { TokenUsage.zero with
+                        InputTokens = 0L
+                        OutputTokens = 0L
+                    }
                 JournalAsync = journalAsync
                 IsLeaseValid = (fun () -> true)
                 CancellationToken = CancellationToken.None
@@ -662,8 +665,11 @@ let ``Successful compaction journals the enriched event and rewrites in place`` 
                 SessionId = sessionId
                 TurnId = turnId
                 Attempt = 1
-                InputTokens = 0L
-                OutputTokens = 0L
+                Usage =
+                    { TokenUsage.zero with
+                        InputTokens = 0L
+                        OutputTokens = 0L
+                    }
                 JournalAsync = journalAsync
                 IsLeaseValid = (fun () -> true)
                 CancellationToken = CancellationToken.None

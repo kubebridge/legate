@@ -904,8 +904,11 @@ let private testCursor (requestId: string) (question: string) : TurnLoop.TurnLoo
         QuestionText = question
         QuestionOptions = []
         HistorySnapshot = ResizeArray<ChatMessage>() :> IList<ChatMessage>
-        InputTokens = 3L
-        OutputTokens = 5L
+        Usage =
+            { TokenUsage.zero with
+                InputTokens = 3L
+                OutputTokens = 5L
+            }
         Iterations = 1
         PendingCall = FunctionCallContent("c1", TurnLoop.AskUserToolName, args)
         Nested = None
@@ -919,11 +922,7 @@ let private suspendedOn (cursor: TurnLoop.TurnLoopSuspension) : TurnLoop.TurnLoo
                 AssistantText = ""
                 Status = TurnStatus.Suspended
                 Iterations = cursor.Iterations
-                Usage =
-                    {
-                        InputTokens = cursor.InputTokens
-                        OutputTokens = cursor.OutputTokens
-                    }
+                Usage = cursor.Usage
                 Outcome = null
             }
         TurnId = cursor.OriginTurnId
@@ -947,7 +946,7 @@ let private spawnWriterActor
             AssistantText = "unused"
             Status = TurnStatus.Completed
             Iterations = 0
-            Usage = { InputTokens = 0L; OutputTokens = 0L }
+            Usage = TokenUsage.zero
             Outcome = null
         }
 

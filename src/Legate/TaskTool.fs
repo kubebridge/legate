@@ -549,20 +549,13 @@ module internal TaskRunner =
     /// Builds one settled hook result from shaped text and nested totals.
     /// <param name="text">The shaped result text.</param>
     /// <param name="iterations">Model iterations the nested run spent.</param>
-    /// <param name="inputTokens">Input tokens the nested run spent.</param>
-    /// <param name="outputTokens">Output tokens the nested run spent.</param>
+    /// <param name="usage">The tokens the nested run spent.</param>
     /// <returns>The settled hook result.</returns>
-    let private resultOf
-        (text: string)
-        (iterations: int)
-        (inputTokens: int64)
-        (outputTokens: int64)
-        : TurnLoop.TaskNestedResult =
+    let private resultOf (text: string) (iterations: int) (usage: UsageSummary) : TurnLoop.TaskNestedResult =
         {
             Text = text
             Iterations = iterations
-            InputTokens = inputTokens
-            OutputTokens = outputTokens
+            Usage = usage
         }
 
     /// Shapes one settled nested turn into the hook result: a completed
@@ -590,7 +583,7 @@ module internal TaskRunner =
             | TurnStatus.Running -> TaskResult.subAgentFailed "the sub-agent turn never settled"
             | unknown -> TaskResult.subAgentFailed (sprintf "the sub-agent turn ended as %O" unknown)
 
-        resultOf text result.Iterations result.Usage.InputTokens result.Usage.OutputTokens
+        resultOf text result.Iterations result.Usage
 
     /// Parses one task call into its sub-agent, objective, and optional
     /// model override: missing or blank inputs and unparsable overrides
@@ -751,10 +744,10 @@ module internal TaskRunner =
                     AIFunctionArguments(request.Call.Arguments)
 
             match parseCall args with
-            | Error text -> return resultOf text 0 0L 0L
+            | Error text -> return resultOf text 0 TokenUsage.zero
             | Ok(subagent, taskText, model) ->
                 if deps.Depth >= deps.Config.MaxDepth then
-                    return resultOf (TaskResult.depthExceeded deps.Config.MaxDepth) 0 0L 0L
+                    return resultOf (TaskResult.depthExceeded deps.Config.MaxDepth) 0 TokenUsage.zero
                 else
                     let! available = listCallableAsync deps request.CancellationToken
 
@@ -765,7 +758,7 @@ module internal TaskRunner =
                     match definition with
                     | None ->
                         let names = available |> List.map (fun agent -> agent.Name)
-                        return resultOf (TaskResult.unknownSubAgent subagent names) 0 0L 0L
+                        return resultOf (TaskResult.unknownSubAgent subagent names) 0 TokenUsage.zero
                     | Some agent ->
                         ArgumentNullException.ThrowIfNull(request.Client)
                         ArgumentNullException.ThrowIfNull(request.Delay)
@@ -894,7 +887,7 @@ module internal TaskRunner =
                             return! Task.FromException<TurnLoop.TaskNestedResult>(suspended)
                         | ex ->
                             let message = if isNull ex.Message then ex.GetType().Name else ex.Message
-                            return resultOf (TaskResult.subAgentFailed message) 0 0L 0L
+                            return resultOf (TaskResult.subAgentFailed message) 0 TokenUsage.zero
         }
 
     /// Builds the task-tool nested hook for one depth: the TurnLoop branch
