@@ -53,6 +53,9 @@ module internal PostgresSql =
         else
             sprintf "\"%s\".\"%s\"" options.Schema name
 
+    /// The owner and token of the cleanup row that marks a journal as archived.
+    let archiveMarker = "__archived__"
+
     /// Opens a connection on the options' connection string.
     let openConnection (options: PostgresOptions) : NpgsqlConnection =
         let connection = new NpgsqlConnection(options.ConnectionString)

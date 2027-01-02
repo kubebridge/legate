@@ -38,10 +38,13 @@ type SessionSettlementRequest
     /// The selected verdict with actual cumulative usage evidence.
     member _.Result = result
 
-    /// The stable logical completion key, preserved on retry.
+    /// The stable logical completion key, preserved on retry. It belongs to one session: a key
+    /// that another session's completion already carries rejects the settlement.
     member _.CompletionKey = completionKey
 
-    /// The sanitized, bounded optional terminal event. Never establishes authority.
+    /// The sanitized, bounded optional terminal event. Never establishes authority. Only a
+    /// completed, aborted or failed turn event is journaled. Any other kind is left out, and
+    /// <see cref="P:Legate.SessionSettlementOutcome.JournalReason" /> says so.
     member _.TerminalEvent: SessionEvent | null = terminalEvent
 
 /// The result of an atomic terminal settlement.

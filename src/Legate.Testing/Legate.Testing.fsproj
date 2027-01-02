@@ -14,6 +14,7 @@
     <Compile Include="SeamFakes.fs" />
     <Compile Include="SessionStoreConformance.fs" />
     <Compile Include="SessionEventStoreConformance.fs" />
+    <Compile Include="SessionSettlementStoreConformance.fs" />
     <Compile Include="AgentStoreConformance.fs" />
     <Compile Include="BlobStoreConformance.fs" />
     <Compile Include="AgentPackageStoreConformance.fs" />

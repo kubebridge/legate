@@ -163,7 +163,7 @@ module PostgresTestDatabase =
 
             use command =
                 new Npgsql.NpgsqlCommand(
-                    "TRUNCATE \"legate\".\"sessions\", \"legate\".\"inbox\", \"legate\".\"turns\", \"legate\".\"events\", \"legate\".\"cleanup_claims\", \"legate\".\"agents\", \"legate\".\"custom_tools\", \"legate\".\"schedule_occurrences\", \"legate\".\"outbox\", \"legate\".\"session_grants\"",
+                    "TRUNCATE \"legate\".\"sessions\", \"legate\".\"inbox\", \"legate\".\"turns\", \"legate\".\"events\", \"legate\".\"cleanup_claims\", \"legate\".\"agents\", \"legate\".\"custom_tools\", \"legate\".\"schedule_occurrences\", \"legate\".\"outbox\", \"legate\".\"session_grants\", \"legate\".\"session_control\", \"legate\".\"execution_settlements\"",
                     connection
                 )
 

@@ -442,7 +442,7 @@ type InMemorySessionStore(database: InMemoryDatabase) =
                             | _ -> false
 
                         match resolve tenant claim with
-                        | Choice1Of3(id, _) when id = sessionId && admitted ->
+                        | Choice1Of3(id, live) when id = sessionId && admitted && live.ExpiresAt > database.UtcNow ->
                             let result = request.Result
 
                             match result.Status with
@@ -457,7 +457,13 @@ type InMemorySessionStore(database: InMemoryDatabase) =
                                     entries |> Seq.exists (fun entry -> entry.Position = request.Position)
                                 | false, _ -> false
 
-                            if not entryExists then
+                            // A completion key belongs to one session.
+                            let keyTaken =
+                                match database.Outbox.TryGetValue((tenant, request.CompletionKey)) with
+                                | true, row -> row.Completion.SessionId <> sessionId
+                                | false, _ -> false
+
+                            if not entryExists || keyTaken then
                                 rejected ()
                             else
                                 let mutable events = emptyEvents
@@ -465,7 +471,9 @@ type InMemorySessionStore(database: InMemoryDatabase) =
 
                                 match request.TerminalEvent with
                                 | null -> ()
-                                | terminalEvent ->
+                                | :? TurnCompletedEvent
+                                | :? TurnAbortedEvent
+                                | :? TurnFailedEvent as terminalEvent ->
                                     let journal = InMemorySessionEventStore(database) :> ISessionEventStore
                                     let batch = [| terminalEvent |] :> IReadOnlyList<SessionEvent>
 
@@ -481,6 +489,7 @@ type InMemorySessionStore(database: InMemoryDatabase) =
                                     with
                                     | :? EventLimitExceededException -> journalReason <- "rejected"
                                     | _ -> journalReason <- "failed"
+                                | _ -> journalReason <- "failed"
 
                                 consume tenant sessionId request.Position
 
