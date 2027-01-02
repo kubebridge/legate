@@ -62,7 +62,7 @@ type PostgresSessionEventStore(options: PostgresOptions, timeProvider: TimeProvi
     member private _.OpenStatusFilter = "'Pending','Running','Suspended'"
 
     /// The marker owner and token CompleteCleanup leaves behind.
-    member private _.ArchiveMarker = "__archived__"
+    member private _.ArchiveMarker = archiveMarker
 
     /// The estimated byte size of one event: the UTF-8 length of its
     /// serialised JSON form, the only fair cross-implementation estimate

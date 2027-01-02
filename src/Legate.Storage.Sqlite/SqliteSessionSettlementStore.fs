@@ -54,6 +54,32 @@ type SqliteSessionSettlementStore(database: SqliteDatabase) =
             request.CompletionKey
 
     let controlTable () = database.Table "session_control"
+    let archiveTable () = database.Table "journal_archive"
+
+    /// Whether the claim in the row has ended. A released claim has no expiry.
+    let isExpired (reader: SqliteDataReader) (ordinal: int) =
+        reader.IsDBNull(ordinal) || ofIso (reader.GetString(ordinal)) <= database.UtcNow
+
+    /// Whether the completion key belongs to another session. The key is unique
+    /// across all tenants, so this looks at all of them.
+    let keyTaken
+        (connection: SqliteConnection)
+        (transaction: SqliteTransaction)
+        (tenant: TenantId)
+        (sessionId: SessionId)
+        (key: string)
+        =
+        use query = connection.CreateCommand()
+        query.Transaction <- transaction
+
+        query.CommandText <-
+            $"SELECT 1 FROM \"%s{outboxTable ()}\" WHERE idempotency_key = $key AND NOT (tenant = $tenant AND session_id = $session)"
+
+        query.Parameters.AddWithValue("$key", key) |> ignore
+        query.Parameters.AddWithValue("$tenant", tenant.Value) |> ignore
+        query.Parameters.AddWithValue("$session", sessionId.Value) |> ignore
+        use reader = query.ExecuteReader()
+        reader.Read()
 
     /// Releases the claim turn row and current-turn tracking for a
     /// quiescent terminal settlement (issue 363): stamps the turn terminal
@@ -180,7 +206,7 @@ type SqliteSessionSettlementStore(database: SqliteDatabase) =
                                         let ownerSession = SessionId.Parse(claimReader.GetString(0))
                                         let tokenNull = claimReader.IsDBNull(1)
                                         let storedToken = if tokenNull then null else claimReader.GetString(1)
-                                        let expiresAt = ofIso (claimReader.GetString(2))
+                                        let expired = isExpired claimReader 2
                                         let status = Enum.Parse<TurnStatus>(claimReader.GetString(3), false)
                                         claimReader.Close()
 
@@ -190,7 +216,7 @@ type SqliteSessionSettlementStore(database: SqliteDatabase) =
                                         elif tokenNull || storedToken <> claim.Token then
                                             transaction.Rollback()
                                             false
-                                        elif expiresAt <= database.UtcNow then
+                                        elif expired then
                                             transaction.Rollback()
                                             false
                                         elif
@@ -381,13 +407,13 @@ type SqliteSessionSettlementStore(database: SqliteDatabase) =
                                             let ownerSession = SessionId.Parse(claimReader.GetString(0))
                                             let tokenNull = claimReader.IsDBNull(1)
                                             let storedToken = if tokenNull then null else claimReader.GetString(1)
-                                            let expiresAt = ofIso (claimReader.GetString(2))
+                                            let expired = isExpired claimReader 2
                                             let status = Enum.Parse<TurnStatus>(claimReader.GetString(3), false)
 
                                             ownerSession = sessionId
                                             && not tokenNull
                                             && storedToken = claim.Token
-                                            && expiresAt > database.UtcNow
+                                            && not expired
                                             && status <> TurnStatus.Completed
                                             && status <> TurnStatus.Aborted
                                             && status <> TurnStatus.Failed
@@ -420,10 +446,15 @@ type SqliteSessionSettlementStore(database: SqliteDatabase) =
 
                                         use pendingReader = pendingCheck.ExecuteReader()
 
-                                        if not (pendingReader.Read()) then
+                                        let hasPending = pendingReader.Read()
+                                        pendingReader.Close()
+
+                                        if
+                                            not hasPending
+                                            || keyTaken connection transaction tenant sessionId request.CompletionKey
+                                        then
                                             rejected ()
                                         else
-                                            pendingReader.Close()
                                             let mutable events = emptyEvents
                                             let mutable journalReason: string | null = null
 
@@ -517,6 +548,20 @@ type SqliteSessionSettlementStore(database: SqliteDatabase) =
                                                     |> ignore
 
                                                     insertEvent.ExecuteNonQuery() |> ignore
+
+                                                    // Like every append, this reopens
+                                                    // a journal that was archived.
+                                                    use reopen = connection.CreateCommand()
+                                                    reopen.Transaction <- transaction
+
+                                                    reopen.CommandText <-
+                                                        $"DELETE FROM \"%s{archiveTable ()}\" WHERE session_id = $session AND tenant = $tenant"
+
+                                                    reopen.Parameters.AddWithValue("$session", sessionId.Value)
+                                                    |> ignore
+
+                                                    reopen.Parameters.AddWithValue("$tenant", tenant.Value) |> ignore
+                                                    reopen.ExecuteNonQuery() |> ignore
                                                     use release = connection.CreateCommand()
                                                     release.Transaction <- transaction
                                                     release.CommandText <- "RELEASE sp_terminal"
@@ -768,8 +813,12 @@ type SqliteSessionSettlementStore(database: SqliteDatabase) =
                                             use sessionUpdate = connection.CreateCommand()
                                             sessionUpdate.Transaction <- transaction
 
+                                            // Closing forgets the grants, as in CloseSession.
+                                            let forgetGrants =
+                                                if autoClose then ", permission_grants_json = '[]'" else ""
+
                                             sessionUpdate.CommandText <-
-                                                $"UPDATE \"%s{sessionsTable ()}\" SET state = $state, updated_at = $now, closed_at = $closed WHERE id = $id AND tenant = $tenant"
+                                                $"UPDATE \"%s{sessionsTable ()}\" SET state = $state, updated_at = $now, closed_at = $closed%s{forgetGrants} WHERE id = $id AND tenant = $tenant"
 
                                             sessionUpdate.Parameters.AddWithValue("$state", stateName nextState)
                                             |> ignore

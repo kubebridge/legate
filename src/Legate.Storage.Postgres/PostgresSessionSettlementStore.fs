@@ -3,6 +3,7 @@ namespace Legate.Storage.Postgres
 
 open System
 open System.Collections.Generic
+open System.Data.Common
 open System.Text.Json
 open System.Threading
 open System.Threading.Tasks
@@ -39,6 +40,34 @@ type PostgresSessionSettlementStore(options: PostgresOptions, timeProvider: Time
     member private _.EventsTable = qualified options "events"
     member private _.SettlementsTable = qualified options "execution_settlements"
     member private _.ControlTable = qualified options "session_control"
+    member private _.CleanupTable = qualified options "cleanup_claims"
+
+    /// Whether the claim in the row has ended. A released claim has no expiry.
+    member private this.IsExpired(reader: DbDataReader, ordinal: int) =
+        reader.IsDBNull(ordinal)
+        || parseStamp (reader.GetString(ordinal)) <= this.UtcNow
+
+    /// Whether the completion key belongs to another session. The key is unique
+    /// across all tenants, so this looks at all of them.
+    member private this.KeyTaken
+        (
+            connection: NpgsqlConnection,
+            transaction: NpgsqlTransaction,
+            tenant: TenantId,
+            sessionId: SessionId,
+            key: string
+        ) =
+        use query =
+            command
+                connection
+                transaction
+                $"SELECT 1 FROM {this.OutboxTable} WHERE idempotency_key = @key AND NOT (tenant = @t AND session_id = @sid)"
+
+        textParam query "key" key
+        textParam query "t" (tenant.ToString())
+        textParam query "sid" (sessionId.ToString())
+        use reader = query.ExecuteReader()
+        reader.Read()
 
     member private _.Deserialize<'T>(json: string) : 'T =
         let boxed = JsonSerializer.Deserialize(json, typeof<'T>, jsonOptions)
@@ -188,7 +217,7 @@ type PostgresSessionSettlementStore(options: PostgresOptions, timeProvider: Time
                                     let ownerSession = SessionId.Parse(claimReader.GetString(0))
                                     let tokenNull = claimReader.IsDBNull(1)
                                     let storedToken = getTextOrNull claimReader 1
-                                    let expiresAt = parseStamp (claimReader.GetString(2))
+                                    let expired = this.IsExpired(claimReader, 2)
                                     let status = Enum.Parse<TurnStatus>(claimReader.GetString(3), false)
                                     claimReader.Close()
 
@@ -196,7 +225,7 @@ type PostgresSessionSettlementStore(options: PostgresOptions, timeProvider: Time
                                         ownerSession <> sessionId
                                         || tokenNull
                                         || storedToken <> claim.Token
-                                        || expiresAt <= this.UtcNow
+                                        || expired
                                         || status = TurnStatus.Completed
                                         || status = TurnStatus.Aborted
                                         || status = TurnStatus.Failed
@@ -378,13 +407,13 @@ type PostgresSessionSettlementStore(options: PostgresOptions, timeProvider: Time
                                         let ownerSession = SessionId.Parse(claimReader.GetString(0))
                                         let tokenNull = claimReader.IsDBNull(1)
                                         let storedToken = getTextOrNull claimReader 1
-                                        let expiresAt = parseStamp (claimReader.GetString(2))
+                                        let expired = this.IsExpired(claimReader, 2)
                                         let status = Enum.Parse<TurnStatus>(claimReader.GetString(3), false)
 
                                         ownerSession = sessionId
                                         && not tokenNull
                                         && storedToken = claim.Token
-                                        && expiresAt > this.UtcNow
+                                        && not expired
                                         && status <> TurnStatus.Completed
                                         && status <> TurnStatus.Aborted
                                         && status <> TurnStatus.Failed
@@ -429,7 +458,16 @@ type PostgresSessionSettlementStore(options: PostgresOptions, timeProvider: Time
                                     let hasPending = pendingReader.Read()
                                     pendingReader.Close()
 
-                                    if not hasPending then
+                                    if
+                                        not hasPending
+                                        || this.KeyTaken(
+                                            connection,
+                                            transaction,
+                                            tenant,
+                                            sessionId,
+                                            request.CompletionKey
+                                        )
+                                    then
                                         SessionSettlementOutcome(
                                             SessionSettlementStatus.Rejected,
                                             state,
@@ -511,6 +549,19 @@ type PostgresSessionSettlementStore(options: PostgresOptions, timeProvider: Time
                                                 textParam insertEvent "payload" (serialize stamped)
                                                 textParam insertEvent "ts" (stamp stamped.Timestamp)
                                                 insertEvent.ExecuteNonQuery() |> ignore
+
+                                                // Like every append, this reopens a
+                                                // journal that was archived.
+                                                use reopen =
+                                                    command
+                                                        connection
+                                                        transaction
+                                                        $"DELETE FROM {this.CleanupTable} WHERE session_id = @sid AND tenant = @t AND owner = @marker"
+
+                                                textParam reopen "sid" (sessionId.ToString())
+                                                textParam reopen "t" (tenant.ToString())
+                                                textParam reopen "marker" archiveMarker
+                                                reopen.ExecuteNonQuery() |> ignore
                                                 use release = command connection transaction "RELEASE sp_terminal"
                                                 release.ExecuteNonQuery() |> ignore
                                                 events <- [| stamped |] :> IReadOnlyList<SessionEvent>
@@ -729,11 +780,14 @@ type PostgresSessionSettlementStore(options: PostgresOptions, timeProvider: Time
 
                                         let now = this.UtcNow
 
+                                        // Closing forgets the grants, as in CloseSession.
+                                        let forgetGrants = if autoClose then ", permission_grants_json = '[]'" else ""
+
                                         use sessionUpdate =
                                             command
                                                 connection
                                                 transaction
-                                                $"UPDATE {this.SessionsTable} SET state = @state, updated_at = @now, closed_at = @closed WHERE id = @id AND tenant = @t"
+                                                $"UPDATE {this.SessionsTable} SET state = @state, updated_at = @now, closed_at = @closed{forgetGrants} WHERE id = @id AND tenant = @t"
 
                                         textParam sessionUpdate "state" (nextState.ToString())
                                         textParam sessionUpdate "now" (stamp now)
